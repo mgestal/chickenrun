@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chicken Run</title>
+  <meta name="description" content="Gestión del gallinero: puestas, ventas y gastos">
+  <meta name="theme-color" content="#F5C04A">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="icons/favicon-2-48.png" type="image/png" sizes="48x48">
+  <link rel="icon" href="icons/icon-2-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css?v=51">
+  <script src="js/app.js?v=51" defer></script>
+</head>
+<body>
+  <!-- Pantalla de carga / sin conexión -->
+  <div id="arranque" class="arranque">
+    <img src="icons/icon-2-192.png" alt="" width="96" height="96">
+    <p id="arranque-msg">Cargando…</p>
+    <button type="button" id="reintentar" class="btn" hidden>Reintentar</button>
+  </div>
+
+  <!-- Login -->
+  <section id="login" class="login" hidden>
+    <form id="form-login" class="tarjeta login-caja" autocomplete="on">
+      <img src="icons/icon-2-192.png" alt="" width="88" height="88">
+      <h1>Chicken Run</h1>
+      <label>¿Quién eres?
+        <select name="usuario" autocomplete="username" required></select>
+      </label>
+      <label>Contraseña
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="btn btn-primario" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Aplicación -->
+  <div id="app" class="app" hidden>
+    <header class="cabecera">
+      <a href="#inicio" class="marca" aria-label="Chicken Run: ir a Inicio"></a>
+      <h1 id="titulo-vista" class="titulo-vista"></h1>
+      <a href="#ajustes" id="yo" class="yo" title="Tu usuario (cambiar avatar en Ajustes)"></a>
+    </header>
+    <div id="suplantando" class="suplantando" role="status" hidden></div>
+    <nav class="menu" aria-label="Secciones">
+      <a href="#inicio" data-vista="inicio"><span class="ico" aria-hidden="true">🏠</span><span>Inicio</span></a>
+      <a href="#calendario" data-vista="calendario"><span class="ico" aria-hidden="true">📅</span><span>Calendario</span></a>
+      <a href="#puestas" data-vista="puestas"><span class="ico" aria-hidden="true">🥚</span><span>Puestas</span></a>
+      <a href="#ventas" data-vista="ventas" data-admin hidden><span class="ico" aria-hidden="true">💵</span><span>Ventas</span></a>
+      <a href="#gastos" data-vista="gastos" data-admin hidden><span class="ico" aria-hidden="true">🧾</span><span>Gastos</span></a>
+      <a href="#sacos" data-vista="sacos" data-admin hidden><span class="ico" aria-hidden="true">🌾</span><span>Sacos</span></a>
+      <a href="#informes" data-vista="informes" data-admin hidden><span class="ico" aria-hidden="true">📊</span><span>Informes</span></a>
+      <a href="#ranking" data-vista="ranking"><span class="ico" aria-hidden="true">🏆</span><span>Ranking</span></a>
+      <a href="#ajustes" data-vista="ajustes"><span class="ico" aria-hidden="true">⚙️</span><span>Ajustes</span></a>
+    </nav>
+    <main id="vista" class="vista" tabindex="-1"></main>
+  </div>
+
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+</body>
+</html>

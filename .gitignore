@@ -1,0 +1,8 @@
+# Datos de la app: base de datos, sesiones y copias. Nunca se suben.
+app/datos/*
+!app/datos/.htaccess
+
+# Varios
+.DS_Store
+Thumbs.db
+*.swp

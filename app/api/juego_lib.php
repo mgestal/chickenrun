@@ -1,0 +1,567 @@
+<?php
+// Ponedero — gamificación: clasificación, trofeos, rachas y medallas.
+// Todo se calcula al vuelo a partir de las recogidas con autor (puestas.usuario_id NOT NULL):
+// las puestas anteriores a los usuarios no cuentan.
+declare(strict_types=1);
+
+require_once __DIR__ . '/comun.php';
+
+const MEDALLAS = [
+    'primer_huevo' => ['emoji' => '🐣', 'nombre' => 'Primer huevo',          'texto' => 'Apunta tu primera recogida'],
+    'docena'       => ['emoji' => '🥚', 'nombre' => 'Primera docena',        'texto' => 'Recoge 12 huevos en total'],
+    'carton'       => ['emoji' => '🧺', 'nombre' => 'Cartón lleno',          'texto' => 'Recoge 30 huevos en total'],
+    'cien'         => ['emoji' => '💯', 'nombre' => '100 huevos',            'texto' => 'Recoge 100 huevos en total'],
+    'racha7'       => ['emoji' => '🔥', 'nombre' => 'Racha de 7 días',       'texto' => 'Recoge huevos 7 días seguidos'],
+    'record'       => ['emoji' => '🌟', 'nombre' => 'Récord del gallinero',  'texto' => 'Supera el récord de huevos recogidos por una persona en un día'],
+    'adivino'      => ['emoji' => '🎯', 'nombre' => 'Adivino',               'texto' => 'Acierta exactamente cuántos huevos habrá un día'],
+    // Únicas: solo las tiene quien tiene la mejor marca; pasan a quien la supere (en empate, la conserva quien llegó antes).
+    'docena_expres' => ['emoji' => '⚡', 'nombre' => 'Docena exprés',      'texto' => 'Llega a tu primera docena en menos días que nadie', 'unica' => true],
+    'racha_larga'   => ['emoji' => '👑', 'nombre' => 'Racha más larga',    'texto' => 'Ten la racha de días seguidos más larga del gallinero', 'unica' => true],
+    'madrugador'    => ['emoji' => '🐓', 'nombre' => 'El más madrugador',  'texto' => 'Apunta una recogida más temprano que nadie (desde las 5:00, el mismo día)', 'unica' => true],
+];
+
+const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no madrugar
+// Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):
+//   «adivina»: por los huevos de un día se apuesta desde adivina_apertura (20:30) del anterior hasta
+//   adivina_cierre (18:00) de ese día; entre medias no se puede. Una apuesta por persona y día, sin cambios.
+//   Se resuelven a adivina_resultado (20:00). Puntos según la diferencia: exacto, a uno y a dos.
+//   oro_prob: huevo de oro, 1 de cada N tiradas (una por persona y día, solo hoy); 0 = desactivado.
+/** Reglas del juego leídas de los ajustes: cierre, apertura, resultado, puntos [dif => puntos] y oro. */
+function reglas_juego(): array
+{
+    static $r = null;
+    if ($r !== null) return $r;
+    $a = ajustes();
+    return $r = [
+        'cierre' => $a['adivina_cierre'], 'apertura' => $a['adivina_apertura'], 'resultado' => $a['adivina_resultado'],
+        'puntos' => [0 => (int) $a['adivina_exacto'], 1 => (int) $a['adivina_a_uno'], 2 => (int) $a['adivina_a_dos']],
+        'oro' => (int) $a['oro_prob'],
+    ];
+}
+
+/** Primer día cuyas apuestas aún no están resueltas: hoy antes de la hora del resultado; mañana desde entonces. */
+function adivina_limite(): string
+{
+    return date('H:i') < reglas_juego()['resultado'] ? date('Y-m-d') : date('Y-m-d', strtotime('+1 day'));
+}
+
+/** Día por el que se puede apostar ahora mismo (null si está cerrado, entre el cierre y la apertura). */
+function adivina_objetivo(): ?string
+{
+    $h = date('H:i');
+    if ($h < reglas_juego()['cierre']) return date('Y-m-d');
+    if ($h >= reglas_juego()['apertura']) return date('Y-m-d', strtotime('+1 day'));
+    return null;
+}
+
+/** Tira el dado del huevo de oro tras guardar una recogida de hoy. Una sola tirada por persona y día. */
+function tirar_huevo_de_oro(int $uid, string $fecha, int $recogida): bool
+{
+    $n = reglas_juego()['oro'];
+    if ($fecha !== date('Y-m-d') || $n < 1) return false;
+    $st = db()->prepare('INSERT OR IGNORE INTO oro_tiradas(usuario_id, fecha) VALUES (?, ?)');
+    $st->execute([$uid, $fecha]);
+    if ($st->rowCount() === 0 || random_int(1, $n) !== 1) return false;
+    db()->prepare('UPDATE puestas SET oro = 1 WHERE id = ?')->execute([$recogida]);
+    return true;
+}
+
+/** Huevos de oro por persona (opcionalmente en un rango): [uid => n]. */
+function oros(?string $desde = null, ?string $hasta = null): array
+{
+    $sql = 'SELECT usuario_id, COUNT(*) FROM puestas WHERE oro = 1 AND usuario_id IS NOT NULL';
+    $args = [];
+    if ($desde !== null) { $sql .= ' AND fecha BETWEEN ? AND ?'; $args = [$desde, $hasta]; }
+    $st = db()->prepare($sql . ' GROUP BY usuario_id');
+    $st->execute($args);
+    return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+}
+
+function puntos_adivina(int $apuesta, int $real): int
+{
+    return reglas_juego()['puntos'][abs($apuesta - $real)] ?? 0;
+}
+
+/** Apuestas ya resueltas (días anteriores y hoy desde las 20:00), con lo que hubo y los puntos: [['fecha','usuario_id','huevos','total','puntos']]. */
+function adivina_resueltas(?string $desde = null, ?string $hasta = null): array
+{
+    $sql = 'SELECT a.fecha, a.usuario_id, a.huevos,
+                   COALESCE((SELECT SUM(p.huevos) FROM puestas p WHERE p.fecha = a.fecha), 0) AS total
+            FROM predicciones a WHERE a.fecha < ?';
+    $args = [adivina_limite()];
+    if ($desde !== null) { $sql .= ' AND a.fecha BETWEEN ? AND ?'; array_push($args, $desde, $hasta); }
+    $st = db()->prepare($sql . ' ORDER BY a.fecha, a.usuario_id');
+    $st->execute($args);
+    $out = [];
+    foreach ($st as $r) {
+        $r = ['fecha' => $r['fecha'], 'usuario_id' => (int) $r['usuario_id'], 'huevos' => (int) $r['huevos'], 'total' => (int) $r['total']];
+        $out[] = $r + ['puntos' => puntos_adivina($r['huevos'], $r['total'])];
+    }
+    return $out;
+}
+
+/**
+ * Estado de «adivina los huevos» para una persona:
+ *   objetivo: día por el que se puede apostar ahora (null = cerrado); mia: su apuesta por ese día;
+ *   apostado: quién ha apostado ya por él (sin cifras); hoy: apuestas de hoy con cifras, solo entre
+ *   el cierre y el anuncio de ganadores, y lo que llevamos; ultimo: el último día resuelto.
+ */
+function adivina_estado(int $uid, array $usuarios): array
+{
+    $hoy = date('Y-m-d');
+    $objetivo = adivina_objetivo();
+    $persona = fn(int $id) => $usuarios[$id] ?? ['id' => $id, 'nombre' => '?', 'emoji' => '❔'];
+
+    $st = db()->prepare('SELECT usuario_id, huevos FROM predicciones WHERE fecha = ? ORDER BY creado');
+    $paraObjetivo = [];
+    if ($objetivo) {
+        $st->execute([$objetivo]);
+        $paraObjetivo = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+    $paraHoy = [];
+    if ($objetivo !== $hoy && adivina_limite() === $hoy) {
+        $st->execute([$hoy]);
+        $paraHoy = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+    $st = db()->prepare('SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha = ?');
+    $st->execute([$hoy]);
+    $llevamos = (int) $st->fetchColumn();
+
+    $resueltas = adivina_resueltas();
+    $ultimoDia = $resueltas ? end($resueltas)['fecha'] : null;
+    $ultimo = null;
+    if ($ultimoDia) {
+        $del = array_values(array_filter($resueltas, fn($r) => $r['fecha'] === $ultimoDia));
+        usort($del, fn($a, $b) => $b['puntos'] <=> $a['puntos']);
+        $ultimo = ['fecha' => $ultimoDia, 'total' => $del[0]['total'],
+                   'apuestas' => array_map(fn($r) => $persona($r['usuario_id']) + ['huevos' => $r['huevos'], 'puntos' => $r['puntos']], $del)];
+    }
+
+    $mes = date('Y-m-01');
+    $puntos = [];
+    foreach ($usuarios as $id => $u) $puntos[$id] = $u + ['mes' => 0, 'total' => 0, 'exactos' => 0];
+    foreach ($resueltas as $r) {
+        if (!isset($puntos[$r['usuario_id']])) continue;
+        $puntos[$r['usuario_id']]['total'] += $r['puntos'];
+        if ($r['fecha'] >= $mes) $puntos[$r['usuario_id']]['mes'] += $r['puntos'];
+        if ($r['huevos'] === $r['total']) $puntos[$r['usuario_id']]['exactos']++;
+    }
+    $puntos = array_values(array_filter($puntos, fn($p) => $p['total'] > 0));
+    usort($puntos, fn($a, $b) => [$b['mes'], $b['total'], $a['nombre']] <=> [$a['mes'], $a['total'], $b['nombre']]);
+
+    return [
+        'objetivo' => $objetivo,
+        'mia' => $paraObjetivo[$uid] ?? null,
+        'apostado' => array_map($persona, array_keys($paraObjetivo)),        // quién ha apostado (sin cifras)
+        'hoy' => ['fecha' => $hoy, 'llevamos' => $llevamos,
+                  'apuestas' => array_map(fn($id, $h) => $persona($id) + ['huevos' => $h], array_keys($paraHoy), $paraHoy)],
+        'ultimo' => $ultimo,
+        'puntos' => $puntos,
+        'reglas' => ['exacto' => reglas_juego()['puntos'][0], 'a_uno' => reglas_juego()['puntos'][1],
+                     'a_dos' => reglas_juego()['puntos'][2], 'cierre' => reglas_juego()['cierre'],
+                     'apertura' => reglas_juego()['apertura'], 'resultado' => reglas_juego()['resultado']],
+    ];
+}
+
+/** Añade a cada fila de una clasificación lo que le toca de la hucha: hucha_pct % de los ingresos del rango, según huevos. */
+function con_hucha(array $clas, string $desde, string $hasta): array
+{
+    $pct = (int) ajustes()['hucha_pct'];
+    $st = db()->prepare('SELECT COALESCE(SUM(total_cent), 0) FROM ventas WHERE fecha BETWEEN ? AND ?');
+    $st->execute([$desde, $hasta]);
+    $bote = intdiv((int) $st->fetchColumn() * $pct, 100);
+    $tot = array_sum(array_column($clas, 'huevos'));
+    foreach ($clas as &$f) $f['hucha_cent'] = $tot > 0 ? intdiv($bote * $f['huevos'], $tot) : 0;
+    unset($f);
+    return $clas;
+}
+
+function lunes_de(string $f): string
+{
+    return date('Y-m-d', strtotime($f . ' -' . (((int) date('N', strtotime($f))) - 1) . ' days'));
+}
+
+/** Usuarios: [id => ['id','nombre','emoji']] por nombre. */
+function juego_usuarios(): array
+{
+    $out = [];
+    foreach (db()->query('SELECT id, nombre, emoji FROM usuarios ORDER BY nombre COLLATE NOCASE') as $u) {
+        $out[(int) $u['id']] = ['id' => (int) $u['id'], 'nombre' => $u['nombre'], 'emoji' => $u['emoji']];
+    }
+    return $out;
+}
+
+/** Huevos recogidos por persona y día: [uid => [fecha => huevos]] (fechas en orden). */
+function juego_diario(): array
+{
+    $out = [];
+    $q = db()->query('SELECT usuario_id, fecha, SUM(huevos) AS h FROM puestas
+                      WHERE usuario_id IS NOT NULL GROUP BY usuario_id, fecha ORDER BY fecha');
+    foreach ($q as $r) {
+        $out[(int) $r['usuario_id']][$r['fecha']] = (int) $r['h'];
+    }
+    return $out;
+}
+
+/** Suma de huevos por persona entre dos fechas (incluidas). */
+function suma_rango(array $diario, int $uid, string $desde, string $hasta): int
+{
+    $t = 0;
+    foreach ($diario[$uid] ?? [] as $f => $h) {
+        if ($f >= $desde && $f <= $hasta) $t += $h;
+    }
+    return $t;
+}
+
+/** Clasificación de todos los usuarios en un rango, con puesto (los empates comparten puesto). */
+function clasificacion(array $usuarios, array $diario, string $desde, string $hasta): array
+{
+    $filas = [];
+    foreach ($usuarios as $uid => $u) {
+        $filas[] = $u + ['huevos' => suma_rango($diario, $uid, $desde, $hasta)];
+    }
+    usort($filas, fn($a, $b) => [$b['huevos'], $a['nombre']] <=> [$a['huevos'], $b['nombre']]);
+    $puesto = 0; $anterior = null;
+    foreach ($filas as $i => &$f) {
+        if ($f['huevos'] !== $anterior) { $puesto = $i + 1; $anterior = $f['huevos']; }
+        $f['puesto'] = $f['huevos'] > 0 ? $puesto : null;
+    }
+    unset($f);
+    return $filas;
+}
+
+/** Ganadores de un rango (los que comparten el máximo, si es > 0). */
+function ganadores(array $usuarios, array $diario, string $desde, string $hasta): ?array
+{
+    $c = clasificacion($usuarios, $diario, $desde, $hasta);
+    if (!$c || $c[0]['huevos'] <= 0) return null;
+    $max = $c[0]['huevos'];
+    return [
+        'desde' => $desde, 'hasta' => $hasta, 'huevos' => $max,
+        'ganadores' => array_values(array_map(
+            fn($f) => ['id' => $f['id'], 'nombre' => $f['nombre'], 'emoji' => $f['emoji']],
+            array_filter($c, fn($f) => $f['huevos'] === $max)
+        )),
+    ];
+}
+
+/** Rachas de días consecutivos: [actual, mejor]. La actual vale si llega a hoy o a ayer. */
+function rachas(array $dias): array
+{
+    $mejor = 0; $run = 0; $prev = null;
+    foreach (array_keys($dias) as $f) {
+        $run = ($prev !== null && date('Y-m-d', strtotime($prev . ' +1 day')) === $f) ? $run + 1 : 1;
+        $mejor = max($mejor, $run);
+        $prev = $f;
+    }
+    $hoy = date('Y-m-d');
+    $ayer = date('Y-m-d', strtotime('-1 day'));
+    $actual = ($prev === $hoy || $prev === $ayer) ? $run : 0;
+    return [$actual, $mejor];
+}
+
+/**
+ * Medallas únicas: quién tiene ahora cada una y con qué marca.
+ * [codigo => ['uids' => [...], 'valor' => texto]]. Mejor marca; en empate, quien llegó antes (si fue el mismo día, la comparten).
+ */
+function titulos(array $diario): array
+{
+    $mejor = function (array $cands): ?array {   // cands: [uid => [marca, fecha, texto]], marca menor = mejor
+        if (!$cands) return null;
+        uasort($cands, fn($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        $top = reset($cands);
+        $uids = array_keys(array_filter($cands, fn($c) => $c[0] === $top[0] && $c[1] === $top[1]));
+        return ['uids' => $uids, 'valor' => $top[2]];
+    };
+
+    $docena = []; $racha = [];
+    foreach ($diario as $uid => $dias) {
+        if (!$dias) continue;
+        // Docena exprés: días desde la primera recogida hasta llegar a 12 (ambos incluidos).
+        $primera = array_key_first($dias); $acum = 0;
+        foreach ($dias as $f => $h) {
+            $acum += $h;
+            if ($acum >= 12) {
+                $n = (int) ((strtotime($f) - strtotime($primera)) / 86400) + 1;
+                $docena[$uid] = [$n, $f, $n === 1 ? '1 día' : "$n días"];
+                break;
+            }
+        }
+        // Racha más larga: la mejor racha y el día en que la alcanzó por primera vez.
+        $max = 0; $cuando = null; $run = 0; $prev = null;
+        foreach (array_keys($dias) as $f) {
+            $run = ($prev !== null && date('Y-m-d', strtotime($prev . ' +1 day')) === $f) ? $run + 1 : 1;
+            if ($run > $max) { $max = $run; $cuando = $f; }
+            $prev = $f;
+        }
+        if ($max >= 2) $racha[$uid] = [-$max, $cuando, "$max días"];
+    }
+
+    // Madrugador: hora más temprana a la que se apuntó una recogida del mismo día (desde MADRUGADOR_DESDE).
+    $madrugada = [];
+    $q = db()->prepare("SELECT usuario_id, creado FROM puestas
+                        WHERE usuario_id IS NOT NULL AND substr(creado, 1, 10) = fecha AND substr(creado, 12, 8) >= ?");
+    $q->execute([MADRUGADOR_DESDE]);
+    foreach ($q as $r) {
+        $uid = (int) $r['usuario_id'];
+        $hora = substr($r['creado'], 11, 8);
+        $c = [$hora, $r['creado'], substr($hora, 0, 5)];
+        if (!isset($madrugada[$uid]) || [$c[0], $c[1]] < [$madrugada[$uid][0], $madrugada[$uid][1]]) $madrugada[$uid] = $c;
+    }
+
+    return array_filter([
+        'docena_expres' => $mejor($docena),
+        'racha_larga'   => $mejor($racha),
+        'madrugador'    => $mejor($madrugada),
+    ]);
+}
+
+/** Medallas conseguidas por cada persona: [uid => [codigo, ...]]. */
+function medallas(array $diario, ?array $titulos = null): array
+{
+    $titulos ??= titulos($diario);
+    $adivinos = [];
+    foreach (adivina_resueltas() as $r) if ($r['huevos'] === $r['total']) $adivinos[$r['usuario_id']] = true;
+    $out = [];
+    // Récord: lo gana quien, en un día, supera (estrictamente) el máximo diario de cualquier persona
+    // en los días anteriores. Una vez ganada, la medalla no se pierde aunque otro lo supere después.
+    $porFecha = [];
+    foreach ($diario as $uid => $dias) {
+        foreach ($dias as $f => $h) $porFecha[$f][$uid] = $h;
+    }
+    ksort($porFecha);
+    $record = null;
+    $conRecord = [];
+    foreach ($porFecha as $f => $personas) {
+        $maxDia = max($personas);
+        if ($record !== null) {
+            foreach ($personas as $uid => $h) if ($h > $record) $conRecord[$uid] = true;
+        }
+        $record = max($record ?? 0, $maxDia);
+    }
+    foreach ($diario as $uid => $dias) {
+        $total = array_sum($dias);
+        [, $mejorRacha] = rachas($dias);
+        $m = [];
+        if ($total > 0) $m[] = 'primer_huevo';
+        if ($total >= 12) $m[] = 'docena';
+        if ($total >= 30) $m[] = 'carton';
+        if ($total >= 100) $m[] = 'cien';
+        if ($mejorRacha >= 7) $m[] = 'racha7';
+        if (isset($conRecord[$uid])) $m[] = 'record';
+        if (isset($adivinos[$uid])) $m[] = 'adivino';
+        foreach ($titulos as $codigo => $t) if (in_array($uid, $t['uids'], true)) $m[] = $codigo;
+        $out[$uid] = $m;
+    }
+    return $out;
+}
+
+/** Trofeos por periodos completos ya terminados: [uid => ['semanas' => n, 'meses' => n]]. */
+function trofeos(array $usuarios, array $diario): array
+{
+    $out = [];
+    foreach ($usuarios as $uid => $_) $out[$uid] = ['semanas' => 0, 'meses' => 0];
+    $fechas = [];
+    foreach ($diario as $dias) $fechas = array_merge($fechas, array_keys($dias));
+    if (!$fechas) return $out;
+    $primera = min($fechas);
+    $hoy = date('Y-m-d');
+
+    for ($l = lunes_de($primera); ($fin = date('Y-m-d', strtotime("$l +6 days"))) < $hoy; $l = date('Y-m-d', strtotime("$l +7 days"))) {
+        foreach (ganadores($usuarios, $diario, $l, $fin)['ganadores'] ?? [] as $g) $out[$g['id']]['semanas']++;
+    }
+    for ($m = substr($primera, 0, 7) . '-01'; ($fin = date('Y-m-t', strtotime($m))) < $hoy; $m = date('Y-m-01', strtotime("$m +1 month"))) {
+        foreach (ganadores($usuarios, $diario, $m, $fin)['ganadores'] ?? [] as $g) $out[$g['id']]['meses']++;
+    }
+    return $out;
+}
+
+/** Datos completos para la vista Ranking y la ventana del campeón. */
+function juego_estado(int $yoId = 0): array
+{
+    $usuarios = juego_usuarios();
+    $diario = juego_diario();
+    $hoy = date('Y-m-d');
+    $lunes = lunes_de($hoy);
+    $mes = date('Y-m-01');
+    $lunesAnt = date('Y-m-d', strtotime("$lunes -7 days"));
+    $mesAnt = date('Y-m-01', strtotime("$mes -1 month"));
+    $tit = titulos($diario);
+    $med = medallas($diario, $tit);
+    $tro = trofeos($usuarios, $diario);
+    $oro = oros();
+
+    $personas = [];
+    foreach ($usuarios as $uid => $u) {
+        [$racha, $mejor] = rachas($diario[$uid] ?? []);
+        $personas[] = $u + [
+            'total' => array_sum($diario[$uid] ?? []),
+            'racha' => $racha, 'mejor_racha' => $mejor,
+            'medallas' => $med[$uid] ?? [],
+            'trofeos' => $tro[$uid],
+            'oros' => $oro[$uid] ?? 0,
+        ];
+    }
+    return [
+        'semana' => periodo($usuarios, $diario, $lunes, date('Y-m-d', strtotime("$lunes +6 days"))),
+        'mes' => periodo($usuarios, $diario, $mes, date('Y-m-t')),
+        'anio' => periodo($usuarios, $diario, date('Y-01-01'), date('Y-12-31')),
+        'siempre' => ['desde' => primera_fecha($diario) ?? $hoy, 'hasta' => $hoy]
+                     + periodo($usuarios, $diario, '0000-01-01', '9999-12-31'),
+        'semana_pasada' => ganadores($usuarios, $diario, $lunesAnt, date('Y-m-d', strtotime("$lunesAnt +6 days"))),
+        'mes_pasado' => ganadores($usuarios, $diario, $mesAnt, date('Y-m-t', strtotime($mesAnt))),
+        'personas' => $personas,
+        'medallas' => MEDALLAS,
+        'titulos' => $tit,
+        'hucha_pct' => (int) ajustes()['hucha_pct'],
+        'adivina' => adivina_estado($yoId, $usuarios),
+    ];
+}
+
+/** Un periodo del ranking: fechas y clasificación con hucha. */
+function periodo(array $usuarios, array $diario, string $desde, string $hasta): array
+{
+    return ['desde' => $desde, 'hasta' => $hasta,
+            'clasificacion' => con_hucha(clasificacion($usuarios, $diario, $desde, $hasta), $desde, $hasta)];
+}
+
+/** Resumen de un mes (AAAA-MM) para la persona $yo: totales, protagonistas, su mes y, si es admin, el dinero. */
+function resumen_mes(string $mes, array $yo): array
+{
+    $desde = "$mes-01";
+    $hasta = date('Y-m-t', strtotime($desde));
+    $hoy = date('Y-m-d');
+    $hastaEf = min($hasta, $hoy);
+    $usuarios = juego_usuarios();
+    $diario = juego_diario();
+    $pdo = db();
+    $persona = fn(int $id) => $usuarios[$id] ?? ['id' => $id, 'nombre' => '?', 'emoji' => '❔'];
+
+    // Huevos del mes (todas las puestas, con o sin autor)
+    $st = $pdo->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha ORDER BY fecha');
+    $st->execute([$desde, $hasta]);
+    $dias = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    $total = array_sum($dias);
+    $mejorDia = null;
+    foreach ($dias as $f => $h) if (!$mejorDia || $h > $mejorDia['huevos']) $mejorDia = ['fecha' => $f, 'huevos' => $h];
+    $antDesde = date('Y-m-01', strtotime("$desde -1 month"));
+    $st->execute([$antDesde, date('Y-m-t', strtotime($antDesde))]);
+    $totalAnt = array_sum(array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR)));
+    $diasMes = $desde > $hoy ? 0 : (int) ((strtotime($hastaEf) - strtotime($desde)) / 86400) + 1;
+
+    $clas = con_hucha(clasificacion($usuarios, $diario, $desde, $hasta), $desde, $hasta);
+
+    // Mejor racha dentro del mes
+    $racha = null;
+    foreach ($diario as $uid => $ds) {
+        $enMes = array_filter($ds, fn($f) => $f >= $desde && $f <= $hasta, ARRAY_FILTER_USE_KEY);
+        [, $mejor] = rachas($enMes);
+        if ($mejor >= 2 && (!$racha || $mejor > $racha['dias'])) $racha = ['dias' => $mejor, 'personas' => [$persona($uid)]];
+        elseif ($racha && $mejor === $racha['dias']) $racha['personas'][] = $persona($uid);
+    }
+
+    // Madrugador del mes
+    $st = $pdo->prepare("SELECT usuario_id, substr(creado, 12, 5) AS hora FROM puestas
+                         WHERE usuario_id IS NOT NULL AND fecha BETWEEN ? AND ? AND substr(creado, 1, 10) = fecha
+                           AND substr(creado, 12, 8) >= ? ORDER BY substr(creado, 12, 8), creado LIMIT 1");
+    $st->execute([$desde, $hasta, MADRUGADOR_DESDE]);
+    $m = $st->fetch();
+    $madrugador = $m ? $persona((int) $m['usuario_id']) + ['hora' => $m['hora']] : null;
+
+    // Huevos de oro y adivinos del mes
+    $orosMes = [];
+    foreach (oros($desde, $hasta) as $uid => $n) $orosMes[] = $persona($uid) + ['n' => $n];
+    $pts = [];
+    foreach (adivina_resueltas($desde, $hasta) as $r) $pts[$r['usuario_id']] = ($pts[$r['usuario_id']] ?? 0) + $r['puntos'];
+    arsort($pts);
+    $adivino = null;
+    if ($pts && reset($pts) > 0) {
+        $max = reset($pts);
+        $adivino = ['puntos' => $max, 'personas' => array_map($persona, array_keys(array_filter($pts, fn($p) => $p === $max)))];
+    }
+
+    // Salidas de huevos
+    $st = $pdo->prepare('SELECT COALESCE(SUM(CASE WHEN c.autoconsumo = 0 AND v.gratis = 0 THEN v.huevos END), 0) AS vendidos,
+                                COALESCE(SUM(CASE WHEN c.autoconsumo = 0 AND v.gratis = 1 THEN v.huevos END), 0) AS regalados,
+                                COALESCE(SUM(CASE WHEN c.autoconsumo = 1 THEN v.huevos END), 0) AS autoconsumo,
+                                COALESCE(SUM(v.total_cent), 0) AS ingresos
+                         FROM ventas v JOIN compradores c ON c.id = v.comprador_id WHERE v.fecha BETWEEN ? AND ?');
+    $st->execute([$desde, $hasta]);
+    $sal = array_map('intval', $st->fetch());
+
+    // Tu mes
+    $mia = null;
+    foreach ($clas as $f) if ($f['id'] === $yo['id']) $mia = $f;
+    $misDias = array_filter($diario[$yo['id']] ?? [], fn($f) => $f >= $desde && $f <= $hasta, ARRAY_FILTER_USE_KEY);
+    $miMejor = null;
+    foreach ($misDias as $f => $h) if (!$miMejor || $h > $miMejor['huevos']) $miMejor = ['fecha' => $f, 'huevos' => $h];
+    [, $miRacha] = rachas($misDias);
+
+    $out = [
+        'mes' => $mes, 'desde' => $desde, 'hasta' => $hasta, 'en_curso' => $hasta >= $hoy,
+        'total' => $total, 'total_anterior' => $totalAnt, 'dias_anotados' => count($dias),
+        'media' => $diasMes ? round($total / $diasMes, 1) : 0, 'mejor_dia' => $mejorDia,
+        'podio' => array_values(array_filter($clas, fn($f) => $f['puesto'] !== null && $f['puesto'] <= 3)),
+        'racha' => $racha, 'madrugador' => $madrugador, 'oros' => $orosMes, 'adivino' => $adivino,
+        'salidas' => ['vendidos' => $sal['vendidos'], 'regalados' => $sal['regalados'], 'autoconsumo' => $sal['autoconsumo']],
+        'hucha_pct' => (int) ajustes()['hucha_pct'],
+        'tu' => ['huevos' => $mia['huevos'] ?? 0, 'puesto' => $mia['puesto'] ?? null, 'hucha_cent' => $mia['hucha_cent'] ?? 0,
+                 'dias' => count($misDias), 'mejor_dia' => $miMejor, 'racha' => $miRacha, 'oros' => oros($desde, $hasta)[$yo['id']] ?? 0],
+    ];
+    if ($yo['admin']) {
+        $st = $pdo->prepare('SELECT COALESCE(SUM(importe_cent), 0) FROM gastos WHERE fecha BETWEEN ? AND ?');
+        $st->execute([$desde, $hasta]);
+        $gastos = (int) $st->fetchColumn();
+        $out['dinero'] = ['ingresos_cent' => $sal['ingresos'], 'gastos_cent' => $gastos, 'balance_cent' => $sal['ingresos'] - $gastos];
+    }
+    return $out;
+}
+
+/** Primera fecha con una recogida con autor (null si aún no hay ninguna). */
+function primera_fecha(array $diario): ?string
+{
+    $fechas = [];
+    foreach ($diario as $dias) if ($dias) $fechas[] = array_key_first($dias);
+    return $fechas ? min($fechas) : null;
+}
+
+/** Medallas actuales de una persona (para detectar las nuevas al guardar). */
+function medallas_de(int $uid): array
+{
+    return medallas(juego_diario())[$uid] ?? [];
+}
+
+/** Reacción tras apuntar una recogida: posición en la semana de esa fecha y medallas nuevas. */
+function juego_reaccion(int $uid, string $fecha, array $medallasAntes): array
+{
+    $usuarios = juego_usuarios();
+    $diario = juego_diario();
+    $lunes = lunes_de($fecha);
+    $domingo = date('Y-m-d', strtotime("$lunes +6 days"));
+    $c = clasificacion($usuarios, $diario, $lunes, $domingo);
+    $yo = null; $delante = null;
+    foreach ($c as $i => $f) {
+        if ($f['id'] === $uid) { $yo = $f; break; }
+    }
+    // La persona inmediatamente por delante (con más huevos).
+    foreach (array_reverse($c) as $f) {
+        if ($yo && $f['huevos'] > $yo['huevos']) { $delante = $f; break; }
+    }
+    $empatados = $yo ? count(array_filter($c, fn($f) => $f['id'] !== $uid && $f['huevos'] === $yo['huevos'])) : 0;
+    $nuevas = array_values(array_diff(medallas($diario)[$uid] ?? [], $medallasAntes));
+    [$racha] = rachas($diario[$uid] ?? []);
+    return [
+        'esta_semana' => $lunes === lunes_de(date('Y-m-d')),
+        'huevos_semana' => $yo['huevos'] ?? 0,
+        'puesto' => $yo['puesto'] ?? null,
+        'empatados' => $empatados,
+        'delante' => $delante ? ['nombre' => $delante['nombre'], 'emoji' => $delante['emoji'], 'diferencia' => $delante['huevos'] - $yo['huevos']] : null,
+        'racha' => $racha,
+        'medallas_nuevas' => array_map(fn($k) => ['codigo' => $k] + MEDALLAS[$k], $nuevas),
+        'oro' => false,
+    ];
+}
+
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    error_json('No encontrado', 404);
+}

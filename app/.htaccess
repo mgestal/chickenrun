@@ -1,0 +1,6 @@
+# Que el navegador compruebe siempre si hay versión nueva del código (InfinityFree los guarda días en caché).
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

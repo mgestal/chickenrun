@@ -1,0 +1,48 @@
+{
+  "name": "Chicken Run",
+  "short_name": "Chicken Run",
+  "description": "Gestión del gallinero: puestas, ventas y gastos",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./#inicio",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8EC",
+  "theme_color": "#F5C04A",
+  "icons": [
+    {
+      "src": "icons/icon-2-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-2-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Apuntar huevos",
+      "short_name": "Apuntar huevos",
+      "description": "Abre directamente el contador para apuntar la recogida",
+      "url": "./#apuntar",
+      "icons": [
+        {
+          "src": "icons/atajo-apuntar-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

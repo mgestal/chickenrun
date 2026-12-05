@@ -1,0 +1,104 @@
+<?php
+// GET ?desde&hasta&comprador_id (sin rango: últimas 20)
+// POST {fecha, comprador_id, huevos, precio_docena_cent?, gratis, pedido_id?}   PUT {id, ...}   DELETE ?id
+// Con pedido_id, la venta entrega ese encargo (pedidos.php); al borrar la venta, el encargo vuelve a pendiente.
+// Todas las ventas se consideran cobradas: la columna `pagado` se mantiene por compatibilidad y vale siempre 1.
+declare(strict_types=1);
+require __DIR__ . '/comun.php';
+$yo = requerir_admin();
+
+const SQL_VENTA = 'SELECT v.*, c.nombre AS comprador, c.autoconsumo, u.nombre AS autor, u.emoji AS autor_emoji
+                   FROM ventas v JOIN compradores c ON c.id = v.comprador_id LEFT JOIN usuarios u ON u.id = v.usuario_id';
+
+function leer_venta(array $d): array
+{
+    $comp = validar_entero($d['comprador_id'] ?? null, 'comprador_id', 1);
+    $st = db()->prepare('SELECT precio_docena_cent, autoconsumo FROM compradores WHERE id = ?');
+    $st->execute([$comp]);
+    $c = $st->fetch();
+    if ($c === false) error_json('El comprador no existe');
+    $precio_def = $c['precio_docena_cent'];
+
+    $huevos = validar_entero($d['huevos'] ?? null, 'huevos', 1, 10000);
+    $precio = array_key_exists('precio_docena_cent', $d) && $d['precio_docena_cent'] !== null
+        ? validar_entero($d['precio_docena_cent'], 'precio_docena_cent', 0, 100000)
+        : (int) $precio_def;
+    // El autoconsumo (huevos que comemos nosotros) nunca genera ingresos.
+    $gratis = $c['autoconsumo'] ? 1 : validar_bool($d['gratis'] ?? 0);
+    $pagado = 1;
+
+    return [
+        validar_fecha($d['fecha'] ?? null), $comp, $huevos, $precio, $gratis, $pagado,
+        total_venta($huevos, $precio, (bool) $gratis),
+    ];
+}
+
+function venta(int $id): array
+{
+    $st = db()->prepare(SQL_VENTA . ' WHERE v.id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: error_json('Venta no encontrada', 404);
+}
+
+switch (metodo()) {
+    case 'GET':
+        $where = [];
+        $args = [];
+        if ($v = fecha_opcional('desde')) { $where[] = 'v.fecha >= ?'; $args[] = $v; }
+        if ($v = fecha_opcional('hasta')) { $where[] = 'v.fecha <= ?'; $args[] = $v; }
+        $rango = (bool) $where;
+        if (($_GET['comprador_id'] ?? '') !== '') {
+            $where[] = 'v.comprador_id = ?';
+            $args[] = validar_entero($_GET['comprador_id'], 'comprador_id', 1);
+        }
+        $sql = SQL_VENTA . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+             . ' ORDER BY v.fecha DESC, v.id DESC' . ($rango ? '' : ' LIMIT 20');
+        $st = db()->prepare($sql);
+        $st->execute($args);
+        responder($st->fetchAll());
+
+    case 'POST':
+        $d = cuerpo_json();
+        $v = leer_venta($d);
+        $pedido = isset($d['pedido_id']) ? validar_entero($d['pedido_id'], 'pedido_id', 1) : null;
+        $v[] = $yo['id'];
+        db()->beginTransaction();
+        if ($pedido !== null) {
+            $st = db()->prepare('SELECT entregado FROM pedidos WHERE id = ?');
+            $st->execute([$pedido]);
+            $p = $st->fetch();
+            if ($p === false) error_json('Encargo no encontrado', 404);
+            if ($p['entregado'] !== null) error_json('Ese encargo ya está entregado', 409);
+        }
+        db()->prepare('INSERT INTO ventas(fecha, comprador_id, huevos, precio_docena_cent, gratis, pagado, total_cent, usuario_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
+        $id = (int) db()->lastInsertId();
+        if ($pedido !== null) {
+            db()->prepare('UPDATE pedidos SET entregado = ?, venta_id = ? WHERE id = ?')->execute([$v[0], $id, $pedido]);
+        }
+        db()->commit();
+        responder(venta($id), 201);
+
+    case 'PUT':
+        $d = cuerpo_json();
+        $id = validar_entero($d['id'] ?? null, 'id', 1);
+        venta($id);
+        $v = leer_venta($d);
+        $v[] = $id;
+        db()->prepare('UPDATE ventas SET fecha = ?, comprador_id = ?, huevos = ?, precio_docena_cent = ?,
+                       gratis = ?, pagado = ?, total_cent = ? WHERE id = ?')->execute($v);
+        responder(venta($id));
+
+    case 'DELETE':
+        $id = id_param();
+        db()->beginTransaction();
+        db()->prepare('UPDATE pedidos SET entregado = NULL, venta_id = NULL WHERE venta_id = ?')->execute([$id]);
+        $st = db()->prepare('DELETE FROM ventas WHERE id = ?');
+        $st->execute([$id]);
+        if ($st->rowCount() === 0) error_json('Venta no encontrada', 404);
+        db()->commit();
+        responder(['ok' => true]);
+
+    default:
+        metodo_no_permitido();
+}

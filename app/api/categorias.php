@@ -1,0 +1,49 @@
+<?php
+// GET → [{id, nombre, usos}]   POST {nombre}   PUT {id, nombre}   DELETE ?id (solo si no está en uso)
+declare(strict_types=1);
+require __DIR__ . '/comun.php';
+requerir_admin();
+
+function nombre_libre(string $nombre, int $excepto = 0): void
+{
+    $st = db()->prepare('SELECT 1 FROM categorias WHERE nombre = ? COLLATE NOCASE AND id <> ?');
+    $st->execute([$nombre, $excepto]);
+    if ($st->fetchColumn()) error_json("Ya existe la categoría «{$nombre}»", 409);
+}
+
+switch (metodo()) {
+    case 'GET':
+        responder(db()->query('SELECT c.id, c.nombre, c.sacos, COUNT(g.id) AS usos
+                               FROM categorias c LEFT JOIN gastos g ON g.categoria_id = c.id
+                               GROUP BY c.id ORDER BY c.nombre COLLATE NOCASE')->fetchAll());
+
+    case 'POST':
+        $d = cuerpo_json();
+        $nombre = validar_texto($d['nombre'] ?? null, 'nombre', 60);
+        nombre_libre($nombre);
+        db()->prepare('INSERT INTO categorias(nombre) VALUES (?)')->execute([$nombre]);
+        responder(['id' => (int) db()->lastInsertId(), 'nombre' => $nombre], 201);
+
+    case 'PUT':
+        $d = cuerpo_json();
+        $id = validar_entero($d['id'] ?? null, 'id', 1);
+        $nombre = validar_texto($d['nombre'] ?? null, 'nombre', 60);
+        nombre_libre($nombre, $id);
+        $st = db()->prepare('UPDATE categorias SET nombre = ? WHERE id = ?');
+        $st->execute([$nombre, $id]);
+        if ($st->rowCount() === 0) error_json('Categoría no encontrada', 404);
+        responder(['id' => $id, 'nombre' => $nombre]);
+
+    case 'DELETE':
+        $id = id_param();
+        $st = db()->prepare('SELECT COUNT(*) FROM gastos WHERE categoria_id = ?');
+        $st->execute([$id]);
+        if ((int) $st->fetchColumn() > 0) error_json('La categoría tiene gastos y no se puede borrar', 409);
+        $st = db()->prepare('DELETE FROM categorias WHERE id = ?');
+        $st->execute([$id]);
+        if ($st->rowCount() === 0) error_json('Categoría no encontrada', 404);
+        responder(['ok' => true]);
+
+    default:
+        metodo_no_permitido();
+}

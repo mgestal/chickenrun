@@ -1,0 +1,2541 @@
+/* Ponedero — aplicación (JavaScript sin dependencias) */
+'use strict';
+
+// ======================================================================
+// Utilidades
+// ======================================================================
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const pad = (n) => String(n).padStart(2, '0');
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const deIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const hoy = () => iso(new Date());
+const sumarDias = (s, n) => { const d = deIso(s); d.setDate(d.getDate() + n); return iso(d); };
+const sumarMeses = (s, n) => { const d = deIso(s); return iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
+const inicioMes = (s) => s.slice(0, 8) + '01';
+const finMes = (s) => { const d = deIso(s); return iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+const lunesDe = (s) => { const d = deIso(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+
+const fmtFecha = (s) => deIso(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtFechaCorta = (s) => deIso(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtNum = (n) => Number(n).toLocaleString('es-ES');
+
+const euros = (c) => (Number(c) / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const eurosPlano = (c) => (Number(c) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+
+/** "12,50" | "12.5" | "12" | "1.234,50" → céntimos (int) o null. */
+function parseEuros(texto) {
+  let s = String(texto).trim().replace(/[\s€]/g, '');
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '');
+  s = s.replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  return Math.round(parseFloat(s) * 100);
+}
+
+/** Huevos → texto en docenas: 12 → "1 doc.", 6 → "½ doc.", 18 → "1½ doc.", 15 → "1 doc. + 3". */
+function docenas(h) {
+  h = Number(h);
+  const d = Math.floor(h / 12), r = h % 12;
+  if (r === 0) return `${d} doc.`;
+  if (r === 6) return `${d > 0 ? d : ''}½ doc.`;
+  if (d === 0) return `${r} ${r === 1 ? 'huevo' : 'huevos'}`;
+  return `${d} doc. + ${r}`;
+}
+const huevosTxt = (h) => `${fmtNum(h)} ${Number(h) === 1 ? 'huevo' : 'huevos'}`;
+
+function aviso(msg, mal = false) {
+  const el = document.createElement('div');
+  el.className = 'aviso' + (mal ? ' mal' : '');
+  el.textContent = msg;
+  $('#avisos').append(el);
+  setTimeout(() => el.remove(), mal ? 5000 : 2600);
+}
+
+// ======================================================================
+// API
+// ======================================================================
+class ErrorApi extends Error {
+  constructor(msg, status) { super(msg); this.status = status; }
+}
+
+async function api(ruta, { method = 'GET', body } = {}, intento = 1) {
+  const opts = { method, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } };
+  if (method !== 'GET') opts.headers['X-Ponedero'] = '1';
+  if (body instanceof FormData) opts.body = body;          // subida de ficheros (multipart)
+  else if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  let r;
+  try {
+    r = await fetch('api/' + ruta, opts);
+  } catch {
+    throw new ErrorApi('No hay conexión con el servidor', 0);
+  }
+  // El proxy de InfinityFree (openresty) da 502/503/504 cuando el PHP tarda o hay demasiadas peticiones a la vez.
+  // Las lecturas se reintentan hasta 2 veces con una pequeña espera; las escrituras no (podrían duplicarse).
+  if ([502, 503, 504].includes(r.status) && method === 'GET' && intento < 3) {
+    await new Promise((ok) => setTimeout(ok, 700 * intento));
+    return api(ruta, { method, body }, intento + 1);
+  }
+  const texto = await r.text();
+  let datos = null;
+  try { datos = JSON.parse(texto); } catch {
+    // Respuesta que no es JSON. En InfinityFree suele ser su página anti-bots (aes.js / __test):
+    // se recarga la página una vez para que el navegador la pase. Si no, se enseña el principio para diagnosticar.
+    if (/aes\.js|__test|slowAES/i.test(texto) && !sessionStorage.getItem('ponedero-recarga-antibots')) {
+      sessionStorage.setItem('ponedero-recarga-antibots', '1');
+      location.reload();
+      await new Promise(() => {});                       // no seguir: la página se está recargando
+    }
+    const trozo = texto.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    throw new ErrorApi(`Respuesta inesperada del servidor (${r.status}) en ${ruta.split('?')[0]}: ${trozo || 'vacía'}`, r.status);
+  }
+  sessionStorage.removeItem('ponedero-recarga-antibots');
+  if (r.status === 401 && !ruta.startsWith('auth.php')) {
+    mostrarLogin('La sesión ha caducado. Vuelve a entrar.');
+    throw new ErrorApi('Sesión caducada', 401);
+  }
+  if (!r.ok) throw new ErrorApi(datos?.error || `Error ${r.status}`, r.status);
+  return datos;
+}
+
+// ======================================================================
+// Estado y datos maestros
+// ======================================================================
+const estado = {
+  usuario: null,
+  emoji: '',
+  admin: false,
+  real: null,          // administrador real cuando se ha «entrado como» otro usuario
+  avatares: [],
+  rankingModo: 'semana',
+  ajustes: null,
+  compradores: [],
+  categorias: [],
+  cal: { modo: 'mes', ref: hoy() },
+  filtroVentas: null,
+  filtroGastos: null,
+  filtroInformes: null,
+  filtroPuestas: null,
+  ventasMedida: 'importe',
+  ventasRegaladas: false,
+  tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
+  ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
+  mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
+  personas: null,          // [{id, nombre, emoji}] para el selector del mapa  // gráfica de docenas: añadir las regaladas como segunda barra
+  cache: { ventas: new Map(), gastos: new Map(), entradas: new Map(), pedidos: new Map() },
+  listas: {},          // listas con «Ver más»: {clave: {firma, n, items, fila}}
+};
+
+async function cargarAjustes(forzar = false) {
+  if (!estado.ajustes || forzar) estado.ajustes = await api('ajustes.php');
+  return estado.ajustes;
+}
+async function cargarCompradores() {
+  estado.compradores = await api('compradores.php');
+  return estado.compradores;
+}
+async function cargarCategorias() {
+  estado.categorias = await api('categorias.php');
+  return estado.categorias;
+}
+
+function preciosPosibles(incluir = null) {
+  const a = estado.ajustes;
+  const min = +a.precio_min_cent, max = +a.precio_max_cent, paso = Math.max(1, +a.precio_paso_cent);
+  const ops = [];
+  for (let p = min; p <= max; p += paso) ops.push(p);
+  if (incluir != null && !ops.includes(+incluir)) ops.push(+incluir);
+  return ops.sort((x, y) => x - y);
+}
+const opcionesPrecio = (sel) => preciosPosibles(sel).map((p) => `<option value="${p}" ${p === +sel ? 'selected' : ''}>${euros(p)} / docena</option>`).join('');
+
+// ======================================================================
+// Diálogos genéricos
+// ======================================================================
+/**
+ * Abre un diálogo con formulario. `guardar(form, dlg)` puede lanzar; el error se muestra dentro.
+ * `borrar` (opcional) muestra un botón de borrar con confirmación.
+ * `tono`: puesta | venta | entrada | gasto → color del botón Guardar.
+ */
+function abrirDialogo({ titulo, html, guardar, borrar, alAbrir, textoGuardar = 'Guardar', tono = null }) {
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `
+    <form novalidate>
+      <h2>${esc(titulo)}</h2>
+      ${html}
+      <p class="error" role="alert"></p>
+      <div class="pie-dialogo">
+        ${borrar ? '<button type="button" class="btn btn-peligro izq" data-d="borrar">Borrar</button>' : ''}
+        <button type="button" class="btn" data-d="cancelar">Cancelar</button>
+        <button type="submit" class="btn ${tono ? 'btn-' + tono : 'btn-primario'}">${esc(textoGuardar)}</button>
+      </div>
+    </form>`;
+  document.body.append(dlg);
+  const form = $('form', dlg);
+  const err = $('.error', dlg);
+  const ocupado = (si) => $$('button', dlg).forEach((b) => { b.disabled = si; });
+
+  dlg.addEventListener('close', () => dlg.remove());
+  $('[data-d="cancelar"]', dlg).addEventListener('click', () => dlg.close());
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    err.textContent = '';
+    if (!form.reportValidity()) return;
+    ocupado(true);
+    try {
+      const ok = await guardar(form, dlg);
+      if (ok !== false) dlg.close();
+    } catch (e) {
+      if (e.status !== 401) err.textContent = e.message;
+    } finally {
+      ocupado(false);
+    }
+  });
+
+  if (borrar) {
+    $('[data-d="borrar"]', dlg).addEventListener('click', async () => {
+      if (!confirm('¿Seguro que quieres borrarlo?')) return;
+      ocupado(true);
+      try {
+        await borrar();
+        dlg.close();
+      } catch (e) {
+        if (e.status !== 401) err.textContent = e.message;
+      } finally {
+        ocupado(false);
+      }
+    });
+  }
+
+  dlg.showModal();
+  if (alAbrir) alAbrir(form, dlg);
+  return dlg;
+}
+
+/** Campo de cantidad: número + unidad (huevos, media docena, docena). */
+function campoCantidad(huevos = 12) {
+  let n = huevos, u = 1;
+  if (huevos && huevos % 12 === 0) { n = huevos / 12; u = 12; }
+  else if (huevos && huevos % 6 === 0) { n = huevos / 6; u = 6; }
+  return `
+    <div class="cantidad">
+      <input type="number" name="cant_n" min="1" max="10000" step="1" inputmode="numeric" value="${n}" required aria-label="Cantidad">
+      <select name="cant_u" aria-label="Unidad">
+        <option value="1" ${u === 1 ? 'selected' : ''}>huevos</option>
+        <option value="6" ${u === 6 ? 'selected' : ''}>medias docenas</option>
+        <option value="12" ${u === 12 ? 'selected' : ''}>docenas</option>
+      </select>
+    </div>`;
+}
+const leerCantidad = (form) => (parseInt(form.cant_n.value, 10) || 0) * parseInt(form.cant_u.value, 10);
+
+/** « · 🦊 Ana» si el registro tiene autor. */
+const autorTxt = (x) => (x?.autor ? ` · ${esc(x.autor_emoji)} ${esc(x.autor)}` : '');
+
+// ---------------------------------------------------------------- Listas con «Ver más»
+/** Elementos por página de las listas (Ajustes → Administración; llega con la sesión). */
+const porPagina = () => estado.porPagina || 30;
+/** Lista que muestra los porPagina() primeros elementos y «Ver más» añade otros tantos. Vuelve al principio si cambia la firma (el filtro). */
+function htmlListaPaginada(clave, firma, items, fila) {
+  const prev = estado.listas[clave];
+  const n = prev && prev.firma === firma ? prev.n : porPagina();
+  estado.listas[clave] = { firma, n, items, fila };
+  return htmlLista(clave);
+}
+function htmlLista(clave) {
+  const { n, items, fila } = estado.listas[clave];
+  const quedan = items.length - n;
+  return `<div data-lista="${clave}"><ul class="lista">${items.slice(0, n).map(fila).join('')}</ul>${quedan > 0
+    ? `<div class="ver-mas"><button type="button" class="btn" data-accion="ver-mas" data-lista="${clave}">Ver más</button>
+        <span class="pequeno suave">${n} de ${items.length}</span></div>` : ''}</div>`;
+}
+function verMas(clave) {
+  const l = estado.listas[clave];
+  const caja = $(`[data-lista="${clave}"]`);
+  if (!l || !caja) return;
+  l.n += porPagina();
+  caja.outerHTML = htmlLista(clave);
+}
+
+function filaRecogida(r) {
+  return `
+    <li class="fila pulsable" data-accion="dia" data-fecha="${r.fecha}" tabindex="0" role="button">
+      <div class="princ">
+        <strong>${tituloDia(r.fecha)}</strong>
+        <span class="sub">${r.autor ? `${esc(r.autor_emoji)} ${esc(r.autor)}` : 'Sin autor (antes de los usuarios)'}${r.nota ? ` · 📝 ${esc(r.nota)}` : ''}</span>
+      </div>
+      <div class="der"><span class="importe c-puesta">${huevosTxt(r.huevos)}</span></div>
+    </li>`;
+}
+
+// ---------------------------------------------------------------- Día (desde el calendario)
+const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['entrada', '→ Huevos recibidos']];
+const tituloDia = (f) => { const t = fmtFechaCorta(f); return t.charAt(0).toUpperCase() + t.slice(1); };
+const campoFecha = (f, dia, max = true) => (dia
+  ? `<input type="hidden" name="fecha" value="${f}">`
+  : `<label>Fecha <input type="date" name="fecha" value="${f}" ${max ? `max="${hoy()}"` : ''} required></label>`);
+
+/** Abre el diálogo de un día del calendario con el tipo de movimiento elegido. */
+function abrirDia(fecha, tipo = 'puesta') {
+  if (tipo !== 'puesta' && !estado.admin) tipo = 'puesta';         // ventas y recibidos: solo administradores
+  if (tipo === 'venta') return dialogoVenta(null, fecha, true);
+  if (tipo === 'entrada') return dialogoEntrada(null, fecha, true);
+  return dialogoPuesta(fecha, true);
+}
+
+/**
+ * Cabecera común de los diálogos abiertos desde el calendario: lo anotado ese día
+ * (las ventas y entradas se pueden pulsar para editarlas o borrarlas) y el desplegable de tipo.
+ */
+async function extrasDia(fecha, tipo) {
+  const [ventas, entradas, recogidas] = await Promise.all([
+    estado.admin ? api(`ventas.php?desde=${fecha}&hasta=${fecha}`) : [],
+    api(`entradas.php?desde=${fecha}&hasta=${fecha}`),
+    api(`puestas.php?fecha=${fecha}&detalle=1`),
+  ]);
+  const pulsable = (mov, id) => `class="mov pulsable" data-mov="${mov}" data-id="${id}" tabindex="0" role="button"`;
+  const quien = (x, otro) => (x.autor ? `${esc(x.autor_emoji)} ${esc(x.autor)}` : otro);
+  const lapiz = '<i aria-hidden="true">✎</i>';
+  const filas = [
+    ...recogidas.map((r) => `<li ${pulsable('puesta', r.id)}><span class="c-puesta">↑ ${quien(r, 'Puesta')}${r.nota ? `<small class="nota-mov">📝 ${esc(r.nota)}</small>` : ''}</span><b>${huevosTxt(r.huevos)} ${lapiz}</b></li>`),
+    ...entradas.map((e) => `<li ${estado.admin ? pulsable('entrada', e.id) : 'class="mov"'}><span class="c-entrada">→ ${esc(e.origen || 'Recibidos')}</span><b>${huevosTxt(e.huevos)}${estado.admin ? ' ' + lapiz : ''}</b></li>`),
+    ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="c-venta">← ${esc(v.comprador)}</span><b>${docenas(v.huevos)} · ${v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
+  ].join('');
+  const totalDia = recogidas.reduce((a, r) => a + r.huevos, 0);
+  await cargarTiempo(estado.ubicacion, fecha, fecha);
+  const tiempo = estado.tiempo.get(fecha);
+  return {
+    html: `
+      ${tiempo ? `<p class="tiempo-dia">${textoTiempo(tiempo)}</p>` : ''}
+      ${filas ? `<ul class="movs">${filas}</ul>` : '<p class="pequeno suave">Sin movimientos anotados este día.</p>'}
+      ${recogidas.length > 1 ? `<p class="pequeno suave">Puesta del día: <b class="c-puesta">${huevosTxt(totalDia)}</b></p>` : ''}
+      ${filas ? '<p class="pequeno suave">Pulsa un registro para corregirlo o borrarlo.</p>' : ''}
+      <label>Tipo de movimiento
+        <select name="tipo_mov">${TIPOS_MOV.filter(([k]) => k === 'puesta' || estado.admin).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      </label>`,
+    alAbrir(form, dlg) {
+      form.tipo_mov.addEventListener('change', () => { const t = form.tipo_mov.value; dlg.close(); abrirDia(fecha, t); });
+      const abrirMov = (li) => {
+        const id = Number(li.dataset.id);
+        dlg.close();
+        if (li.dataset.mov === 'venta') dialogoVenta(ventas.find((x) => x.id === id));
+        else if (li.dataset.mov === 'puesta') dialogoPuesta(fecha, false, recogidas.find((x) => x.id === id));
+        else dialogoEntrada(entradas.find((x) => x.id === id));
+      };
+      $$('[data-mov]', form).forEach((li) => {
+        li.addEventListener('click', () => abrirMov(li));
+        li.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirMov(li); } });
+      });
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Puesta (recogida de una persona)
+/**
+ * Cada persona apunta los huevos que ha recogido; la puesta del día es la suma.
+ * r: recogida existente para corregirla o borrarla (conserva su autor).
+ */
+async function dialogoPuesta(fecha = hoy(), dia = false, r = null) {
+  const extra = dia ? await extrasDia(fecha, 'puesta') : null;
+  const nota = r
+    ? (r.autor ? `Recogida de ${esc(r.autor_emoji)} ${esc(r.autor)}.` : 'Registro anterior a los usuarios: no cuenta en el ranking.')
+    : `Se apuntan a tu nombre (${esc(estado.emoji)} ${esc(estado.usuario)}) y se suman a la puesta del día.`;
+  abrirDialogo({
+    titulo: r ? 'Corregir recogida' : dia ? tituloDia(fecha) : 'Huevos recogidos',
+    tono: 'puesta',
+    html: `
+      ${extra?.html ?? ''}
+      ${campoFecha(r ? r.fecha : fecha, dia)}
+      <label>${r ? 'Huevos de esta recogida' : '¿Cuántos huevos has recogido?'}
+        <div class="contador">
+          <button type="button" class="btn" data-paso="-1" aria-label="Uno menos">−</button>
+          <input type="number" name="huevos" min="1" max="10000" step="1" inputmode="numeric" value="${r ? r.huevos : 1}" required>
+          <button type="button" class="btn" data-paso="1" aria-label="Uno más">+</button>
+        </div>
+      </label>
+      <label>Observaciones
+        <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: algún huevo roto, una gallina clueca…">${esc(r?.nota ?? '')}</textarea></label>
+      <p class="pequeno suave">${nota}</p>`,
+    alAbrir(form, dlg) {
+      extra?.alAbrir(form, dlg);
+      $$('[data-paso]', form).forEach((b) => b.addEventListener('click', () => {
+        form.huevos.value = Math.max(1, (parseInt(form.huevos.value, 10) || 0) + Number(b.dataset.paso));
+      }));
+    },
+    async guardar(form) {
+      const huevos = parseInt(form.huevos.value, 10);
+      if (!(huevos > 0)) throw new ErrorApi('Indica al menos 1 huevo');
+      if (r) {
+        await api('puestas.php', { method: 'PUT', body: { id: r.id, fecha: form.fecha.value, huevos, nota: form.nota.value } });
+        aviso('Recogida corregida');
+        refrescar();
+        return;
+      }
+      const res = await api('puestas.php', { method: 'POST', body: { fecha: form.fecha.value, huevos, nota: form.nota.value } });
+      refrescar();
+      setTimeout(() => celebrarRecogida(huevos, res.juego), 50);
+    },
+    borrar: r ? async () => {
+      await api(`puestas.php?id=${r.id}`, { method: 'DELETE' });
+      aviso('Recogida borrada');
+      refrescar();
+    } : null,
+  });
+}
+
+// ---------------------------------------------------------------- Celebraciones
+const CONFETI = ['🥚', '🐣', '🎉', '✨', '🐔', '🌟', '🎊'];
+
+/** Ventana de celebración con confeti. Devuelve una promesa que se resuelve al cerrarla. */
+function celebracion({ emoji, titulo, lineas = [], boton = '¡Bien!', confeti = CONFETI, clase = '' }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = `celebracion ${clase}`;
+    const lluvia = matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : Array.from({ length: 28 }, (_, i) =>
+      `<span style="left:${(i * 37) % 100}%;animation-delay:${((i * 0.17) % 1.6).toFixed(2)}s;animation-duration:${(2.2 + (i % 5) * 0.35).toFixed(2)}s">${confeti[i % confeti.length]}</span>`).join('');
+    dlg.innerHTML = `
+      <div class="confeti" aria-hidden="true">${lluvia}</div>
+      <div class="celebra-cuerpo">
+        <div class="celebra-emoji" aria-hidden="true">${emoji}</div>
+        <h2>${titulo}</h2>
+        ${lineas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}
+        <button type="button" class="btn btn-puesta btn-grande">${esc(boton)}</button>
+      </div>`;
+    document.body.append(dlg);
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(); });
+    $('button', dlg).addEventListener('click', () => dlg.close());
+    dlg.showModal();
+  });
+}
+
+const fmtPuesto = (j) => {
+  if (j.puesto === 1) return j.empatados ? `🤝 Compartes el primer puesto de la semana con <b>${huevosTxt(j.huevos_semana)}</b>.` : `👑 ¡Vas líder de la semana con <b>${huevosTxt(j.huevos_semana)}</b>!`;
+  const tras = j.delante ? `, a ${huevosTxt(j.delante.diferencia)} de ${esc(j.delante.emoji)} ${esc(j.delante.nombre)}` : '';
+  return `Vas en el puesto <b>${j.puesto}</b> de la semana con ${huevosTxt(j.huevos_semana)}${tras}.`;
+};
+
+function celebrarRecogida(huevos, j) {
+  const medallas = j?.medallas_nuevas ?? [];
+  const oro = !!j?.oro;
+  return celebracion({
+    emoji: oro ? '<span class="oro-ico">🥚</span>' : medallas[0]?.emoji ?? estado.emoji ?? '🥚',
+    titulo: oro ? '¡HUEVO DE ORO!' : `¡+${huevosTxt(huevos)}!`,
+    clase: oro ? 'oro' : '',
+    lineas: [
+      oro ? `✨ Entre tus ${huevosTxt(huevos)} había uno <b>de oro</b>. ¡Ya brilla en tu vitrina del ranking!` : '',
+      j?.esta_semana && j.puesto ? fmtPuesto(j) : '',
+      j?.racha >= 2 ? `🔥 Llevas <b>${j.racha}</b> días seguidos recogiendo.` : '',
+      ...medallas.map((m) => `<span class="medalla-nueva">${m.emoji} ¡Nueva medalla: <b>${esc(m.nombre)}</b>!</span>`),
+    ],
+    boton: oro ? '¡Qué suerte!' : medallas.length ? '¡Genial!' : '¡Bien!',
+    confeti: oro ? ['✨', '🌟', '💛', '⭐', '🎉'] : medallas.length ? [...medallas.map((m) => m.emoji), '🎉', '✨'] : CONFETI,
+  });
+}
+
+/** Ventana del campeón: el periodo anterior (semana y mes), una vez por dispositivo. */
+async function comprobarCampeones() {
+  let j;
+  try { j = await api('juego.php'); } catch { return null; }
+  const avisos = [
+    ['mes', j.mes_pasado, '🏆', (d) => deIso(d).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })],
+    ['semana', j.semana_pasada, '🏅', (d, h) => `semana del ${fmtFecha(d)} al ${fmtFecha(h)}`],
+  ];
+  for (const [tipo, c, trofeo, periodo] of avisos) {
+    if (!c) continue;
+    const clave = `ponedero-campeon-${tipo}-${c.desde}`;
+    if (localStorage.getItem(clave)) continue;
+    localStorage.setItem(clave, '1');
+    const varios = c.ganadores.length > 1;
+    await celebracion({
+      emoji: trofeo,
+      titulo: `¡${varios ? 'Campeones' : 'Campeón'} ${tipo === 'mes' ? 'del mes' : 'de la semana'}!`,
+      lineas: [
+        `<span class="ganadores">${c.ganadores.map((g) => `<span>${esc(g.emoji)} <b>${esc(g.nombre)}</b></span>`).join('')}</span>`,
+        `${varios ? 'Empatados con' : 'Con'} <b>${huevosTxt(c.huevos)}</b> recogidos · ${esc(periodo(c.desde, c.hasta))}`,
+      ],
+      boton: '¡Enhorabuena!',
+      confeti: [trofeo, '🎉', '✨', '🥚', '🌟'],
+    });
+  }
+  return j;
+}
+
+/** Ganadores de un día resuelto de «adivina»: los de más puntos o, si nadie puntuó, los que más se acercaron. */
+function ganadoresAdivina(u) {
+  const max = Math.max(...u.apuestas.map((p) => p.puntos));
+  if (max > 0) return { personas: u.apuestas.filter((p) => p.puntos === max), puntos: max, dif: null };
+  const dif = Math.min(...u.apuestas.map((p) => Math.abs(p.huevos - u.total)));
+  return { personas: u.apuestas.filter((p) => Math.abs(p.huevos - u.total) === dif), puntos: 0, dif };
+}
+
+/**
+ * Al entrar en la app: anuncia (una vez por día resuelto) cuántos huevos hubo y quién ganó la apuesta,
+ * con tu resultado y, si es tu primer acierto exacto, la medalla 🎯. No se anuncia al estar «como» otra persona.
+ */
+async function anunciarAdivina(j) {
+  const a = j?.adivina, u = a?.ultimo;
+  if (!u || !u.apuestas.length || (estado.real && estado.real.id !== estado.id) || $('dialog[open]')) return;
+  const clave = `ponedero-adivina-visto-${estado.id}`;
+  if ((localStorage.getItem(clave) ?? '') >= u.fecha) return;
+  localStorage.setItem(clave, u.fecha);
+  const g = ganadoresAdivina(u);
+  const exacto = g.puntos === a.reglas.exacto;
+  const quien = (p) => `${esc(p.emoji)} <b>${esc(p.nombre)}</b>`;
+  const nombres = g.personas.map((p) => esc(p.nombre)).join(' y ');
+  const fd = deIso(u.fecha).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const yo = u.apuestas.find((p) => p.id === estado.id);
+  const misExactos = a.puntos.find((p) => p.id === estado.id)?.exactos ?? 0;
+  const medalla = yo && yo.puntos === a.reglas.exacto && misExactos === 1;
+  await celebracion({
+    emoji: g.puntos ? (exacto ? '🎯' : '🔮') : '🥚',
+    titulo: g.puntos ? `¡${g.personas.length > 1 ? 'Ganan' : 'Gana'} ${nombres}!` : 'Nadie acertó',
+    lineas: [
+      `El ${esc(fd)} hubo <b>${huevosTxt(u.total)}</b>.`,
+      g.puntos
+        ? `${g.personas.map((p) => `${quien(p)} dijo ${p.huevos}`).join(' · ')} → <b>+${g.puntos} ${g.puntos === 1 ? 'punto' : 'puntos'}</b>${exacto ? ' ¡exacto!' : ''}`
+        : `Lo más cerca: ${g.personas.map((p) => `${quien(p)} dijo ${p.huevos}`).join(' · ')} (a ${g.dif} de distancia).`,
+      yo ? (yo.puntos ? `Tú dijiste ${yo.huevos}: <b class="positivo">+${yo.puntos} ${yo.puntos === 1 ? 'punto' : 'puntos'}</b> 🎉`
+        : `Tú dijiste ${yo.huevos}. ¡La próxima seguro! 🍀`) : 'Tú no apostaste. ¡Prueba hoy! 🔮',
+      medalla ? '🎯 <b>¡Nueva medalla: Adivino!</b>' : '',
+    ],
+    boton: g.puntos ? '¡Bravo!' : '¡Vale!',
+    confeti: g.puntos ? ['🔮', '🎯', '🥚', '✨', '🎉'] : ['🥚', '🔮', '✨'],
+  });
+}
+
+/**
+ * Al entrar en la app: si aún no has apostado por mañana, te lo pregunta.
+ * «Cancelar» no vuelve a preguntar hasta que se abra la app otra vez; «No preguntar de nuevo hoy», hasta mañana.
+ * No se pregunta al estar «como» otra persona.
+ */
+function preguntarApuesta(j) {
+  const a = j?.adivina;
+  if (!a || !a.objetivo || a.mia !== null || (estado.real && estado.real.id !== estado.id) || $('dialog[open]')) return;
+  const h = a.objetivo;                                   // «hoy» = esta apuesta (la del día abierto)
+  const clave = `ponedero-apuesta-no-${estado.id}`;
+  if (localStorage.getItem(clave) === h || sessionStorage.getItem(clave) === h) return;
+  sessionStorage.setItem(clave, h);
+  const esHoy = a.objetivo === hoy();
+  const fd = deIso(a.objetivo).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  abrirDialogo({
+    titulo: `🔮 ¿Cuántos huevos habrá ${esHoy ? 'hoy' : 'mañana'}?`,
+    tono: 'puesta',
+    textoGuardar: 'Aceptar',
+    html: `
+      <p>¿Cuántos huevos recogeremos entre todos el <b>${esc(fd)}</b>?</p>
+      <label>Tu apuesta <input type="number" name="huevos" min="0" max="1000" inputmode="numeric" required placeholder="¿?"></label>
+      ${a.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${a.apostado.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ')}</span></p>` : ''}
+      <p class="pequeno suave">Solo puedes apostar una vez y no se puede cambiar. Ganadores a las ${a.reglas.resultado} de ese día. ${textoPuntos(a.reglas)}. Los puntos se ven en Ranking → Adivinos.</p>`,
+    alAbrir(form, dlg) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn izq';
+      b.textContent = 'No preguntar de nuevo hoy';
+      b.addEventListener('click', () => { localStorage.setItem(clave, h); dlg.close(); });
+      $('.pie-dialogo', dlg).prepend(b);
+      form.huevos.focus();
+    },
+    async guardar(form) {
+      await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
+      aviso('🔮 ¡Apuesta guardada!');
+      refrescar();
+    },
+  });
+}
+
+// ---------------------------------------------------------------- Entrada (huevos que nos dan)
+async function dialogoEntrada(e = null, fecha = null, dia = false) {
+  const [extra, origenes] = await Promise.all([dia ? extrasDia(fecha, 'entrada') : null, api('entradas.php?accion=origenes')]);
+  // Origen seleccionado: el de la entrada que se edita o, en una nueva, el último usado (o el primero).
+  const sel = e ? e.origen : (origenes.includes(estado.ultimoOrigen) ? estado.ultimoOrigen : origenes[0] ?? '');
+  const opciones = [
+    ...origenes.map((o) => `<option value="${esc(o)}" ${o === sel ? 'selected' : ''}>${esc(o)}</option>`),
+    `<option value="" ${sel === '' ? 'selected' : ''}>Sin indicar</option>`,
+    '<option value="__nuevo">➕ Añadir nuevo…</option>',
+  ].join('');
+  abrirDialogo({
+    titulo: dia ? tituloDia(fecha) : e ? 'Editar huevos recibidos' : 'Huevos recibidos',
+    tono: 'entrada',
+    alAbrir(form, dlg) {
+      extra?.alAbrir(form, dlg);
+      const bloque = $('[data-nuevo-origen]', form);
+      form.origen.addEventListener('change', () => {
+        const nuevo = form.origen.value === '__nuevo';
+        bloque.hidden = !nuevo;
+        form.origen_nuevo.required = nuevo;
+        if (nuevo) form.origen_nuevo.focus();
+      });
+    },
+    html: `
+      ${extra?.html ?? ''}
+      ${campoFecha(e ? e.fecha : fecha ?? hoy(), dia)}
+      <label>Cantidad ${campoCantidad(e ? e.huevos : 12)}</label>
+      <label>¿Quién los da? <select name="origen">${opciones}</select></label>
+      <label data-nuevo-origen hidden>Nombre de quien los da <input name="origen_nuevo" maxlength="120" autocomplete="off"></label>
+      <p class="pequeno suave">Suman al stock, pero no cuentan como puesta ni en el coste por docena.</p>`,
+    async guardar(form) {
+      const huevos = leerCantidad(form);
+      if (huevos <= 0) throw new ErrorApi('Indica una cantidad mayor que cero');
+      let origen = form.origen.value === '__nuevo' ? form.origen_nuevo.value.trim() : form.origen.value;
+      if (form.origen.value === '__nuevo' && !origen) throw new ErrorApi('Escribe quién da los huevos');
+      // Si el «nuevo» ya existe con otras mayúsculas, se reutiliza el existente.
+      origen = origenes.find((o) => o.toLowerCase() === origen.toLowerCase()) ?? origen;
+      const body = { fecha: form.fecha.value, huevos, origen };
+      estado.ultimoOrigen = origen;
+      if (e) await api('entradas.php', { method: 'PUT', body: { ...body, id: e.id } });
+      else await api('entradas.php', { method: 'POST', body });
+      aviso(e ? 'Entrada actualizada' : `Anotados ${huevosTxt(huevos)} recibidos`);
+      refrescar();
+    },
+    borrar: e ? async () => {
+      await api(`entradas.php?id=${e.id}`, { method: 'DELETE' });
+      aviso('Entrada borrada');
+      refrescar();
+    } : null,
+  });
+}
+
+// ---------------------------------------------------------------- Venta
+// Con `pedido`, la venta entrega ese encargo: comprador y cantidad vienen del encargo.
+async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null) {
+  const [, , resumen, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=resumen'),
+    dia ? extrasDia(fecha, 'venta') : null]);
+  const comps = estado.compradores;
+  const compSel = v ? v.comprador_id : pedido ? pedido.comprador_id : (estado.ultimoComprador && comps.some((c) => c.id === estado.ultimoComprador) ? estado.ultimoComprador : (comps.find((c) => !c.autoconsumo) ?? comps[0])?.id);
+  const precioIni = v ? v.precio_docena_cent : (comps.find((c) => c.id === compSel)?.precio_docena_cent ?? +estado.ajustes.precio_min_cent);
+  const disponible = resumen.stock + (v ? v.huevos : 0);
+
+  abrirDialogo({
+    titulo: dia ? tituloDia(fecha) : v ? 'Editar venta' : pedido ? `Entregar encargo de ${pedido.comprador}` : 'Nueva venta',
+    tono: 'venta',
+    textoGuardar: pedido ? 'Entregar' : 'Guardar',
+    html: `
+      ${extra?.html ?? ''}
+      ${pedido ? `<p class="pequeno">📋 Encargado el ${fmtFechaCorta(pedido.fecha)}${pedido.nota ? `: ${esc(pedido.nota)}` : ''}. Al guardar la venta, el encargo queda entregado.</p>` : ''}
+      ${campoFecha(v ? v.fecha : fecha ?? hoy(), dia, false)}
+      <label>Comprador
+        <select name="comprador" required>
+          ${comps.map((c) => `<option value="${c.id}" ${c.id === compSel ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+          <option value="nuevo" ${comps.length ? '' : 'selected'}>➕ Añadir nuevo…</option>
+        </select>
+      </label>
+      <div class="rejilla" data-nuevo hidden>
+        <label>Nombre del nuevo comprador <input name="nuevo_nombre" maxlength="60" autocomplete="off"></label>
+        <p class="pequeno suave">El precio elegido abajo será su precio por defecto.</p>
+      </div>
+      <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : 12)}</label>
+      <label>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
+      <label class="check"><input type="checkbox" name="gratis" ${v?.gratis ? 'checked' : ''}> Gratis</label>
+      <div class="resumen-total"><span data-cant></span><span data-total></span></div>
+      <p class="aviso-linea" data-stock></p>`,
+    alAbrir(form, dlg) {
+      extra?.alAbrir(form, dlg);
+      const bloqueNuevo = $('[data-nuevo]', form);
+      const actualizar = () => {
+        const h = leerCantidad(form);
+        const auto = !!estado.compradores.find((x) => x.id === Number(form.comprador.value))?.autoconsumo;
+        if (auto) form.gratis.checked = true;
+        form.gratis.disabled = auto;
+        form.precio.disabled = auto;
+        const gratis = form.gratis.checked;
+        const total = gratis ? 0 : Math.round(h * Number(form.precio.value) / 12);
+        $('[data-cant]', form).textContent = h > 0 ? `${huevosTxt(h)} · ${docenas(h)}` : '—';
+        $('[data-total]', form).textContent = auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
+        $('[data-stock]', form).textContent = h > disponible
+          ? `⚠️ Solo hay ${huevosTxt(Math.max(0, disponible))} en stock.`
+          : `Stock disponible: ${huevosTxt(disponible)} (${docenas(Math.max(0, disponible))})`;
+      };
+      const cambioComprador = () => {
+        const nuevo = form.comprador.value === 'nuevo';
+        bloqueNuevo.hidden = !nuevo;
+        form.nuevo_nombre.required = nuevo;
+        if (nuevo) { form.nuevo_nombre.focus(); return; }
+        const c = estado.compradores.find((x) => x.id === Number(form.comprador.value));
+        if (c) { form.precio.innerHTML = opcionesPrecio(c.precio_docena_cent); }
+        actualizar();
+      };
+      form.comprador.addEventListener('change', cambioComprador);
+      form.addEventListener('input', actualizar);
+      form.addEventListener('change', actualizar);
+      if (form.comprador.value === 'nuevo') cambioComprador();
+      actualizar();
+    },
+    async guardar(form) {
+      const huevos = leerCantidad(form);
+      if (huevos <= 0) throw new ErrorApi('Indica una cantidad mayor que cero');
+      const precio = Number(form.precio.value);
+      let compradorId = form.comprador.value;
+      if (compradorId === 'nuevo') {
+        const nombre = form.nuevo_nombre.value.trim();
+        if (!nombre) throw new ErrorApi('Escribe el nombre del nuevo comprador');
+        const c = await api('compradores.php', { method: 'POST', body: { nombre, precio_docena_cent: precio } });
+        estado.compradores.push({ ...c, ventas: 0 });
+        // Si la venta falla después, el comprador ya queda seleccionado y no se duplica.
+        form.comprador.insertAdjacentHTML('afterbegin', `<option value="${c.id}">${esc(c.nombre)}</option>`);
+        form.comprador.value = String(c.id);
+        $('[data-nuevo]', form).hidden = true;
+        form.nuevo_nombre.required = false;
+        compradorId = c.id;
+        aviso(`Comprador «${c.nombre}» añadido`);
+      }
+      const body = {
+        fecha: form.fecha.value,
+        comprador_id: Number(compradorId),
+        huevos,
+        precio_docena_cent: precio,
+        gratis: form.gratis.checked,
+      };
+      if (pedido) body.pedido_id = pedido.id;
+      if (v) await api('ventas.php', { method: 'PUT', body: { ...body, id: v.id } });
+      else await api('ventas.php', { method: 'POST', body });
+      estado.ultimoComprador = Number(compradorId);
+      aviso(v ? 'Venta actualizada' : pedido ? '📋 Encargo entregado' : 'Venta guardada');
+      refrescar();
+    },
+    borrar: v ? async () => {
+      await api(`ventas.php?id=${v.id}`, { method: 'DELETE' });
+      aviso('Venta borrada');
+      refrescar();
+    } : null,
+  });
+}
+
+// ---------------------------------------------------------------- Encargos
+async function dialogoPedido(p = null) {
+  await Promise.all([cargarAjustes(), cargarCompradores()]);
+  const comps = estado.compradores.filter((c) => !c.autoconsumo || c.id === p?.comprador_id);
+  const sel = p ? p.comprador_id : comps[0]?.id;
+  abrirDialogo({
+    titulo: p ? 'Editar encargo' : 'Nuevo encargo',
+    tono: 'venta',
+    html: `
+      <label>¿Quién lo encarga?
+        <select name="comprador" required>
+          ${comps.map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+          <option value="nuevo" ${comps.length ? '' : 'selected'}>➕ Añadir nuevo…</option>
+        </select>
+      </label>
+      <label data-nuevo hidden>Nombre del nuevo comprador <input name="nuevo_nombre" maxlength="60" autocomplete="off"></label>
+      <label>Cantidad ${campoCantidad(p ? p.huevos : 12)}</label>
+      <label>Nota (opcional) <input name="nota" maxlength="200" autocomplete="off" placeholder="Para el sábado…" value="${esc(p?.nota ?? '')}"></label>
+      <label>Encargado el <input type="date" name="fecha" value="${p ? p.fecha : hoy()}" max="${hoy()}" required></label>
+      <p class="pequeno suave">Cuando haya huevos suficientes en stock te avisará al entrar en la app y en Inicio. Se entrega desde la lista de encargos con «Entregar», que apunta la venta.</p>`,
+    alAbrir(form) {
+      const cambio = () => {
+        const nuevo = form.comprador.value === 'nuevo';
+        $('[data-nuevo]', form).hidden = !nuevo;
+        form.nuevo_nombre.required = nuevo;
+        if (nuevo) form.nuevo_nombre.focus();
+      };
+      form.comprador.addEventListener('change', cambio);
+      cambio();
+    },
+    async guardar(form) {
+      const huevos = leerCantidad(form);
+      if (huevos <= 0) throw new ErrorApi('Indica una cantidad mayor que cero');
+      let compradorId = form.comprador.value;
+      if (compradorId === 'nuevo') {
+        const nombre = form.nuevo_nombre.value.trim();
+        if (!nombre) throw new ErrorApi('Escribe el nombre del nuevo comprador');
+        const c = await api('compradores.php', { method: 'POST', body: { nombre, precio_docena_cent: +estado.ajustes.precio_min_cent } });
+        estado.compradores.push({ ...c, ventas: 0 });
+        form.comprador.insertAdjacentHTML('afterbegin', `<option value="${c.id}">${esc(c.nombre)}</option>`);
+        form.comprador.value = String(c.id);
+        $('[data-nuevo]', form).hidden = true;
+        form.nuevo_nombre.required = false;
+        compradorId = c.id;
+      }
+      const body = { fecha: form.fecha.value, comprador_id: Number(compradorId), huevos, nota: form.nota.value };
+      if (p) await api('pedidos.php', { method: 'PUT', body: { ...body, id: p.id } });
+      else await api('pedidos.php', { method: 'POST', body });
+      aviso(p ? 'Encargo actualizado' : '📋 Encargo apuntado');
+      refrescar();
+    },
+    borrar: p ? async () => {
+      await api(`pedidos.php?id=${p.id}`, { method: 'DELETE' });
+      aviso('Encargo borrado');
+      refrescar();
+    } : null,
+  });
+}
+
+function filaPedido(p) {
+  estado.cache.pedidos.set(p.id, p);
+  return `
+    <li class="fila pulsable${p.listo ? ' listo' : ''}" data-accion="editar-pedido" data-id="${p.id}" tabindex="0" role="button">
+      <div class="princ">
+        <strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
+        <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span>
+      </div>
+      <div class="botones-fila">
+        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta">⏳ Faltan ${huevosTxt(p.faltan)}</span>`}
+        <button type="button" class="btn btn-peq btn-venta" data-accion="entregar-pedido" data-id="${p.id}">Entregar</button>
+      </div>
+    </li>`;
+}
+
+/** Tarjeta de encargos: en Ventas, con alta y entregados recientes; en Inicio, solo si hay pendientes. */
+function htmlEncargos(pd, inicio = false) {
+  if (!pd || (inicio && !pd.pendientes.length)) return '';
+  const n = pd.pendientes.length, listos = pd.pendientes.filter((p) => p.listo).length;
+  return `
+    <section class="tarjeta bloque encargos${listos ? ' con-listos' : ''}">
+      <div class="cabecera-bloque"><h2>📋 Encargos${n ? ` <span class="suave pequeno">${n} ${n === 1 ? 'pendiente' : 'pendientes'}${listos ? ` · ${listos} con huevos` : ''}</span>` : ''}</h2>
+        ${inicio ? '<a href="#ventas">Ver</a>' : '<button class="btn btn-peq btn-venta" data-accion="nuevo-pedido">+ Encargo</button>'}</div>
+      ${n ? `<ul class="lista">${pd.pendientes.map(filaPedido).join('')}</ul>` : '<p class="vacio">No hay encargos pendientes.</p>'}
+      ${!inicio && pd.entregados.length ? `<details class="entregados"><summary class="pequeno">Entregados recientemente</summary><ul class="lista">${pd.entregados.map((p) => `
+        <li class="fila"><div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
+          <span class="sub">Entregado el ${fmtFechaCorta(p.entregado)}${p.nota ? ` · ${esc(p.nota)}` : ''}</span></div></li>`).join('')}</ul></details>` : ''}
+    </section>`;
+}
+
+/** Al entrar (administradores): avisa una vez por encargo de los que ya se pueden entregar con el stock actual. */
+async function avisarEncargos() {
+  if (!estado.admin || estado.real || $('dialog[open]')) return;
+  let pd;
+  try { pd = await api('pedidos.php'); } catch { return; }
+  const clave = (p) => `ponedero-encargo-listo-${p.id}`;
+  const nuevos = pd.pendientes.filter((p) => p.listo && !localStorage.getItem(clave(p)));
+  if (!nuevos.length || $('dialog[open]')) return;
+  nuevos.forEach((p) => localStorage.setItem(clave(p), '1'));
+  await new Promise((fin) => {
+    const dlg = abrirDialogo({
+      titulo: nuevos.length > 1 ? '📋 ¡Ya hay huevos para estos encargos!' : '📋 ¡Ya hay huevos para un encargo!',
+      tono: 'venta',
+      textoGuardar: 'Ver encargos',
+      html: `
+        <p>Con el stock de ahora (${huevosTxt(pd.stock)}) ya se puede entregar:</p>
+        <ul class="lista">${nuevos.map((p) => `<li class="fila"><div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
+          <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)}${p.nota ? ` · ${esc(p.nota)}` : ''}</span></div></li>`).join('')}</ul>`,
+      guardar() { location.hash = '#ventas'; },
+    });
+    $('[data-d="cancelar"]', dlg).textContent = 'Cerrar';
+    dlg.addEventListener('close', fin);
+  });
+}
+
+// ---------------------------------------------------------------- Gasto
+// En categorías que se reparten (Pienso, Saneamiento) se pide además el día en que se abrió (vacío = en reserva).
+async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) {
+  await cargarCategorias();
+  if (!estado.categorias.length) { aviso('Crea primero una categoría en Ajustes', true); return; }
+  abrirDialogo({
+    titulo: g ? 'Editar gasto' : 'Nuevo gasto',
+    tono: 'gasto',
+    html: `
+      <label>Fecha <input type="date" name="fecha" value="${g ? g.fecha : hoy()}" required></label>
+      <label>Categoría
+        <select name="categoria" required>
+          ${estado.categorias.map((c) => `<option value="${c.id}" data-sacos="${c.sacos ? 1 : 0}" ${(g ? c.id === g.categoria_id : c.id === categoria) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+        </select>
+      </label>
+      <label data-apertura>📦 Abierto el <input type="date" name="apertura" max="${hoy()}" value="${g ? (g.apertura ?? '') : apertura}"></label>
+      <p class="pequeno suave" data-apertura>Vacío = todavía sin abrir (en reserva). Al abrir uno, el anterior de la misma categoría se da por terminado el día antes. Su precio cuenta en el coste por docena según se consume (ver Sacos).</p>
+      <label>Descripción <input name="descripcion" maxlength="300" value="${esc(g?.descripcion ?? '')}" placeholder="p. ej. Saco de pienso 25 kg"></label>
+      <label>Importe (€) <input name="importe" inputmode="decimal" required value="${g ? eurosPlano(g.importe_cent) : ''}" placeholder="0,00" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*€?\\s*"></label>`,
+    alAbrir(form) {
+      const sync = () => {
+        const sacos = form.categoria.selectedOptions[0]?.dataset.sacos === '1';
+        $$('[data-apertura]', form).forEach((x) => { x.style.display = sacos ? '' : 'none'; });
+      };
+      form.categoria.addEventListener('change', sync);
+      sync();
+      if (!g) form.importe.focus();
+    },
+    async guardar(form) {
+      const importe = parseEuros(form.importe.value);
+      if (importe === null) throw new ErrorApi('Importe no válido (ej.: 12,50)');
+      const sacos = form.categoria.selectedOptions[0]?.dataset.sacos === '1';
+      const body = {
+        fecha: form.fecha.value,
+        categoria_id: Number(form.categoria.value),
+        descripcion: form.descripcion.value,
+        importe_cent: importe,
+        apertura: sacos && form.apertura.value ? form.apertura.value : null,
+      };
+      if (g) await api('gastos.php', { method: 'PUT', body: { ...body, id: g.id } });
+      else await api('gastos.php', { method: 'POST', body });
+      aviso(g ? 'Gasto actualizado' : 'Gasto guardado');
+      refrescar();
+    },
+    borrar: g ? async () => {
+      await api(`gastos.php?id=${g.id}`, { method: 'DELETE' });
+      aviso('Gasto borrado');
+      refrescar();
+    } : null,
+  });
+}
+
+// ---------------------------------------------------------------- Comprador
+async function dialogoComprador(c = null) {
+  await cargarAjustes();
+  abrirDialogo({
+    titulo: c ? 'Editar comprador' : 'Nuevo comprador',
+    tono: 'venta',
+    html: `
+      <label>Nombre <input name="nombre" maxlength="60" required value="${esc(c?.nombre ?? '')}" autocomplete="off"></label>
+      <label>Precio por defecto <select name="precio">${opcionesPrecio(c ? c.precio_docena_cent : +estado.ajustes.precio_min_cent)}</select></label>
+      <label class="check"><input type="checkbox" name="autoconsumo" ${c?.autoconsumo ? 'checked' : ''}> Autoconsumo (los huevos que comemos nosotros)</label>
+      <p class="pequeno suave">Sus «ventas» no generan ingresos y en los informes cuentan como autoconsumo.</p>`,
+    async guardar(form) {
+      const body = { nombre: form.nombre.value, precio_docena_cent: Number(form.precio.value), autoconsumo: form.autoconsumo.checked };
+      if (c) await api('compradores.php', { method: 'PUT', body: { ...body, id: c.id } });
+      else await api('compradores.php', { method: 'POST', body });
+      aviso('Comprador guardado');
+      refrescar();
+    },
+    borrar: c && !c.ventas ? async () => {
+      await api(`compradores.php?id=${c.id}`, { method: 'DELETE' });
+      aviso('Comprador borrado');
+      refrescar();
+    } : null,
+  });
+}
+
+// ======================================================================
+// Vistas
+// ======================================================================
+const VISTAS = {
+  inicio: { titulo: 'Inicio', render: vistaInicio },
+  calendario: { titulo: 'Calendario', render: vistaCalendario },
+  puestas: { titulo: 'Puestas', render: vistaPuestas },
+  ventas: { titulo: 'Ventas', render: vistaVentas, admin: true },
+  gastos: { titulo: 'Gastos', render: vistaGastos, admin: true },
+  sacos: { titulo: 'Sacos', render: vistaSacos, admin: true },
+  informes: { titulo: 'Informes', render: vistaInformes, admin: true },
+  ranking: { titulo: 'Ranking', render: vistaRanking },
+  ajustes: { titulo: 'Ajustes', render: vistaAjustes },
+};
+
+const badgeVenta = (v) => (v.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : v.gratis ? '<span class="estado gratis">Gratis</span>' : '');
+function filaVenta(v) {
+  estado.cache.ventas.set(v.id, v);
+  return `
+    <li class="fila pulsable" data-accion="editar-venta" data-id="${v.id}" tabindex="0" role="button">
+      <div class="princ">
+        <strong>${esc(v.comprador)}</strong>
+        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${autorTxt(v)}</span>
+      </div>
+      <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>
+    </li>`;
+}
+function filaEntrada(e) {
+  estado.cache.entradas.set(e.id, e);
+  return `
+    <li class="fila${estado.admin ? ' pulsable" data-accion="editar-entrada" data-id="' + e.id + '" tabindex="0" role="button' : ''}">
+      <div class="princ">
+        <strong>${esc(e.origen || 'Huevos recibidos')}</strong>
+        <span class="sub">${fmtFechaCorta(e.fecha)}${autorTxt(e)}</span>
+      </div>
+      <div class="der"><span class="importe entrada">${huevosTxt(e.huevos)}</span><span class="sub">${docenas(e.huevos)}</span></div>
+    </li>`;
+}
+function filaGasto(g) {
+  estado.cache.gastos.set(g.id, g);
+  return `
+    <li class="fila pulsable" data-accion="editar-gasto" data-id="${g.id}" tabindex="0" role="button">
+      <div class="princ">
+        <strong>${esc(g.descripcion || g.categoria)}</strong>
+        <span class="sub">${fmtFechaCorta(g.fecha)} · ${esc(g.categoria)}${g.sacos ? ` · ${g.apertura ? `📦 abierto el ${fmtFechaCorta(g.apertura)}` : '📦 sin abrir'}` : ''}${autorTxt(g)}</span>
+      </div>
+      <div class="der"><span class="importe gasto">${euros(g.importe_cent)}</span></div>
+    </li>`;
+}
+
+// ---------------------------------------------------------------- Inicio
+async function vistaInicio(el) {
+  const h = hoy();
+  const desdeVentas = sumarDias(h, -13);                 // hoy y los 13 días anteriores
+  const lunes = lunesDe(h);
+  const lunesAnt = sumarDias(lunes, -7);
+  const [r, ventas, puestas, juego, pedidos] = await Promise.all([
+    api('informes.php?tipo=resumen'),
+    estado.admin ? api(`ventas.php?desde=${desdeVentas}&hasta=${h}`) : [],
+    api(`puestas.php?desde=${lunesAnt}&hasta=${sumarDias(lunes, 6)}`),
+    api('juego.php'),
+    estado.admin ? api('pedidos.php') : null,
+  ]);
+
+  const semanas = [
+    { titulo: 'Esta semana', desde: lunes, hasta: sumarDias(lunes, 6) },
+    { titulo: 'Semana anterior', desde: lunesAnt, hasta: sumarDias(lunesAnt, 6) },
+  ].map((s) => {
+    const dias = puestas.filter((p) => p.fecha >= s.desde && p.fecha <= s.hasta);
+    return { ...s, huevos: dias.reduce((a, p) => a + p.huevos, 0), anotados: dias.length };
+  });
+  const maxSem = Math.max(1, ...semanas.map((s) => s.huevos));
+  const rango = (a, b) => `${deIso(a).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${deIso(b).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
+
+  const tot = ventas.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
+  const mesAnt = sumarMeses(inicioMes(h), -1);
+
+  el.innerHTML = `
+    ${Number(h.slice(8)) <= 7 ? `<button class="tarjeta aviso-resumen" data-accion="resumen" data-mes="${mesAnt.slice(0, 7)}">
+      <span>🎁 Ya está el resumen de <b>${nombreMes(mesAnt)}</b></span><span class="btn btn-peq">Ver</span></button>` : ''}
+    <div class="cifras">
+      <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
+      <div class="tarjeta cifra"><div class="etq">Esta semana</div><div class="val">${fmtNum(r.semana)}</div><div class="det">${docenas(r.semana)}</div></div>
+      <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
+      <div class="tarjeta cifra ${r.stock < 0 ? 'negativa' : ''}"><div class="etq">Stock</div><div class="val">${fmtNum(r.stock)}</div><div class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}</div></div>
+    </div>
+    <div class="acciones${estado.admin ? '' : ' una'}">
+      <button class="btn btn-puesta btn-grande" data-accion="nueva-puesta">+ Puesta</button>
+      ${estado.admin ? '<button class="btn btn-venta btn-grande" data-accion="nueva-venta">+ Venta</button>' : ''}
+      ${estado.admin ? '<button class="btn btn-entrada btn-grande" data-accion="nueva-entrada">+ Recibidos</button>' : ''}
+      ${estado.admin ? '<button class="btn btn-gasto btn-grande" data-accion="nuevo-gasto">+ Gasto</button>' : ''}
+    </div>
+    ${htmlEncargos(pedidos, true)}
+    <section class="tarjeta bloque">
+      <div class="cabecera-bloque"><h2>Huevos recogidos por semana</h2><a href="#puestas">Ver más</a></div>
+      <ul class="lista">${semanas.map((s) => `
+        <li class="fila">
+          <div class="princ" style="flex:1">
+            <strong>${s.titulo}</strong>
+            <span class="sub">${rango(s.desde, s.hasta)} · ${s.anotados} ${s.anotados === 1 ? 'día anotado' : 'días anotados'}</span>
+            <div class="barra puesta" style="width:${Math.round(s.huevos / maxSem * 100)}%"></div>
+          </div>
+          <div class="der"><span class="importe">${huevosTxt(s.huevos)}</span><span class="sub">${docenas(s.huevos)}</span></div>
+        </li>`).join('')}
+      </ul>
+    </section>
+    ${htmlMiniRanking(juego)}
+    ${htmlAdivina(juego.adivina)}
+    ${!estado.admin ? '' : `<section class="tarjeta">
+      <div class="cabecera-bloque"><h2>Ventas de las últimas 2 semanas</h2><a href="#ventas">Ver todas</a></div>
+      ${ventas.length ? `<ul class="lista">${ventas.map(filaVenta).join('')}</ul>
+        <div class="totales"><span>${ventas.length} ${ventas.length === 1 ? 'venta' : 'ventas'}</span><span><b>${docenas(tot.huevos)}</b></span><span>Total: <b class="positivo">${euros(tot.total)}</b></span></div>`
+        : '<p class="vacio">No hay ventas en las últimas 2 semanas.</p>'}
+    </section>`}`;
+}
+
+const nombreMes = (f) => deIso(f.length === 7 ? f + '-01' : f).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+
+// ---------------------------------------------------------------- Adivina los huevos de mañana
+/** «Exacto: 3 puntos · Fallar por 1: 1 punto» (los tramos con 0 puntos no salen). */
+const textoPuntos = (r) => [['Exacto', r.exacto], ['Fallar por 1', r.a_uno], ['Fallar por 2', r.a_dos]]
+  .filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n} ${n === 1 ? 'punto' : 'puntos'}`).join(' · ');
+function htmlAdivina(a) {
+  const fd = (f) => deIso(f).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
+  const caras = (ps) => ps.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ');
+  const u = a.ultimo;
+  const r = a.reglas;
+  const esHoy = a.objetivo === hoy();
+  const titulo = !a.objetivo ? 'Adivina los huevos' : `¿Cuántos huevos habrá ${esHoy ? 'hoy' : 'mañana'}?`;
+  let cuerpo;
+  if (!a.objetivo) {
+    cuerpo = `<p>Apuestas cerradas. 🏆 Ganadores a las <b>${r.resultado}</b>; a las <b>${r.apertura}</b> se abren las de mañana.</p>`;
+  } else if (a.mia === null) {
+    cuerpo = `
+      <form class="filtro" data-form="adivina">
+        <label>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))} <input type="number" name="huevos" min="0" max="1000" inputmode="numeric" required placeholder="¿?"></label>
+        <button class="btn btn-puesta" type="submit">Apostar</button>
+      </form>
+      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta las ${r.cierre} del ${esc(fd(a.objetivo))}.</p>`;
+  } else {
+    cuerpo = `<p>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))}: <b>${huevosTxt(a.mia)}</b>. ¡Suerte! 🍀</p>`;
+  }
+  return `
+    <section class="tarjeta bloque adivina">
+      <div class="cabecera-bloque"><h2>🔮 ${titulo}</h2><a href="#ranking">Puntos</a></div>
+      ${cuerpo}
+      ${a.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${caras(a.apostado)}</span></p>` : ''}
+      ${a.hoy.apuestas.length ? `<p class="pequeno">Apuestas para hoy: ${a.hoy.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} <b>${p.huevos}</b>`).join(' · ')}. De momento llevamos <b class="c-puesta">${huevosTxt(a.hoy.llevamos)}</b>. 🏆 Ganadores a las <b>${r.resultado}</b>.</p>` : ''}
+      ${u && u.apuestas.length ? (() => { const g = ganadoresAdivina(u); return `<p class="ganador-adivina">🏆 ${g.puntos ? `${g.personas.length > 1 ? 'Ganaron' : 'Ganó'}` : 'Nadie acertó; lo más cerca,'} ${g.personas.map((p) => `${esc(p.emoji)} <b>${esc(p.nombre)}</b>`).join(' y ')}${g.puntos ? ` (+${g.puntos}${g.puntos === r.exacto ? ' 🎯' : ''})` : ''}</p>`; })() : ''}
+      ${u ? `<p class="pequeno">El ${esc(fd(u.fecha))} hubo <b>${huevosTxt(u.total)}</b>: ${u.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} dijo ${p.huevos}${p.puntos ? ` <b class="positivo">+${p.puntos}${p.puntos === a.reglas.exacto ? ' 🎯' : ''}</b>` : ''}`).join(' · ')}</p>` : ''}
+      <p class="pequeno suave">${textoPuntos(r)}. Por los huevos de cada día se apuesta desde las ${r.apertura} del día anterior hasta las ${r.cierre} de ese día. <b>Anuncio de ganadores: a las ${r.resultado}</b> de ese día.</p>
+    </section>`;
+}
+
+function htmlAdivinos(a) {
+  return `
+    <section class="tarjeta bloque">
+      <div class="cabecera-bloque"><h2>🔮 Adivinos</h2><a href="#inicio">Apostar</a></div>
+      ${a.puntos.length ? `<ul class="lista">${a.puntos.map((p) => `
+        <li class="fila"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}</strong>
+          <span class="sub">${p.exactos} ${p.exactos === 1 ? 'acierto exacto' : 'aciertos exactos'} · ${p.total} ${p.total === 1 ? 'punto' : 'puntos'} en total</span></div>
+          <div class="der"><span class="importe">${p.mes} pts</span><span class="sub">este mes</span></div></li>`).join('')}</ul>`
+        : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Inicio cuántos huevos habrá mañana!</p>'}
+      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.</p>
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Resumen del mes
+async function abrirResumen(mes) {
+  const r = await api(`juego.php?accion=resumen&mes=${mes}`);
+  const hoyMes = hoy().slice(0, 7);
+  const p = (x) => `${esc(x.emoji)} <b>${esc(x.nombre)}</b>`;
+  const varPct = r.total_anterior ? Math.round((r.total - r.total_anterior) / r.total_anterior * 100) : null;
+  const item = (emoji, titulo, cuerpo) => (cuerpo ? `<div class="res-item"><span class="res-emoji">${emoji}</span><div><div class="res-tit">${titulo}</div><div>${cuerpo}</div></div></div>` : '');
+  const med = ['🥇', '🥈', '🥉'];
+  const t = r.tu;
+  const dlg = document.createElement('dialog');
+  dlg.className = 'resumen';
+  dlg.innerHTML = `
+    <div class="res-cab">
+      <button type="button" class="btn btn-icono" data-r="ant" aria-label="Mes anterior">‹</button>
+      <h2>${esc(nombreMes(r.desde).replace(/^./, (c) => c.toUpperCase()))}${r.en_curso ? ' <span class="suave pequeno">(en curso)</span>' : ''}</h2>
+      <button type="button" class="btn btn-icono" data-r="sig" aria-label="Mes siguiente" ${mes >= hoyMes ? 'disabled' : ''}>›</button>
+    </div>
+    <div class="res-cuerpo">
+      <div class="res-grande"><div class="val c-puesta">${fmtNum(r.total)}</div><div>huevos · ${docenas(r.total)}</div>
+        ${varPct !== null ? `<div class="pequeno ${varPct >= 0 ? 'positivo' : 'negativo'}">${varPct >= 0 ? '▲' : '▼'} ${Math.abs(varPct)} % respecto al mes anterior</div>` : ''}</div>
+      ${item('📅', 'Días', `${r.dias_anotados} días con huevos · media de <b>${r.media.toLocaleString('es-ES')}</b> al día`)}
+      ${item('🏅', 'Mejor día', r.mejor_dia && `${esc(fmtFechaCorta(r.mejor_dia.fecha))}: <b>${huevosTxt(r.mejor_dia.huevos)}</b>`)}
+      ${item('🏆', 'Podio', r.podio.length && r.podio.map((f) => `${med[f.puesto - 1]} ${p(f)} ${huevosTxt(f.huevos)}${r.hucha_pct && f.hucha_cent ? ` · 💰 ${euros(f.hucha_cent)}` : ''}`).join('<br>'))}
+      ${item('🔥', 'Racha más larga', r.racha && `${r.racha.personas.map(p).join(', ')}: <b>${r.racha.dias} días seguidos</b>`)}
+      ${item('🐓', 'El más madrugador', r.madrugador && `${p(r.madrugador)} a las <b>${esc(r.madrugador.hora)}</b>`)}
+      ${item('<span class="oro-ico">🥚</span>', 'Huevos de oro', r.oros.length && r.oros.map((o) => `${p(o)} ×${o.n}`).join(' · '))}
+      ${item('🔮', 'Mejor adivino', r.adivino && `${r.adivino.personas.map(p).join(', ')}: <b>${r.adivino.puntos} puntos</b>`)}
+      ${item('📦', 'Salidas', `${docenas(r.salidas.vendidos)} vendidas · ${docenas(r.salidas.regalados)} regaladas · ${docenas(r.salidas.autoconsumo)} de autoconsumo`)}
+      ${r.dinero ? item('💶', 'Dinero', `Ingresos <b class="positivo">${euros(r.dinero.ingresos_cent)}</b> · gastos <b class="negativo">${euros(r.dinero.gastos_cent)}</b> · balance <b class="${r.dinero.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(r.dinero.balance_cent)}</b>`) : ''}
+      <div class="res-tu">
+        <h3>${esc(estado.emoji)} Tu mes</h3>
+        ${t.huevos ? `<p>Recogiste <b>${huevosTxt(t.huevos)}</b> en ${t.dias} ${t.dias === 1 ? 'día' : 'días'}${t.puesto ? ` y quedaste <b>${t.puesto}.º</b>` : ''}.</p>
+          ${t.mejor_dia ? `<p>Tu mejor día: ${esc(fmtFechaCorta(t.mejor_dia.fecha))} con ${huevosTxt(t.mejor_dia.huevos)}.</p>` : ''}
+          ${t.racha >= 2 ? `<p>Tu mejor racha: ${t.racha} días seguidos 🔥</p>` : ''}
+          ${t.oros ? `<p>Huevos de oro: ${t.oros} ✨</p>` : ''}
+          ${r.hucha_pct && t.hucha_cent ? `<p>Tu hucha: <b>💰 ${euros(t.hucha_cent)}</b></p>` : ''}`
+        : '<p>Este mes no apuntaste ninguna recogida. ¡El próximo será tuyo! 🐣</p>'}
+      </div>
+    </div>
+    <div class="pie-dialogo"><button type="button" class="btn btn-puesta" data-r="cerrar">Cerrar</button></div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-r]');
+    if (!b || b.disabled) return;
+    dlg.close();
+    if (b.dataset.r === 'ant') abrirResumen(sumarMeses(mes + '-01', -1).slice(0, 7));
+    if (b.dataset.r === 'sig') abrirResumen(sumarMeses(mes + '-01', 1).slice(0, 7));
+  });
+  dlg.showModal();
+}
+
+// ---------------------------------------------------------------- Mapa de calor (últimos 12 meses)
+async function pintarMapa(sec) {
+  if (!sec) return;
+  const cuerpo = $('[data-mapa-cuerpo]', sec);
+  const h = hoy();
+  const ini = lunesDe(sumarDias(h, -364));
+  estado.personas ??= (await api('juego.php')).personas.map(({ id, nombre, emoji }) => ({ id, nombre, emoji }));
+  const datos = await api(`puestas.php?desde=${ini}&hasta=${h}${estado.mapaUsuario ? `&usuario_id=${estado.mapaUsuario}` : ''}`);
+  const sel = $('[data-mapa]', sec);
+  if (sel && sel.options.length === 1) {
+    sel.insertAdjacentHTML('beforeend', estado.personas.map((u) => `<option value="${u.id}" ${String(u.id) === String(estado.mapaUsuario) ? 'selected' : ''}>${esc(u.emoji)} ${esc(u.nombre)}</option>`).join(''));
+  }
+  const por = new Map(datos.map((d) => [d.fecha, d.huevos]));
+  const max = Math.max(1, ...datos.map((d) => d.huevos));
+  const total = datos.reduce((a, d) => a + d.huevos, 0);
+  const C = 12, G = 3, P = C + G, X0 = 24, Y0 = 16;
+  const semanas = Math.round(diasEntre(ini, lunesDe(h)) / 7) + 1;
+  let svg = '';
+  let mesPrev = '';
+  for (let w = 0; w < semanas; w++) {
+    const lunes = sumarDias(ini, w * 7);
+    const mesCol = lunes.slice(0, 7);
+    if (mesCol !== mesPrev && Number(lunes.slice(8)) <= 7) {
+      svg += `<text class="mc-mes" x="${X0 + w * P}" y="10">${esc(deIso(lunes).toLocaleDateString('es-ES', { month: 'short' }).replace('.', ''))}</text>`;
+      mesPrev = mesCol;
+    }
+    for (let d = 0; d < 7; d++) {
+      const f = sumarDias(lunes, d);
+      if (f > h) continue;
+      const v = por.get(f) ?? 0;
+      const nivel = v ? Math.min(4, Math.ceil(v / max * 4)) : 0;
+      svg += `<rect class="mc-${nivel}" x="${X0 + w * P}" y="${Y0 + d * P}" width="${C}" height="${C}" rx="2" ${v ? `data-accion="dia" data-fecha="${f}"` : ''}><title>${esc(fmtFechaCorta(f))}: ${huevosTxt(v)}</title></rect>`;
+    }
+  }
+  ['L', '', 'X', '', 'V', '', ''].forEach((l, d) => { if (l) svg += `<text class="mc-dia" x="0" y="${Y0 + d * P + 10}">${l}</text>`; });
+  const W = X0 + semanas * P, H = Y0 + 7 * P;
+  cuerpo.innerHTML = `
+    <div class="mapa-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Huevos por día en los últimos 12 meses">${svg}</svg></div>
+    <div class="mc-pie"><span class="pequeno"><b class="c-puesta">${huevosTxt(total)}</b> en los últimos 12 meses</span>
+      <span class="mc-ley pequeno suave">Menos ${[0, 1, 2, 3, 4].map((n) => `<i class="mc-${n}"></i>`).join('')} Más</span></div>`;
+  const sc = $('.mapa-scroll', cuerpo);
+  sc.scrollLeft = sc.scrollWidth;
+}
+
+// ---------------------------------------------------------------- Tiempo (Open-Meteo, sin clave)
+async function cargarTiempo(ub, desde, hasta) {
+  const h = hoy();
+  if (hasta > h) hasta = h;
+  if (!ub || desde > hasta) return;
+  let falta = false;
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) if (!estado.tiempo.has(d)) { falta = true; break; }
+  if (!falta) return;
+  const corte = sumarDias(h, -60);       // lo reciente, del servicio de previsión; lo antiguo, del histórico
+  const tramos = [];
+  if (desde < corte) tramos.push(['https://archive-api.open-meteo.com/v1/archive', desde, hasta < corte ? hasta : sumarDias(corte, -1)]);
+  if (hasta >= corte) tramos.push(['https://api.open-meteo.com/v1/forecast', desde > corte ? desde : corte, hasta]);
+  await Promise.all(tramos.map(async ([url, a, b]) => {
+    try {
+      const r = await fetch(`${url}?latitude=${ub.lat}&longitude=${ub.lon}&daily=temperature_2m_max,temperature_2m_min,daylight_duration&timezone=Europe%2FMadrid&start_date=${a}&end_date=${b}`);
+      if (!r.ok) return;
+      const j = await r.json();
+      j.daily.time.forEach((t, i) => {
+        const max = j.daily.temperature_2m_max[i];
+        if (max == null) return;
+        estado.tiempo.set(t, { max, min: j.daily.temperature_2m_min[i], luz: j.daily.daylight_duration[i] });
+      });
+    } catch { /* sin conexión: el calendario sigue sin el tiempo */ }
+  }));
+}
+const fmtLuz = (s) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')} min`;
+const fmtTemp = (t) => `${Math.round(t)}°`;
+const textoTiempo = (t) => `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)} · ☀️ ${fmtLuz(t.luz)} de luz`;
+
+async function pintarTiempo(el, desde, hasta) {
+  const celdas = $$('[data-t]', el);       // antes de esperar: la vista se pinta aparte y luego se mueve a la página
+  await cargarTiempo(estado.ubicacion, desde, hasta);
+  celdas.forEach((s) => {
+    const t = estado.tiempo.get(s.dataset.t);
+    if (!t) return;
+    s.textContent = `${fmtTemp(t.max)} ${(t.luz / 3600).toLocaleString('es-ES', { maximumFractionDigits: 1 })}h`;
+    s.title = textoTiempo(t);
+  });
+}
+
+function htmlMiniRanking(j) {
+  const top = j.semana.clasificacion.filter((f) => f.huevos > 0).slice(0, 3);
+  const med = ['🥇', '🥈', '🥉'];
+  return `
+    <section class="tarjeta bloque">
+      <div class="cabecera-bloque"><h2>🏆 Ranking de la semana</h2><a href="#ranking">Ver ranking</a></div>
+      ${top.length ? `<ul class="lista">${top.map((f) => `
+        <li class="fila"><div class="princ"><strong>${med[f.puesto - 1] ?? ''} ${esc(f.emoji)} ${esc(f.nombre)}</strong></div>
+          <div class="der"><span class="importe c-puesta">${huevosTxt(f.huevos)}</span></div></li>`).join('')}</ul>`
+        : '<p class="vacio">Nadie ha apuntado huevos esta semana. ¡Sé el primero! 🐣</p>'}
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Ranking
+async function vistaRanking(el) {
+  const j = await api('juego.php');
+  const modo = estado.rankingModo;
+  const per = j[modo];
+  const clas = per.clasificacion;
+  const max = Math.max(1, ...clas.map((f) => f.huevos));
+  const personas = new Map(j.personas.map((p) => [p.id, p]));
+  const med = ['🥇', '🥈', '🥉'];
+  const rango = modo === 'siempre' ? `Desde el ${fmtFecha(per.desde)}` : `${fmtFecha(per.desde)} – ${fmtFecha(per.hasta)}`;
+  const PERIODOS = { semana: ['Semana', 'de la semana', 'esta semana'], mes: ['Mes', 'del mes', 'este mes'],
+    anio: ['Año', 'del año', 'este año'], siempre: ['Siempre', 'de siempre', 'todavía'] };
+
+  // Podio: puestos 1, 2 y 3 (los empates comparten escalón). Orden visual: 2 · 1 · 3.
+  const escalon = (n) => clas.filter((f) => f.puesto === n);
+  const htmlEscalon = (n) => {
+    const fs = escalon(n);
+    return `<div class="escalon e${n}">
+      <div class="quienes">${fs.map((f) => `<div class="quien"><span class="av">${esc(f.emoji)}</span><b>${esc(f.nombre)}</b><span>${huevosTxt(f.huevos)}</span></div>`).join('') || '<div class="quien vacio-podio">—</div>'}</div>
+      <div class="peana">${med[n - 1]}</div></div>`;
+  };
+  const hayDatos = clas.some((f) => f.huevos > 0);
+
+  const vitrina = (p) => {
+    const t = p.trofeos;
+    return [
+      p.racha > 1 ? `<span class="chip-dato" title="Días seguidos recogiendo">🔥 ${p.racha}</span>` : '',
+      t.semanas ? `<span class="chip-dato" title="Semanas ganadas">🏅 ×${t.semanas}</span>` : '',
+      t.meses ? `<span class="chip-dato" title="Meses ganados">🏆 ×${t.meses}</span>` : '',
+      p.oros ? `<span class="chip-dato oro" title="Huevos de oro"><span class="oro-ico">🥚</span> ×${p.oros}</span>` : '',
+      ...p.medallas.map((m) => `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}">${j.medallas[m].emoji}</span>`),
+    ].join('');
+  };
+
+  const campeon = (c, txt, trofeo) => (c ? `<li class="fila"><div class="princ"><strong>${trofeo} ${txt}</strong>
+      <span class="sub">${fmtFecha(c.desde)} – ${fmtFecha(c.hasta)}</span></div>
+      <div class="der"><span>${c.ganadores.map((g) => `${esc(g.emoji)} ${esc(g.nombre)}`).join(' · ')}</span><span class="sub">${huevosTxt(c.huevos)}</span></div></li>` : '');
+
+  el.innerHTML = `
+    <div class="chips">${Object.entries(PERIODOS).map(([k, [t]]) =>
+      `<button class="chip ${modo === k ? 'activo' : ''}" data-accion="ranking-modo" data-modo="${k}">${t}</button>`).join('')}</div>
+    <section class="tarjeta bloque">
+      <h2>Podio ${PERIODOS[modo][1]}</h2>
+      <p class="g-sub">${rango}</p>
+      ${hayDatos ? `<div class="podio">${htmlEscalon(2)}${htmlEscalon(1)}${htmlEscalon(3)}</div>`
+        : `<p class="vacio">Nadie ha apuntado huevos ${PERIODOS[modo][2]}. ¡Sé el primero! 🐣</p>`}
+    </section>
+    <section class="tarjeta bloque">
+      <h2>Clasificación</h2>
+      <ul class="lista">${clas.map((f) => `
+        <li class="fila">
+          <div class="princ" style="flex:1">
+            <strong>${f.puesto ? `${med[f.puesto - 1] ?? f.puesto + '.º'} ` : ''}${esc(f.emoji)} ${esc(f.nombre)}${f.id === estado.id ? ' <span class="suave pequeno">(tú)</span>' : ''}</strong>
+            <div class="barra puesta" style="width:${Math.round(f.huevos / max * 100)}%"></div>
+            <div class="vitrina">${vitrina(personas.get(f.id))}</div>
+          </div>
+          <div class="der"><span class="importe c-puesta">${huevosTxt(f.huevos)}</span><span class="sub">${docenas(f.huevos)}</span>
+            ${j.hucha_pct && f.hucha_cent ? `<span class="hucha" title="Lo que te toca de la hucha">💰 ${euros(f.hucha_cent)}</span>` : ''}</div>
+        </li>`).join('')}
+      </ul>
+      <p class="pequeno suave">🔥 racha de días seguidos · 🏅 semanas ganadas · 🏆 meses ganados · <span class="oro-ico">🥚</span> huevos de oro. Solo cuentan los huevos apuntados por cada uno desde que hay usuarios.</p>
+      ${j.hucha_pct ? `<p class="pequeno suave">💰 <b>Hucha:</b> el ${j.hucha_pct} % de lo vendido ${PERIODOS[modo][2]} se reparte según los huevos que ha recogido cada uno.</p>` : ''}
+    </section>
+    ${htmlAdivinos(j.adivina)}
+    <section class="tarjeta bloque">
+      <h2>📅 Resumen mes actual y anterior</h2>
+      <div class="botonera">
+        <button class="btn" data-accion="resumen" data-mes="${hoy().slice(0, 7)}">${esc(nombreMes(hoy()))} (en curso)</button>
+        <button class="btn" data-accion="resumen" data-mes="${sumarMeses(inicioMes(hoy()), -1).slice(0, 7)}">${esc(nombreMes(sumarMeses(inicioMes(hoy()), -1)))}</button>
+      </div>
+    </section>
+    ${j.semana_pasada || j.mes_pasado ? `<section class="tarjeta bloque">
+      <h2>Campeones anteriores</h2>
+      <ul class="lista">${campeon(j.semana_pasada, 'Semana pasada', '🏅')}${campeon(j.mes_pasado, 'Mes pasado', '🏆')}</ul>
+    </section>` : ''}
+    <section class="tarjeta bloque">
+      <h2>Medallas</h2>
+      <ul class="lista">${Object.entries(j.medallas).map(([k, m]) => {
+        const con = j.personas.filter((p) => p.medallas.includes(k));
+        const t = j.titulos?.[k];
+        const der = m.unica
+          ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
+              <span class="sub">${con.map((p) => esc(p.nombre)).join(' · ')} · ${esc(t.valor)}</span>` : '<span class="suave pequeno">nadie aún</span>')
+          : `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('') || '<span class="suave pequeno">nadie aún</span>'}</span>`;
+        return `<li class="fila"><div class="princ"><strong>${m.emoji} ${esc(m.nombre)}</strong><span class="sub">${m.unica ? '<span class="chip-unica">única</span> ' : ''}${esc(m.texto)}</span></div>
+          <div class="der">${der}</div></li>`;
+      }).join('')}</ul>
+      <p class="pequeno suave">Las medallas <b>únicas</b> solo las tiene una persona: pasan a quien supere la marca. En empate, la conserva quien llegó antes.</p>
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Calendario
+async function vistaCalendario(el) {
+  const c = estado.cal;
+  let desde, hasta, titulo;
+  if (c.modo === 'mes') {
+    desde = inicioMes(c.ref); hasta = finMes(c.ref);
+    titulo = deIso(desde).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  } else {
+    desde = lunesDe(c.ref); hasta = sumarDias(desde, 6);
+    const f = (s, o) => deIso(s).toLocaleDateString('es-ES', o);
+    titulo = `${f(desde, { day: 'numeric', month: 'short' })} – ${f(hasta, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  }
+  titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  const datos = await api(`informes.php?tipo=calendario&desde=${desde}&hasta=${hasta}`);
+  const hoyS = hoy();
+  const inicio = lunesDe(desde);
+  const fin = sumarDias(lunesDe(hasta), 6);
+  const celdas = [];
+  for (let d = inicio; d <= fin; d = sumarDias(d, 1)) {
+    if (d < desde || d > hasta) { celdas.push('<span class="dia relleno"></span>'); continue; }
+    const h = datos.dias[d] ?? 0;
+    const v = datos.ventas[d] ?? 0;
+    const e = datos.entradas[d] ?? 0;
+    const cls = ['dia', h ? 'con' : '', d === hoyS ? 'hoy' : ''].join(' ');
+    const det = [h && `${h} puestos`, e && `${e} recibidos`, v && `${v} salidas`].filter(Boolean).join(', ') || 'sin datos';
+    celdas.push(`<button class="${cls}" data-accion="dia" data-fecha="${d}" ${d > hoyS ? 'disabled' : ''} aria-label="${fmtFecha(d)}: ${det}">
+      <span class="n">${deIso(d).getDate()}</span>
+      <span class="h">${h ? `<i>↑</i>${h}` : ''}</span>
+      <span class="e">${e ? `<i>→</i>${e}` : ''}</span>
+      <span class="v">${v ? `<i>←</i>${v}` : ''}</span>
+      <span class="t" data-t="${d}"></span></button>`);
+  }
+  const diasTranscurridos = Math.max(1, Math.min(Math.round((deIso(hasta < hoyS ? hasta : hoyS) - deIso(desde)) / 864e5) + 1,
+    Math.round((deIso(hasta) - deIso(desde)) / 864e5) + 1));
+  const media = desde > hoyS ? 0 : datos.total / diasTranscurridos;
+
+  el.innerHTML = `
+    <div class="chips">
+      <button class="chip ${c.modo === 'mes' ? 'activo' : ''}" data-accion="cal-modo" data-modo="mes">Mes</button>
+      <button class="chip ${c.modo === 'semana' ? 'activo' : ''}" data-accion="cal-modo" data-modo="semana">Semana</button>
+    </div>
+    <div class="tarjeta">
+      <div class="cal-nav">
+        <button class="btn btn-icono" data-accion="cal-mover" data-dir="-1" aria-label="Anterior">‹</button>
+        <h2>${esc(titulo)}</h2>
+        <button class="btn btn-icono" data-accion="cal-mover" data-dir="1" aria-label="Siguiente">›</button>
+      </div>
+      <div class="cal ${c.modo}">
+        ${['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map((d) => `<span class="dsem">${d}</span>`).join('')}
+        ${celdas.join('')}
+      </div>
+      <div class="totales">
+        <span class="ley-puesta"><i>↑</i> Puestos: <b>${huevosTxt(datos.total)}</b> (${docenas(datos.total)})</span>
+        ${datos.total_entradas ? `<span class="ley-entrada"><i>→</i> Recibidos: <b>${huevosTxt(datos.total_entradas)}</b></span>` : ''}
+        <span class="ley-venta"><i>←</i> Salidas: <b>${huevosTxt(datos.total_ventas)}</b> (${docenas(datos.total_ventas)})</span>
+        <span>Media: <b>${media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b> huevos/día</span>
+      </div>
+    </div>
+    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados y autoconsumo). Pulsa un día para ver, anotar o corregir sus movimientos.</p>
+    ${datos.ubicacion ? '<p class="pequeno suave">Abajo, en cada día: temperatura máxima y horas de luz (Open-Meteo).</p>'
+      : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
+  estado.ubicacion = datos.ubicacion;
+  if (datos.ubicacion) pintarTiempo(el, desde, hasta);
+}
+
+// ---------------------------------------------------------------- Filtro de fechas reutilizable
+function rangoPreset(p) {
+  const h = hoy();
+  switch (p) {
+    case 'mes': return [inicioMes(h), finMes(h)];
+    case 'mes-ant': { const m = sumarMeses(h, -1); return [m, finMes(m)]; }
+    case 'anio': return [`${h.slice(0, 4)}-01-01`, `${h.slice(0, 4)}-12-31`];
+    case 'todo': return ['2000-01-01', '2099-12-31'];
+    default: return [inicioMes(h), finMes(h)];
+  }
+}
+function htmlFiltroFechas(f, extra = '') {
+  const presets = [['mes', 'Este mes'], ['mes-ant', 'Mes anterior'], ['anio', 'Este año'], ['todo', 'Todo']];
+  return `
+    <div class="chips presets">${presets.map(([k, t]) => `<button class="chip ${f.preset === k ? 'activo' : ''}" data-accion="preset" data-preset="${k}">${t}</button>`).join('')}</div>
+    <form class="filtro filtro-fechas" data-filtro>
+      <label class="fecha">Desde <input type="date" name="desde" value="${f.desde}" required></label>
+      <label class="fecha">Hasta <input type="date" name="hasta" value="${f.hasta}" required></label>
+      ${extra}
+      <button class="btn btn-lupa" type="submit" aria-label="Filtrar" title="Filtrar">🔍</button>
+    </form>`;
+}
+function filtroInicial() {
+  const [desde, hasta] = rangoPreset('mes');
+  return { desde, hasta, preset: 'mes' };
+}
+
+// ---------------------------------------------------------------- Ventas
+async function vistaVentas(el) {
+  const f = estado.filtroVentas ??= { ...filtroInicial(), comprador: '' };
+  const [ventas, , pedidos] = await Promise.all([
+    api(`ventas.php?desde=${f.desde}&hasta=${f.hasta}${f.comprador ? `&comprador_id=${f.comprador}` : ''}`),
+    cargarCompradores(),
+    api('pedidos.php'),
+  ]);
+  const sel = `<label>Comprador <select name="comprador"><option value="">Todos</option>
+    ${estado.compradores.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.comprador) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
+  const tot = ventas.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
+
+  el.innerHTML = `
+    <div class="cabecera-bloque"><span></span><button class="btn btn-venta" data-accion="nueva-venta">+ Venta</button></div>
+    ${htmlEncargos(pedidos)}
+    <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
+    <section class="tarjeta">
+      ${ventas.length ? `${htmlListaPaginada('ventas', `${f.desde}|${f.hasta}|${f.comprador}`, ventas, filaVenta)}
+        <div class="totales">
+          <span>${ventas.length} ventas</span>
+          <span><b>${docenas(tot.huevos)}</b></span>
+          <span>Total: <b class="positivo">${euros(tot.total)}</b></span>
+        </div>` : '<p class="vacio">No hay ventas en este periodo.</p>'}
+    </section>
+    ${htmlGraficaVentas(f, ventas)}`;
+}
+
+// ---------------------------------------------------------------- Gastos
+async function vistaGastos(el) {
+  const f = estado.filtroGastos ??= { ...filtroInicial(), categoria: '' };
+  const [gastos] = await Promise.all([
+    api(`gastos.php?desde=${f.desde}&hasta=${f.hasta}${f.categoria ? `&categoria_id=${f.categoria}` : ''}`),
+    cargarCategorias(),
+  ]);
+  const sel = `<label>Categoría <select name="categoria"><option value="">Todas</option>
+    ${estado.categorias.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.categoria) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
+  const total = gastos.reduce((a, g) => a + g.importe_cent, 0);
+
+  el.innerHTML = `
+    <div class="cabecera-bloque"><span></span><button class="btn btn-gasto" data-accion="nuevo-gasto">+ Gasto</button></div>
+    <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
+    <section class="tarjeta">
+      ${gastos.length ? `${htmlListaPaginada('gastos', `${f.desde}|${f.hasta}|${f.categoria}`, gastos, filaGasto)}
+        <div class="totales"><span>${gastos.length} gastos</span><span>Total: <b class="negativo">${euros(total)}</b></span></div>`
+        : '<p class="vacio">No hay gastos en este periodo.</p>'}
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Sacos (gastos que se reparten según se consumen)
+const fmtDias = (n) => `${fmtNum(n)} ${Number(n) === 1 ? 'día' : 'días'}`;
+const emojiSaco = (nombre) => ({ pienso: '🌾', saneamiento: '🧹' }[nombre.toLowerCase()] ?? '📦');
+async function vistaSacos(el) {
+  const d = await api('sacos.php');
+  if (!d.lineas.length) {
+    el.innerHTML = '<section class="tarjeta bloque"><p class="vacio">No hay ninguna categoría de gasto que se reparta según se consume (Pienso, Saneamiento).</p></section>';
+    return;
+  }
+  const L = d.lineas.find((l) => l.categoria_id === estado.sacosLinea) ?? d.lineas[0];
+  estado.sacosLinea = L.categoria_id;
+  // Para editar cada saco con el diálogo de gasto.
+  [...L.sacos, ...L.reserva].forEach((s) => estado.cache.gastos.set(s.id, { apertura: null, ...s, categoria_id: L.categoria_id, sacos: 1 }));
+  const uso = L.sacos.find((s) => s.en_uso);
+  const quedan = uso ? Math.round((deIso(uso.fin_previsto) - deIso(d.hoy)) / 864e5) : null;
+  const pulsa = (s) => `class="pulsable" data-accion="editar-gasto" data-id="${s.id}" tabindex="0" role="button"`;
+  const cat = esc(L.categoria);
+  const catMin = esc(L.categoria.toLowerCase());
+  const nombre = (s) => esc(s.descripcion || L.categoria);
+  const cifra = (etq, val, det, cls = '') => `<div class="tarjeta cifra"><div class="etq">${etq}</div><div class="val ${cls}">${val}</div><div class="det">${det}</div></div>`;
+
+  el.innerHTML = `
+    <div class="sacos-cab">
+      ${d.lineas.length > 1 ? `<div class="chips">${d.lineas.map((l) =>
+        `<button class="chip ${l.categoria_id === L.categoria_id ? 'activo' : ''}" data-accion="sacos-linea" data-id="${l.categoria_id}">${emojiSaco(l.categoria)} ${esc(l.categoria)}</button>`).join('')}</div>` : '<span></span>'}
+      <button class="btn btn-gasto" data-accion="nuevo-saco" data-id="${L.categoria_id}" ${uso ? '' : `data-apertura="${d.hoy}"`} aria-label="Añadir ${cat} comprado">+ <span class="solo-ancho">${cat} comprado</span><span class="solo-movil">Añadir</span></button>
+    </div>
+
+    <section class="tarjeta bloque">
+      <h2>${emojiSaco(L.categoria)} ${cat}: en uso</h2>
+      ${uso ? `
+      <p><b ${pulsa(uso)}>${nombre(uso)}</b> · ${euros(uso.importe_cent)} · comprado el ${fmtFecha(uso.fecha)}</p>
+      <div class="cifras">
+        ${cifra('Abierto', fmtFechaCorta(uso.apertura), `lleva ${fmtDias(uso.dias)}`)}
+        ${cifra('Huevos puestos', fmtNum(uso.huevos), docenas(uso.huevos))}
+        ${cifra(`${cat} por docena`, uso.coste_docena_cent === null ? '—' : euros(uso.coste_docena_cent), `${euros(uso.consumido_cent)} consumidos hasta hoy (estimado)`, 'negativo')}
+        ${cifra('Se acabará', quedan < 0 ? '¿Ya?' : fmtFechaCorta(uso.fin_previsto), quedan < 0 ? `se esperaba hacia el ${fmtFechaCorta(uso.fin_previsto)}` : quedan === 0 ? 'hoy, según lo previsto' : `en ${fmtDias(quedan)} (unos ${fmtDias(uso.dias_previstos)} en total)`)}
+      </div>
+      ${quedan !== null && quedan <= 3 ? `<p class="nota-saco">⚠️ ${quedan < 0 ? 'Ya dura más de lo previsto. Cuando se acabe, abrid el siguiente para que el reparto sea exacto.' : 'Queda poco: toca tener otro a mano.'}</p>` : ''}
+      <p class="pequeno suave">${uso.fuente === 'historial'
+        ? 'La previsión supone que se gasta al mismo ritmo que los anteriores de esta categoría (días por euro).'
+        : `Todavía no hay ninguno terminado, así que se supone que dura ${fmtDias(L.saco_dias)} (se cambia en Ajustes → Gallinero).`}</p>`
+      : `<p class="vacio">No hay nada de ${catMin} abierto. Abre uno de la reserva o apunta uno nuevo con «+ ${cat} comprado».</p>`}
+    </section>
+
+    <section class="tarjeta bloque">
+      <h2>Historial</h2>
+      ${L.sacos.length ? `<div class="tabla-scroll"><table class="tabla-sacos">
+        <thead><tr><th>Saco</th><th>Abierto</th><th>Días</th><th>Huevos</th><th>€/doc.</th></tr></thead>
+        <tbody>${L.sacos.map((s) => `<tr ${pulsa(s)}>
+          <td>${nombre(s)}<div class="sub">${euros(s.importe_cent)}</div></td>
+          <td>${deIso(s.apertura).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${s.en_uso ? '<div><span class="estado auto">En uso</span></div>' : ''}</td>
+          <td>${fmtNum(s.dias)}</td><td>${fmtNum(s.huevos)}</td>
+          <td class="negativo">${s.coste_docena_cent === null ? '—' : euros(s.coste_docena_cent)}</td></tr>`).join('')}
+        </tbody>
+        ${L.media ? `<tfoot><tr><td>Media<div class="sub">${L.media.sacos} ${L.media.sacos === 1 ? 'terminado' : 'terminados'}</div></td><td></td>
+          <td>${fmtNum(L.media.dias)}</td><td></td><td class="negativo">${L.media.coste_docena_cent === null ? '—' : euros(L.media.coste_docena_cent)}</td></tr></tfoot>` : ''}
+      </table></div>` : `<p class="vacio">Todavía no se ha abierto nada de ${catMin}.</p>`}
+      <ul class="explica pequeno">
+        <li>Cada gasto de <b>${d.lineas.map((l) => esc(l.categoria)).join('</b> o <b>')}</b> es un saco (o paca, o lote). Cada categoría va por separado: solo hay uno abierto de cada una. Pulsa uno para cambiar sus datos o el día en que se abrió.</li>
+        <li>Un saco dura desde que se abre hasta el día antes de abrir el siguiente de su categoría. <b>€/doc.</b> = su precio ÷ docenas puestas mientras duró. El del que está en uso es una estimación con lo consumido hasta hoy.</li>
+        <li>En <b>Informes</b>, el coste por docena cuenta estos gastos según se consumen (repartidos por días); el resto de gastos, el día de la compra. El balance de dinero cuenta todo el día que se paga.</li>
+      </ul>
+    </section>
+
+    <section class="tarjeta bloque">
+      <h2>Sin abrir</h2>
+      ${L.reserva.length ? `<ul class="lista">${L.reserva.map((s) => `
+        <li class="fila">
+          <div class="princ"><strong ${pulsa(s)}>${nombre(s)}</strong><span class="sub">Comprado el ${fmtFechaCorta(s.fecha)} · ${euros(s.importe_cent)}</span></div>
+          <button class="btn btn-peq btn-primario" data-accion="abrir-saco" data-id="${s.id}">Abrir hoy</button>
+        </li>`).join('')}</ul>` : `<p class="vacio">No hay nada de ${catMin} comprado sin abrir.</p>`}
+      <p class="pequeno suave">Al abrir uno, el de ${catMin} que estaba en uso se da por terminado el día anterior (las otras categorías no se tocan). Para otra fecha, pulsa el saco y cambia «Abierto el».</p>
+    </section>
+`;
+}
+
+// ---------------------------------------------------------------- Informes
+async function vistaInformes(el) {
+  const f = estado.filtroInformes ??= filtroInicial();
+  const q = `desde=${f.desde}&hasta=${f.hasta}`;
+  const [comp, gas, bal] = await Promise.all([
+    api(`informes.php?tipo=compradores&${q}`),
+    api(`informes.php?tipo=gastos&${q}`),
+    api(`informes.php?tipo=balance&${q}`),
+  ]);
+  const maxCat = Math.max(1, ...gas.categorias.map((c) => c.total_cent));
+  const t = comp.totales;
+  const dz = `${(bal.puestos / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;  // docenas puestas, con decimal
+  // Costes autoconsumo: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas que os quedáis
+  // (autoconsumo y las que siguen en stock al final del periodo) o dais.
+  const consumidos = bal.autoconsumo + bal.regalados + bal.stock_fin;
+  const finStock = bal.stock_fin_fecha === hoy() ? 'hoy' : `el ${fmtFecha(bal.stock_fin_fecha)}`;
+  const dzConsumidos = `${(consumidos / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;
+  const costeConsumido = consumidos ? Math.round((bal.coste_cent - bal.ingresos_cent) / (consumidos / 12)) : null;
+  const lineaHuevos = (txt, n, cls = '', extra = '') =>
+    `<div class="linea ${extra}"><span>${txt}</span><b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b></div>`;
+
+  el.innerHTML = `
+    <section class="tarjeta bloque">${htmlFiltroFechas(f)}</section>
+
+    <section class="tarjeta bloque">
+      <h2>Balance</h2>
+      <div class="balance">
+        <div class="grupo">Entradas de huevos</div>
+        ${lineaHuevos('↑ Puestos', bal.puestos, 'c-puesta')}
+        ${lineaHuevos('→ Recibidos', bal.recibidos, 'c-entrada')}
+        ${lineaHuevos('Total entradas', bal.puestos + bal.recibidos, '', 'subtotal')}
+        <div class="grupo">Salidas de huevos</div>
+        ${lineaHuevos('Vendidos', bal.vendidos, 'c-venta')}
+        ${lineaHuevos('Regalados', bal.regalados)}
+        ${lineaHuevos('Autoconsumo', bal.autoconsumo)}
+        ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo, '', 'subtotal')}
+        ${lineaHuevos(`En stock ${finStock}`, bal.stock_fin)}
+        <div class="grupo">Dinero</div>
+        <div class="linea"><span>Ingresos</span><b class="positivo">${euros(bal.ingresos_cent)}</b></div>
+        <div class="linea"><span>Gastos</span><b class="negativo">− ${euros(bal.gastos_cent)}</b></div>
+        <div class="linea resultado"><span>Balance</span><span class="${bal.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.balance_cent)}</span></div>
+      </div>
+    </section>
+
+    <section class="tarjeta bloque">
+      <h2>Coste por docena</h2>
+      ${bal.coste_docena_cent === null && !consumidos ? '<p class="vacio">No hay puestas ni huevos consumidos en este periodo.</p>' : `
+      <div class="cifras tres">
+        <div class="tarjeta cifra"><div class="etq">Costes producción</div>
+          <div class="val negativo">${bal.coste_docena_cent === null ? '—' : euros(bal.coste_docena_cent)}</div>
+          <div class="det">${euros(bal.coste_cent)} ÷ ${dz} puestas · venta mínima sin pérdidas</div></div>
+        <div class="tarjeta cifra"><div class="etq">${bal.coste_neto_docena_cent === null || bal.coste_neto_docena_cent > 0 ? 'Pérdida por docena' : 'Beneficio por docena'}</div>
+          <div class="val ${bal.coste_neto_docena_cent > 0 ? 'negativo' : 'positivo'}">${bal.coste_neto_docena_cent === null ? '—' : euros(Math.abs(bal.coste_neto_docena_cent))}</div>
+          <div class="det">(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div></div>
+        <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
+          <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
+          <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dzConsumidos} consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock en este periodo'}</div></div>
+      </div>
+      <ul class="explica pequeno">
+        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(bal.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
+        <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
+        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo.${bal.recibidos ? ` Como ${fmtNum(bal.recibidos)} de los ${fmtNum(bal.puestos + bal.recibidos)} huevos que entraron os los dieron, solo se resta la parte de los ingresos que corresponde a vuestras gallinas: ${euros(bal.ingresos_cent)} × ${fmtNum(bal.puestos)} ÷ ${fmtNum(bal.puestos + bal.recibidos)} = ${euros(bal.ingresos_propios_cent)}.` : ''}</li>
+        <li><b>Costes autoconsumo:</b> (gastos − <b>todos</b> los ingresos) ÷ docenas de <b>autoconsumo + regaladas + en stock ${finStock}</b>, sean de vuestras gallinas o recibidas. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
+      </ul>`}
+    </section>
+
+    <section class="tarjeta bloque">
+      <h2>Por comprador</h2>
+      ${comp.compradores.length ? `<div class="tabla-scroll"><table class="tabla-compacta">
+        <thead><tr><th>Comprador</th><th>Última</th><th>Docenas</th><th>Gratis</th><th>Ingresos</th></tr></thead>
+        <tbody>${comp.compradores.map((c) => `<tr>
+          <td>${esc(c.comprador)}${c.autoconsumo ? ' <span class="estado auto">Autoconsumo</span>' : ''}</td>
+          <td title="Última compra o entrega gratuita">${c.ultima ? deIso(c.ultima).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '—'}</td><td>${docenas(c.huevos)}</td><td>${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
+          <td class="positivo">${c.autoconsumo ? '—' : euros(c.ingresos_cent)}</td></tr>`).join('')}
+        </tbody>
+        <tfoot><tr><td>Total</td><td></td><td>${docenas(t.huevos)}</td><td>${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td class="positivo">${euros(t.ingresos_cent)}</td></tr></tfoot>
+      </table></div>` : '<p class="vacio">Sin ventas en este periodo.</p>'}
+    </section>
+
+    <section class="tarjeta bloque">
+      <h2>Gastos por categoría</h2>
+      ${gas.categorias.length ? `<div class="tabla-scroll"><table>
+        <thead><tr><th>Categoría</th><th>Nº</th><th>Importe</th></tr></thead>
+        <tbody>${gas.categorias.map((c) => `<tr>
+          <td>${esc(c.categoria)}<div class="barra gasto" style="width:${Math.round(c.total_cent / maxCat * 100)}%"></div></td>
+          <td>${c.n}</td><td>${euros(c.total_cent)}</td></tr>`).join('')}
+        </tbody>
+        <tfoot><tr><td>Total</td><td></td><td class="negativo">${euros(gas.total_cent)}</td></tr></tfoot>
+      </table></div>` : '<p class="vacio">Sin gastos en este periodo.</p>'}
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Ajustes
+// Ajustes: una tarjeta con secciones; cada una abre su ventana (estado.ajustesVentana). La ventana es un <dialog>
+// dentro de la vista, así que comparte los manejadores de #vista (data-accion, data-form…) y, al refrescar tras
+// guardar algo, se vuelve a pintar abierta (refrescar() la abre y conserva su scroll).
+const SECCIONES_AJUSTES = {
+  perfil: { emoji: '👤', titulo: 'Perfil', desc: 'Avatar, contraseña, listas y sesión', html: ventanaPerfil },
+  gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos y ubicación', html: ventanaGallinero, admin: true },
+  juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Hucha, apuestas y huevo de oro', html: ventanaJuego, admin: true },
+  ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, compradores y encargos', html: ventanaVentas, admin: true },
+  admin: { emoji: '🛠️', titulo: 'Administración', desc: 'Usuarios: altas, contraseñas, roles y bajas', html: ventanaAdmin, admin: true },
+  copias: { emoji: '🛡️', titulo: 'Copias de seguridad', desc: 'Descargar, copias automáticas y restaurar', html: ventanaCopias, admin: true },
+};
+
+async function vistaAjustes(el) {
+  const visibles = Object.entries(SECCIONES_AJUSTES).filter(([, x]) => !x.admin || estado.admin);
+  const sec = visibles.find(([k]) => k === estado.ajustesVentana)?.[1] ?? null;
+  if (!sec) estado.ajustesVentana = null;
+  const cuerpo = sec ? await sec.html() : '';
+  el.innerHTML = `
+    <section class="tarjeta bloque">
+      <h2>Configuración</h2>
+      <ul class="lista secciones-ajustes">${visibles.map(([k, x]) => `
+        <li class="fila pulsable" data-accion="ajustes-ventana" data-ventana="${k}" tabindex="0" role="button">
+          <span class="sec-emoji" aria-hidden="true">${x.emoji}</span>
+          <div class="princ"><strong>${x.titulo}</strong><span class="sub">${x.desc}</span></div>
+          <span class="flecha" aria-hidden="true">›</span>
+        </li>`).join('')}</ul>
+      <div class="sesion-linea">
+        <span class="pequeno suave">Sesión iniciada como <b>${esc(estado.emoji)} ${esc(estado.usuario)}</b>${!estado.real ? '' : estado.real.id === estado.id ? ' (modo usuario)' : ` (eres ${esc(estado.real.nombre)})`}</span>
+        ${estado.real
+          ? `<button type="button" class="chip" data-accion="volver">${estado.real.id === estado.id ? 'Volver a administrador' : `Volver a ${esc(estado.real.nombre)}`}</button>`
+          : '<button type="button" class="chip chip-salir" data-accion="logout">Cerrar sesión</button>'}
+      </div>
+    </section>
+    ${sec ? `<dialog class="ventana-ajustes" data-ventana-ajustes aria-label="${esc(sec.titulo)}">
+      <div class="ventana-cab"><h2>${sec.emoji} ${esc(sec.titulo)}</h2>
+        <button type="button" class="btn btn-icono" data-accion="ajustes-cerrar" aria-label="Cerrar">✕</button></div>
+      <div class="ventana-cuerpo">${cuerpo}</div>
+    </dialog>` : ''}`;
+}
+
+async function ventanaPerfil() {
+  const otro = estado.real && estado.real.id !== estado.id;
+  return `
+    <section class="seccion-ventana">
+      <h3>Tu avatar</h3>
+      <div class="avatares">${estado.avatares.map((e) => `<button type="button" class="avatar ${e === estado.emoji ? 'activo' : ''}" data-accion="avatar" data-emoji="${esc(e)}" aria-label="Avatar ${esc(e)}" aria-pressed="${e === estado.emoji}">${esc(e)}</button>`).join('')}</div>
+      <p class="pequeno suave">Sale en el ranking y junto a lo que apuntas.</p>
+    </section>
+    ${otro ? '' : `<section class="seccion-ventana">
+      <h3>Cambiar contraseña</h3>
+      <p class="pequeno suave">Cambia solo la contraseña de tu usuario (${esc(estado.usuario)}).</p>
+      <form class="rejilla" data-form="password" autocomplete="on">
+        <input type="text" name="usuario" autocomplete="username" value="${esc(estado.usuario)}" hidden>
+        <label>Contraseña actual <input type="password" name="actual" autocomplete="current-password" required></label>
+        <label>Nueva contraseña <input type="password" name="nueva" autocomplete="new-password" minlength="8" required></label>
+        <label>Repite la nueva <input type="password" name="nueva2" autocomplete="new-password" minlength="8" required></label>
+        <button class="btn btn-primario" type="submit">Cambiar contraseña</button>
+      </form>
+    </section>`}
+    <section class="seccion-ventana">
+      <h3>Listas</h3>
+      <form class="filtro" data-form="listas">
+        <label>Elementos por página <input type="number" name="por_pagina" min="5" max="500" required value="${porPagina()}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Cuántas ventas, gastos, recogidas o recibidos ves antes del botón «Ver más». Es tuyo: cada persona elige el suyo.</p>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>Sesión</h3>
+      <div class="cabecera-bloque"><span>Has entrado como <b>${esc(estado.emoji)} ${esc(estado.usuario)}</b>${!estado.real ? '' : estado.real.id === estado.id ? ' <span class="suave pequeno">(modo usuario)</span>' : ` <span class="suave pequeno">(eres ${esc(estado.real.nombre)})</span>`}</span>
+        ${estado.real
+          ? `<button class="btn btn-primario" data-accion="volver">${estado.real.id === estado.id ? 'Volver a administrador' : `Volver a ${esc(estado.real.emoji)} ${esc(estado.real.nombre)}`}</button>`
+          : '<button class="btn btn-peligro" data-accion="logout">Cerrar sesión</button>'}</div>
+    </section>`;
+}
+
+async function ventanaAdmin() {
+  const usuarios = await api('usuarios.php');
+  estado.cache.usuarios = new Map(usuarios.map((u) => [u.id, u]));
+  return `
+    <section class="seccion-ventana">
+      <div class="cabecera-bloque"><h3>Usuarios</h3><button class="btn btn-peq" data-accion="nuevo-usuario">+ Nuevo</button></div>
+      <ul class="lista usuarios">${usuarios.map((u) => `
+        <li class="fila pulsable${u.activo ? '' : ' inactivo'}" data-accion="editar-usuario" data-id="${u.id}" tabindex="0" role="button">
+          <span class="sec-emoji" aria-hidden="true">${esc(u.emoji)}</span>
+          <div class="princ"><strong>${esc(u.nombre)}${u.id === estado.id ? ' <span class="suave pequeno">(tú)</span>' : ''}</strong>
+            <span class="sub">${u.admin ? 'Administrador' : 'Usuario'}${u.activo ? '' : ' · <b>desactivado</b>'} · ${u.recogidas} ${u.recogidas === 1 ? 'recogida' : 'recogidas'}</span></div>
+          ${u.activo ? `<button type="button" class="btn btn-peq" data-accion="entrar-como" data-id="${u.id}">${u.id === estado.id ? 'Modo usuario' : 'Entrar como'}</button>` : ''}
+        </li>`).join('')}</ul>
+      <p class="pequeno suave">Pulsa un usuario para cambiar su nombre, avatar o rol, restablecerle la contraseña o darlo de baja. «Entrar como» usa la app como esa persona; «Modo usuario», como tú pero sin menús de administrador.</p>
+    </section>`;
+}
+
+/** Alta o edición de un usuario (Ajustes → Administración). */
+function dialogoUsuario(u = null) {
+  const yo = u?.id === estado.id;
+  const emoji = u?.emoji ?? estado.avatares[0] ?? '🐔';
+  abrirDialogo({
+    titulo: u ? `${u.emoji} ${u.nombre}` : 'Nuevo usuario',
+    html: `
+      <label>Nombre <input name="nombre" maxlength="40" required autocomplete="off" value="${esc(u?.nombre ?? '')}"></label>
+      <fieldset class="avatares-campo"><legend>Avatar</legend><div class="avatares">${estado.avatares.map((e) => `
+        <label class="avatar ${e === emoji ? 'activo' : ''}"><input type="radio" name="emoji" value="${esc(e)}" ${e === emoji ? 'checked' : ''}>${esc(e)}</label>`).join('')}</div></fieldset>
+      <label>${u ? 'Nueva contraseña' : 'Contraseña inicial'} <input type="text" name="password" minlength="8" autocomplete="off" ${u ? 'placeholder="Déjala vacía para no cambiarla"' : 'required'}></label>
+      <p class="pequeno suave">${u ? 'Para cuando se le olvide: pon una nueva y díselo. ' : ''}Mínimo 8 caracteres. Luego cada uno la cambia en Perfil.</p>
+      <label class="check"><input type="checkbox" name="admin" ${u?.admin ? 'checked' : ''}> Administrador (ventas, gastos, informes y configuración)</label>
+      ${u && !yo ? `<label class="check"><input type="checkbox" name="activo" ${u.activo ? 'checked' : ''}> Activo (sale en el login y puede entrar)</label>` : ''}
+      ${u && !yo ? `<p class="pequeno suave">${u.borrable ? 'No ha apuntado nada todavía, así que se puede borrar.' : 'Ya ha apuntado cosas: para darlo de baja, desmarca «Activo» (sus datos se conservan).'}</p>` : ''}`,
+    alAbrir(form) {
+      form.addEventListener('change', (ev) => {
+        if (ev.target.name === 'emoji') $$('.avatar', form).forEach((l) => l.classList.toggle('activo', l.contains(ev.target)));
+      });
+      if (!u) form.nombre.focus();
+    },
+    async guardar(form) {
+      const body = { nombre: form.nombre.value, emoji: form.emoji.value, admin: form.admin.checked };
+      if (form.password.value) body.password = form.password.value;
+      if (form.activo) body.activo = form.activo.checked;
+      if (u) await api('usuarios.php', { method: 'PUT', body: { ...body, id: u.id } });
+      else await api('usuarios.php', { method: 'POST', body });
+      aviso(u ? 'Usuario actualizado' : `Usuario «${body.nombre}» creado`);
+      if (yo) fijarSesion(await api('auth.php'));
+      refrescar();
+    },
+    borrar: u && !yo && u.borrable ? async () => {
+      await api(`usuarios.php?id=${u.id}`, { method: 'DELETE' });
+      aviso('Usuario borrado');
+      refrescar();
+    } : null,
+  });
+}
+
+async function ventanaCopias() {
+  const [a, copias] = await Promise.all([cargarAjustes(true), api('copia.php?accion=lista')]);
+  const fechaCopia = (f) => new Date(f.replace(' ', 'T')).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const ultima = a.backup_ultima ? new Date(a.backup_ultima.replace(' ', 'T')).toLocaleString('es-ES') : 'nunca';
+  return `
+    <section class="seccion-ventana">
+      <h3>Descargar una copia</h3>
+      <p class="pequeno">Copia completa de todos los datos (recogidas, ventas, gastos, usuarios, juego…). Guárdala en el ordenador o en Drive.</p>
+      <a class="btn btn-primario" href="api/copia.php" download>⬇️ Descargar copia</a>
+      <p class="pequeno suave">Última copia descargada: ${esc(ultima)}.</p>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>Copias automáticas en el servidor</h3>
+      ${copias.length ? `<ul class="lista copias">${copias.map((c) => `
+        <li class="fila">
+          <div class="princ"><strong>${c.tipo === 'diaria' ? '📅' : '↩️'} ${esc(fechaCopia(c.fecha))}</strong>
+            <span class="sub">${c.tipo === 'diaria' ? 'Copia diaria' : 'Lo que había antes de restaurar'} · ${Math.max(1, Math.round(c.bytes / 1024))} KB</span></div>
+          <div class="botones-fila">
+            <a class="btn btn-peq" href="api/copia.php?nombre=${encodeURIComponent(c.nombre)}" download aria-label="Descargar">⬇️</a>
+            <button type="button" class="btn btn-peq btn-peligro" data-accion="restaurar-copia" data-nombre="${esc(c.nombre)}" data-desc="${esc(fechaCopia(c.fecha))}">Restaurar</button>
+          </div>
+        </li>`).join('')}</ul>` : '<p class="vacio">Todavía no hay ninguna.</p>'}
+      <form class="filtro" data-form="copias">
+        <label>Copias diarias que se guardan <input type="number" name="copias_diarias" min="1" max="60" required value="${esc(a.copias_diarias)}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Cada día, la primera vez que alguien entra, se guarda una copia en el servidor y se borran las que pasen de ese número. Además se guarda lo que había antes de cada restauración (las 3 últimas), por si hay que deshacerla.</p>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>Restaurar desde un fichero</h3>
+      <form class="filtro" data-form="restaurar">
+        <label>Copia descargada (.db) <input type="file" name="bd" accept=".db,application/octet-stream,application/x-sqlite3,application/vnd.sqlite3" required></label>
+        <button class="btn btn-peligro" type="submit">Restaurar</button>
+      </form>
+      <p class="pequeno suave">⚠️ Restaurar sustituye <b>todos</b> los datos por los de la copia. Antes se comprueba que el fichero es una copia válida de la app y se guarda lo que hay ahora.</p>
+    </section>`;
+}
+
+async function ventanaVentas() {
+  const [a] = await Promise.all([cargarAjustes(true), cargarCompradores()]);
+  return `
+    <section class="seccion-ventana">
+      <h3>Precios por docena</h3>
+      <form class="rejilla" data-form="precios">
+        <div class="rejilla-2">
+          <label>Mínimo (€) <input name="min" inputmode="decimal" required value="${eurosPlano(a.precio_min_cent)}"></label>
+          <label>Máximo (€) <input name="max" inputmode="decimal" required value="${eurosPlano(a.precio_max_cent)}"></label>
+        </div>
+        <label>Paso (€) <input name="paso" inputmode="decimal" required value="${eurosPlano(a.precio_paso_cent)}"></label>
+        <p class="pequeno suave">Opciones actuales: ${preciosPosibles().map(euros).join(' · ')}</p>
+        <button class="btn btn-primario" type="submit">Guardar precios</button>
+      </form>
+    </section>
+
+    <section class="seccion-ventana">
+      <div class="cabecera-bloque"><h3>Compradores</h3><button class="btn btn-peq" data-accion="nuevo-comprador">+ Añadir</button></div>
+      ${estado.compradores.length ? `<ul class="lista">${estado.compradores.map((c) => `
+        <li class="fila pulsable" data-accion="editar-comprador" data-id="${c.id}" tabindex="0" role="button">
+          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.ventas} ${c.ventas === 1 ? 'venta' : 'ventas'}${c.autoconsumo || c.ultima_gratis ? '' : c.ventas ? ' · precio de la última' : ' · precio por defecto'}</span></div>
+          <div class="der">${c.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : c.ultima_gratis ? '<span class="estado gratis">Gratis</span>' : `<span class="importe">${euros(c.ultimo_precio_cent ?? c.precio_docena_cent)}/doc.</span>`}</div>
+        </li>`).join('')}</ul>` : '<p class="vacio">Sin compradores todavía.</p>'}
+      <p class="pequeno suave">A la derecha, el precio por docena de su última venta (o «Gratis» si se le regalaron). Solo se pueden borrar compradores sin ventas ni encargos.</p>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>Encargos</h3>
+      <form class="filtro" data-form="encargos">
+        <label>Entregados que se ven en Ventas <input type="number" name="encargos_entregados" min="0" max="100" required value="${esc(a.encargos_entregados)}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Los últimos encargos ya entregados que aparecen en «Entregados recientemente». 0 = no mostrarlos.</p>
+    </section>`;
+}
+
+async function ventanaGallinero() {
+  const [a, , sacos] = await Promise.all([cargarAjustes(true), cargarCategorias(), api('sacos.php')]);
+  return `
+    <section class="seccion-ventana">
+      <h3>Categorías de gasto</h3>
+      <ul class="lista">${estado.categorias.map((c) => `
+        <li class="fila">
+          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}</span></div>
+          <button class="btn btn-peq btn-peligro" data-accion="borrar-categoria" data-id="${c.id}" ${c.usos ? 'disabled title="En uso"' : ''}>Borrar</button>
+        </li>`).join('')}</ul>
+      <form class="filtro" data-form="categoria" style="margin-top:.6rem">
+        <label>Nueva categoría <input name="nombre" maxlength="60" required autocomplete="off"></label>
+        <button class="btn" type="submit">Añadir</button>
+      </form>
+    </section>
+
+    ${sacos.lineas.length ? `<section class="seccion-ventana">
+      <h3>📦 Sacos: duración prevista</h3>
+      ${sacos.lineas.map((L) => `
+      <form class="filtro" data-form="sacos" data-id="${L.categoria_id}">
+        <label>${emojiSaco(L.categoria)} ${esc(L.categoria)}: días que dura uno <input type="number" name="dias" min="1" max="365" required value="${L.saco_dias}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">${L.media ? `Ya no se usa: hay ${L.media.sacos} ${L.media.sacos === 1 ? 'terminado' : 'terminados'} y la previsión sale de su ritmo real (unos ${fmtDias(Math.round(L.media.dias))} cada uno).` : 'Se usa mientras no haya ninguno terminado; después, la previsión sale del ritmo real.'}</p>`).join('')}
+    </section>` : ''}
+
+    <section class="seccion-ventana">
+      <h3>Ubicación del gallinero</h3>
+      <form class="rejilla" data-form="ubicacion">
+        <label>Latitud <input name="lat" inputmode="decimal" value="${esc(a.lat)}" placeholder="40,4168"></label>
+        <label>Longitud <input name="lon" inputmode="decimal" value="${esc(a.lon)}" placeholder="-3,7038"></label>
+        <p class="pequeno suave">Para mostrar la temperatura y las horas de luz de cada día en el calendario (datos de Open-Meteo). Deja las dos vacías para no mostrarlo.</p>
+        <div class="botonera"><button type="button" class="btn" data-accion="usar-ubicacion">📍 Usar mi ubicación</button>
+          <button class="btn btn-primario" type="submit">Guardar</button></div>
+      </form>
+    </section>`;
+}
+
+async function ventanaJuego() {
+  const a = await cargarAjustes(true);
+  return `
+    <section class="seccion-ventana">
+      <h3>💰 Hucha</h3>
+      <form class="rejilla" data-form="juego">
+        <label>% de lo vendido que se reparte <input type="number" name="hucha" min="0" max="100" required value="${esc(a.hucha_pct)}"></label>
+        <p class="pequeno suave">Se reparte según los huevos que recoge cada uno y se ve en la clasificación del ranking. 0 = sin hucha.</p>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>🔮 Apuestas: ¿cuántos huevos habrá?</h3>
+      <form class="rejilla" data-form="apuestas">
+        <div class="rejilla-3">
+          <label>Abren (día antes) <input type="time" name="apertura" required value="${esc(a.adivina_apertura)}"></label>
+          <label>Cierran <input type="time" name="cierre" required value="${esc(a.adivina_cierre)}"></label>
+          <label>Ganadores <input type="time" name="resultado" required value="${esc(a.adivina_resultado)}"></label>
+        </div>
+        <p class="pequeno suave">Por los huevos de cada día se apuesta desde la hora de apertura del día anterior hasta la de cierre de ese día. Los ganadores se anuncian a su hora (cuando ya no se recogen más huevos), que no puede ser antes del cierre.</p>
+        <div class="rejilla-3">
+          <label>Puntos exacto <input type="number" name="exacto" min="0" max="100" required value="${esc(a.adivina_exacto)}"></label>
+          <label>Fallar por 1 <input type="number" name="a_uno" min="0" max="100" required value="${esc(a.adivina_a_uno)}"></label>
+          <label>Fallar por 2 <input type="number" name="a_dos" min="0" max="100" required value="${esc(a.adivina_a_dos)}"></label>
+        </div>
+        <p class="pequeno suave">0 = no puntúa. Los puntos se calculan con las reglas de ahora, así que un cambio también recalcula los puntos de días pasados.</p>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3><span class="oro-ico">🥚</span> Huevo de oro</h3>
+      <form class="filtro" data-form="oro">
+        <label>Sale 1 de cada… <input type="number" name="oro_prob" min="0" max="1000" required value="${esc(a.oro_prob)}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Al apuntar la primera recogida del día, cada persona tiene esa probabilidad de que sea de oro. 0 = sin huevos de oro.</p>
+    </section>`;
+}
+
+/** Tras restaurar una copia: resumen y recarga completa (todos los datos han cambiado). */
+function trasRestaurar(r) {
+  alert(`✅ Datos restaurados: ${r.recogidas} recogidas y ${r.ventas} ventas${r.ultima ? `; la última recogida es del ${fmtFecha(r.ultima)}` : ''}.\n\nSi no era la copia buena, en Ajustes → Copias de seguridad tienes «Lo que había antes de restaurar» para deshacerlo.`);
+  location.reload();
+}
+
+async function enviarAjustes(form) {
+  const tipo = form.dataset.form;
+  if (tipo === 'precios') {
+    const min = parseEuros(form.min.value), max = parseEuros(form.max.value), paso = parseEuros(form.paso.value);
+    if ([min, max, paso].includes(null)) throw new ErrorApi('Importes no válidos (ej.: 3,50)');
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { precio_min_cent: min, precio_max_cent: max, precio_paso_cent: paso } });
+    aviso('Precios guardados');
+  } else if (tipo === 'sacos') {
+    await api('sacos.php', { method: 'PUT', body: { categoria_id: Number(form.dataset.id), saco_dias: Number(form.dias.value) } });
+    aviso('Duración prevista guardada');
+  } else if (tipo === 'juego') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { hucha_pct: Number(form.hucha.value) } });
+    aviso('Ajustes del juego guardados');
+  } else if (tipo === 'ubicacion') {
+    const num = (x) => x.trim().replace(',', '.');
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { lat: num(form.lat.value), lon: num(form.lon.value) } });
+    estado.tiempo.clear();
+    aviso('Ubicación guardada');
+  } else if (tipo === 'adivina') {
+    if (!form.reportValidity()) return;
+    await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
+    aviso('🔮 ¡Apuesta guardada!');
+  } else if (tipo === 'categoria') {
+    await api('categorias.php', { method: 'POST', body: { nombre: form.nombre.value } });
+    aviso('Categoría añadida');
+  } else if (tipo === 'listas') {
+    const res = await api('auth.php?accion=preferencias', { method: 'POST', body: { por_pagina: Number(form.por_pagina.value) } });
+    estado.porPagina = res.por_pagina;
+    estado.listas = {};
+    aviso('Guardado');
+  } else if (tipo === 'copias') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { copias_diarias: Number(form.copias_diarias.value) } });
+    aviso('Guardado');
+  } else if (tipo === 'encargos') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { encargos_entregados: Number(form.encargos_entregados.value) } });
+    aviso('Guardado');
+  } else if (tipo === 'apuestas') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: {
+      adivina_apertura: form.apertura.value, adivina_cierre: form.cierre.value, adivina_resultado: form.resultado.value,
+      adivina_exacto: Number(form.exacto.value), adivina_a_uno: Number(form.a_uno.value), adivina_a_dos: Number(form.a_dos.value),
+    } });
+    aviso('Reglas de las apuestas guardadas');
+  } else if (tipo === 'oro') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { oro_prob: Number(form.oro_prob.value) } });
+    aviso('Huevo de oro guardado');
+  } else if (tipo === 'restaurar') {
+    const f = form.bd.files[0];
+    if (!f) throw new ErrorApi('Elige un fichero .db');
+    if (!confirm(`¿Sustituir TODOS los datos de la app por los de «${f.name}»?\n\nLo que hay ahora se guardará antes como copia en el servidor.`)) return;
+    const fd = new FormData();
+    fd.append('bd', f);
+    return trasRestaurar(await api('copia.php?accion=subir', { method: 'POST', body: fd }));
+  } else if (tipo === 'password') {
+    if (form.nueva.value !== form.nueva2.value) throw new ErrorApi('Las contraseñas nuevas no coinciden');
+    await api('auth.php?accion=password', { method: 'POST', body: { actual: form.actual.value, nueva: form.nueva.value } });
+    form.reset();
+    aviso('Contraseña cambiada');
+    return;
+  }
+  refrescar();
+}
+
+
+// ======================================================================
+// Gráficas (SVG propio, una serie por gráfica, tooltip al pasar/tocar)
+// ======================================================================
+const GRAF = new Map();
+let grafSeq = 0;
+
+function escalaNice(max, n = 4, pasoMin = 1) {
+  if (!(max > 0)) return { paso: pasoMin, tope: pasoMin * n };
+  const bruto = max / n;
+  const mag = 10 ** Math.floor(Math.log10(bruto));
+  const f = bruto / mag;
+  const paso = Math.max(pasoMin, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag);
+  return { paso, tope: Math.ceil(max / paso - 1e-9) * paso };
+}
+
+const diasEntre = (a, b) => Math.round((deIso(b) - deIso(a)) / 864e5);
+
+function claveGrupo(f, gran) {
+  if (gran === 'dia') return f;
+  if (gran === 'semana') return lunesDe(f);
+  return f.slice(0, 7) + '-01';
+}
+const siguienteGrupo = (k, gran) => (gran === 'dia' ? sumarDias(k, 1) : gran === 'semana' ? sumarDias(k, 7) : sumarMeses(k, 1));
+
+function etiquetasGrupo(k, gran, variosMeses, variosAnios) {
+  const d = deIso(k);
+  if (gran === 'dia') return { corto: variosMeses ? `${d.getDate()}/${d.getMonth() + 1}` : String(d.getDate()), largo: fmtFechaCorta(k) };
+  if (gran === 'semana') return { corto: `${d.getDate()}/${d.getMonth() + 1}`, largo: `Semana del ${fmtFecha(k)}` };
+  const mes = d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+  const largo = d.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  return { corto: variosAnios ? `${mes} ${String(d.getFullYear()).slice(2)}` : mes, largo: largo.charAt(0).toUpperCase() + largo.slice(1) };
+}
+
+/** Agrupa registros {fecha,...} en cubetas continuas entre desde y hasta. acumular(cubeta, registro). */
+function serieTemporal(desde, hasta, gran, registros, acumular) {
+  const cubetas = new Map();
+  for (let k = claveGrupo(desde, gran); k <= hasta; k = siguienteGrupo(k, gran)) cubetas.set(k, { valor: 0, n: 0 });
+  for (const r of registros) {
+    const c = cubetas.get(claveGrupo(r.fecha, gran));
+    if (c) acumular(c, r);
+  }
+  const variosMeses = desde.slice(0, 7) !== hasta.slice(0, 7);
+  const variosAnios = desde.slice(0, 4) !== hasta.slice(0, 4);
+  return [...cubetas].map(([k, c]) => ({ clave: k, ...etiquetasGrupo(k, gran, variosMeses, variosAnios), ...c }));
+}
+
+/** Granularidad automática según la longitud del periodo. */
+const granularidad = (desde, hasta) => { const d = diasEntre(desde, hasta); return d <= 62 ? 'dia' : d <= 370 ? 'semana' : 'mes'; };
+
+/**
+ * Devuelve el HTML de una gráfica; se dibuja tras insertarse (necesita el ancho real).
+ * cfg: { titulo, puntos:[{corto, largo, valor, extra?}], fmt(v), fmtEje(v), pasoMin, colEtq, colValor, tono? }
+ * tono: 'venta' (verde); por defecto, el naranja de las puestas.
+ */
+function htmlGrafico(cfg) {
+  const id = 'g' + (++grafSeq);
+  GRAF.set(id, cfg);
+  return `
+    <div class="grafico${cfg.tono ? ' ' + cfg.tono : ''}" data-grafico="${id}" role="img" aria-label="${esc(cfg.titulo)}"></div>
+    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span></div>` : ''}
+    <details class="tabla-datos"><summary>Ver datos</summary>
+      <div class="tabla-scroll"><table>
+        <thead><tr><th>${esc(cfg.colEtq)}</th><th>${esc(cfg.colValor)}</th>${cfg.serie2 ? `<th>${esc(cfg.serie2)}</th>` : ''}</tr></thead>
+        <tbody>${cfg.puntos.map((p) => `<tr><td>${esc(p.largo)}</td><td>${esc(cfg.fmt(p.valor))}</td>${cfg.serie2 ? `<td>${esc(cfg.fmt(p.valor2 ?? 0))}</td>` : ''}</tr>`).join('')}</tbody>
+      </table></div>
+    </details>`;
+}
+
+function dibujarGraficos(raiz = document) {
+  $$('[data-grafico]', raiz).forEach((c) => {
+    const cfg = GRAF.get(c.dataset.grafico);
+    if (cfg) dibujarGrafico(c, cfg);
+  });
+}
+
+function rutaBarra(x, yTop, w, yBase) {
+  const r = Math.min(4, w / 2, yBase - yTop);
+  return `M${x},${yBase}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yBase}Z`;
+}
+
+function dibujarGrafico(cont, cfg) {
+  const W = Math.max(240, cont.clientWidth || 320);
+  const H = cfg.alto || 210;
+  const m = { l: 46, r: 10, t: 20, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const P = cfg.puntos, n = P.length;
+  const dos = !!cfg.serie2;                     // segunda serie (valor2): barra al lado, más clara
+  const max = Math.max(0, ...P.map((p) => p.valor));
+  const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []));
+  const { paso, tope } = escalaNice(maxEje, 4, cfg.pasoMin ?? 1);
+  const y = (v) => m.t + ph - (tope ? (v / tope) * ph : 0);
+  const slot = pw / Math.max(1, n);
+  const barW = dos ? Math.min(14, (slot - 1.5) / 2) : Math.min(24, slot - 2);
+  const linea = barW < (dos ? 1.5 : 3);                       // demasiados puntos para barras → línea con área
+  const xc = (i) => m.l + slot * i + slot / 2;
+  const base = y(0);
+
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  for (let v = 0; v <= tope + 1e-9; v += paso) {
+    s += `<line class="${v === 0 ? 'g-base' : 'g-grid'}" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+    s += `<text class="g-eje" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${esc(cfg.fmtEje(v))}</text>`;
+  }
+  const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 46))));
+  P.forEach((p, i) => { if (i % cada === 0) s += `<text class="g-eje" x="${xc(i)}" y="${H - 6}" text-anchor="middle">${esc(p.corto)}</text>`; });
+  s += `<rect class="g-hover" y="${m.t}" height="${ph}" width="${slot}" x="0" visibility="hidden"/>`;
+
+  if (linea) {
+    const pts = P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor).toFixed(1)}`);
+    s += `<path class="g-area" d="M${xc(0)},${base}L${pts.join('L')}L${xc(n - 1)},${base}Z"/>`;
+    s += `<path class="g-linea" d="M${pts.join('L')}"/>`;
+    if (dos) s += `<path class="g-linea2" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor2 ?? 0).toFixed(1)}`).join('L')}"/>`;
+    s += '<circle class="g-mk" r="4" visibility="hidden"/>';
+  } else {
+    P.forEach((p, i) => {
+      const x1 = dos ? xc(i) - barW - 0.5 : xc(i) - barW / 2;
+      if (p.valor > 0) s += `<path class="g-bar" d="${rutaBarra(x1, y(p.valor), barW, base)}"/>`;
+      if (dos && p.valor2 > 0) s += `<path class="g-bar2" d="${rutaBarra(xc(i) + 0.5, y(p.valor2), barW, base)}"/>`;
+    });
+  }
+  // Etiqueta selectiva: solo el máximo.
+  const iMax = P.findIndex((p) => p.valor === max);
+  if (max > 0 && iMax >= 0) {
+    const tx = Math.min(W - m.r - 4, Math.max(m.l + 4, xc(iMax)));
+    s += `<text class="g-val" x="${tx}" y="${y(max) - 6}" text-anchor="middle">${esc(cfg.fmt(max))}</text>`;
+  }
+  s += '</svg><div class="g-tip" hidden></div>';
+  cont.innerHTML = s;
+
+  const svg = $('svg', cont), tip = $('.g-tip', cont), hov = $('.g-hover', svg), mk = $('.g-mk', svg);
+  const ocultar = () => { tip.hidden = true; hov.setAttribute('visibility', 'hidden'); mk?.setAttribute('visibility', 'hidden'); };
+  const mover = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.floor((ev.clientX - r.left - m.l) / slot);
+    if (i < 0 || i >= n) return ocultar();
+    const p = P[i];
+    hov.setAttribute('x', m.l + slot * i);
+    hov.setAttribute('visibility', 'visible');
+    if (mk) { mk.setAttribute('cx', xc(i)); mk.setAttribute('cy', y(p.valor)); mk.setAttribute('visibility', 'visible'); }
+    tip.innerHTML = dos
+      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}`
+      : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${p.extra ? `<br>${esc(p.extra)}` : ''}`;
+    tip.hidden = false;
+    const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.max(0, y(p.valor) - tip.offsetHeight - 10)}px`;
+  };
+  svg.addEventListener('pointermove', mover);
+  svg.addEventListener('pointerdown', mover);
+  svg.addEventListener('pointerleave', ocultar);
+}
+
+let tRedibujo;
+window.addEventListener('resize', () => { clearTimeout(tRedibujo); tRedibujo = setTimeout(() => dibujarGraficos($('#vista')), 150); });
+
+const fmtDoc = (v) => `${(Math.round(v * 2) / 2).toLocaleString('es-ES')} doc.`;
+const fmtEurosEje = (c) => (c / 100).toLocaleString('es-ES', { maximumFractionDigits: c % 100 ? 2 : 0 }) + ' €';
+
+/** Recorta un periodo muy largo ("Todo", "Este año") al tramo con datos y sin pasar de hoy. */
+function periodoEfectivo(f, fechas, { hastaHoy = true } = {}) {
+  let desde = f.desde, hasta = f.hasta;
+  const h = hoy();
+  if (fechas.length) {
+    const minD = fechas.reduce((a, b) => (a < b ? a : b));
+    const maxD = fechas.reduce((a, b) => (a > b ? a : b));
+    if (diasEntre(desde, hasta) > 62 && minD > desde) desde = inicioMes(minD);
+    const limite = hastaHoy ? (maxD > h ? maxD : h) : maxD;
+    if (hasta > limite) hasta = limite;
+  } else if (hastaHoy && hasta > h) {
+    hasta = h;
+  }
+  return [desde, hasta];
+}
+
+// ---------------------------------------------------------------- Puestas
+async function vistaPuestas(el) {
+  const f = estado.filtroPuestas ??= filtroInicial();
+  const [datos, entradas, recogidas] = await Promise.all([
+    api(`puestas.php?desde=${f.desde}&hasta=${f.hasta}`),
+    api(`entradas.php?desde=${f.desde}&hasta=${f.hasta}`),
+    api(`puestas.php?desde=${f.desde}&hasta=${f.hasta}&recogidas=1`),
+  ]);
+  const firma = `${f.desde}|${f.hasta}`;
+  const [desde, hasta] = periodoEfectivo(f, datos.map((d) => d.fecha));
+  const totalRecibidos = entradas.reduce((a, e) => a + e.huevos, 0);
+  const vacio = desde > hasta || !datos.length;
+
+  let cuerpo = '<p class="vacio">No hay puestas anotadas en este periodo.</p>';
+  let cifras = '';
+  if (!vacio) {
+    const sumar = (c, r) => { c.valor += r.huevos; c.n += 1; };
+    const porDia = serieTemporal(desde, hasta, 'dia', datos, sumar);
+    const porSemana = serieTemporal(desde, hasta, 'semana', datos, sumar).map((p) => ({ ...p, extra: `${p.n} ${p.n === 1 ? 'día anotado' : 'días anotados'} · ${docenas(p.valor)}` }));
+    const total = datos.reduce((a, d) => a + d.huevos, 0);
+    const dias = diasEntre(desde, hasta) + 1;
+    const mejor = datos.reduce((a, d) => (d.huevos > a.huevos ? d : a), datos[0]);
+    cifras = `
+      <div class="cifras bloque">
+        <div class="tarjeta cifra destacada"><div class="etq">Total</div><div class="val">${fmtNum(total)}</div><div class="det">${docenas(total)}</div></div>
+        <div class="tarjeta cifra"><div class="etq">Media diaria</div><div class="val">${(total / dias).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</div><div class="det">huevos/día en ${dias} días</div></div>
+        <div class="tarjeta cifra"><div class="etq">Media semanal</div><div class="val">${(total / dias * 7).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</div><div class="det">huevos/semana</div></div>
+        <div class="tarjeta cifra"><div class="etq">Mejor día</div><div class="val">${fmtNum(mejor.huevos)}</div><div class="det">${fmtFechaCorta(mejor.fecha)}</div></div>
+      </div>`;
+    const comun = { fmt: (v) => huevosTxt(v), fmtEje: (v) => fmtNum(v), pasoMin: 1, colValor: 'Huevos' };
+    cuerpo = `
+      <div class="grafico-bloque">
+        <h2>Huevos por día</h2>
+        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por día', puntos: porDia, colEtq: 'Día' })}
+      </div>
+      <div class="grafico-bloque">
+        <h2>Huevos por semana</h2>
+        <p class="g-sub">Semanas de lunes a domingo${porSemana.length && (porSemana[0].clave < desde || sumarDias(porSemana.at(-1).clave, 6) > hasta) ? '; la primera o la última pueden estar incompletas' : ''}.</p>
+        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, colEtq: 'Semana' })}
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="cabecera-bloque"><span></span><span class="botonera">
+      ${estado.admin ? '<button class="btn btn-entrada" data-accion="nueva-entrada">+ Recibidos</button>' : ''}
+      <button class="btn btn-puesta" data-accion="nueva-puesta">+ Puesta</button></span></div>
+    <section class="tarjeta bloque">${htmlFiltroFechas(f)}</section>
+    ${cifras}
+    <section class="tarjeta">${cuerpo}</section>
+    <section class="tarjeta bloque" id="mapa-calor">
+      <div class="cabecera-bloque"><h2>🗓️ Mapa del año</h2>
+        <select data-mapa aria-label="De quién"><option value="">Todos</option></select></div>
+      <div data-mapa-cuerpo><p class="pequeno suave">Cargando…</p></div>
+    </section>
+    <section class="tarjeta">
+      <div class="cabecera-bloque"><h2 class="c-puesta">↑ Huevos recogidos</h2></div>
+      <p class="g-sub">Cada recogida apuntada, de la más reciente a la más antigua. Pulsa una para ver o corregir ese día.</p>
+      ${recogidas.length ? htmlListaPaginada('recogidas', firma, recogidas, filaRecogida)
+        : '<p class="vacio">No hay recogidas en este periodo.</p>'}
+    </section>
+    <section class="tarjeta">
+      <div class="cabecera-bloque"><h2 class="c-entrada">→ Huevos recibidos</h2></div>
+      <p class="g-sub">Huevos que os dan. Suman al stock, pero no son puesta propia.</p>
+      ${entradas.length ? `${htmlListaPaginada('entradas', firma, entradas, filaEntrada)}
+        <div class="totales"><span>${entradas.length} ${entradas.length === 1 ? 'entrada' : 'entradas'}</span><span>Total: <b class="c-entrada">${huevosTxt(totalRecibidos)}</b> (${docenas(totalRecibidos)})</span></div>`
+        : '<p class="vacio">No hay huevos recibidos en este periodo.</p>'}
+    </section>`;
+  pintarMapa($('#mapa-calor', el)).catch(() => {});
+}
+
+// ---------------------------------------------------------------- Gráfica de ventas
+function htmlGraficaVentas(f, ventas) {
+  const [desde, hasta] = periodoEfectivo(f, ventas.map((v) => v.fecha));
+  if (!ventas.length || desde > hasta) return '';
+  const gran = granularidad(desde, hasta);
+  const medida = estado.ventasMedida;
+  const regaladas = medida === 'docenas' && estado.ventasRegaladas;   // segunda barra: regaladas (no autoconsumo)
+  const puntos = serieTemporal(desde, hasta, gran, ventas, (c, v) => {
+    c.valor2 ??= 0;
+    if (v.gratis) {
+      if (!v.autoconsumo) c.valor2 += v.huevos / 12;
+      return;
+    }
+    c.valor += medida === 'importe' ? v.total_cent : v.huevos / 12;
+    c.n += 1;
+  }).map((p) => ({ ...p, valor2: p.valor2 ?? 0, extra: `${p.n} ${p.n === 1 ? 'venta' : 'ventas'}` }));
+  const nombreGran = { dia: 'día', semana: 'semana', mes: 'mes' }[gran];
+  const cfg = medida === 'importe'
+    ? { titulo: `Importe vendido por ${nombreGran}`, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 50, colValor: 'Importe' }
+    : { titulo: `Docenas vendidas por ${nombreGran}`, fmt: fmtDoc, fmtEje: (v) => fmtNum(v), pasoMin: 0.5, colValor: 'Docenas' };
+  return `
+    <section class="tarjeta bloque">
+      <div class="cabecera-bloque">
+        <h2>Evolución</h2>
+        <div class="chips" style="margin:0">
+          <button class="chip ${medida === 'importe' ? 'activo' : ''}" data-accion="ventas-medida" data-medida="importe">Importe</button>
+          <button class="chip ${medida === 'docenas' ? 'activo' : ''}" data-accion="ventas-medida" data-medida="docenas">Docenas</button>
+        </div>
+      </div>
+      <p class="g-sub">${esc(cfg.titulo)}${regaladas ? ', y regaladas al lado (sin autoconsumo)' : ' (sin regalos)'}.</p>
+      ${medida === 'docenas' ? `<label class="check g-check"><input type="checkbox" data-regaladas ${regaladas ? 'checked' : ''}> Mostrar también las docenas regaladas</label>` : ''}
+      ${htmlGrafico({ ...cfg, tono: 'venta', puntos, colEtq: nombreGran.charAt(0).toUpperCase() + nombreGran.slice(1), ...(regaladas ? { colValor: 'Vendidas', serie2: 'Regaladas' } : {}) })}
+    </section>`;
+}
+
+// ======================================================================
+// Router y eventos
+// ======================================================================
+let renderId = 0;
+async function refrescar() {
+  let nombre = (location.hash.slice(1) || 'inicio').split('?')[0];
+  // Acceso directo del icono («Apuntar huevos»): Inicio con el contador de la recogida abierto.
+  const apuntar = nombre === 'apuntar';
+  if (apuntar) {
+    nombre = 'inicio';
+    history.replaceState(null, '', '#inicio');
+    dialogoPuesta().catch((e) => { if (e.status !== 401) aviso(e.message, true); });
+  }
+  if (VISTAS[nombre]?.admin && !estado.admin) {           // solo administradores
+    nombre = 'inicio';
+    history.replaceState(null, '', '#inicio');
+  }
+  const v = VISTAS[nombre] ?? VISTAS.inicio;
+  const id = ++renderId;
+  const el = $('#vista');
+  $('#titulo-vista').textContent = v.titulo;
+  document.title = `${v.titulo} · Chicken Run`;
+  $$('.menu a').forEach((a) => a.classList.toggle('activo', a.dataset.vista === (VISTAS[nombre] ? nombre : 'inicio')));
+  if (!el.children.length || el.dataset.vista !== nombre) el.innerHTML = '<p class="cargando">Cargando…</p>';
+  const tmp = document.createElement('div');
+  GRAF.clear();
+  try {
+    await v.render(tmp);
+    if (id !== renderId) return;           // otra navegación más reciente
+    const scroll = el.dataset.vista === nombre ? window.scrollY : 0;
+    const scrollVentana = $('[data-ventana-ajustes] .ventana-cuerpo', el)?.scrollTop ?? 0;
+    el.replaceChildren(...tmp.childNodes);
+    const ventana = $('[data-ventana-ajustes]', el);
+    if (ventana) {
+      ventana.showModal();
+      $('.ventana-cuerpo', ventana).scrollTop = scrollVentana;
+      // Cerrarla (✕, Esc o al navegar) la quita del estado; si la retira un repintado, no.
+      ventana.addEventListener('close', () => { if (ventana.isConnected) { estado.ajustesVentana = null; ventana.remove(); } });
+    }
+    el.dataset.vista = nombre;
+    dibujarGraficos(el);
+    window.scrollTo(0, scroll);
+  } catch (e) {
+    if (id !== renderId || e.status === 401) return;
+    el.innerHTML = `<div class="tarjeta"><p class="error">${esc(e.message)}</p><button class="btn" data-accion="recargar">Reintentar</button></div>`;
+  }
+}
+
+async function accion(btn) {
+  const a = btn.dataset.accion;
+  const id = Number(btn.dataset.id);
+  try {
+    switch (a) {
+      case 'nueva-puesta': return await dialogoPuesta();
+      case 'nueva-venta': return await dialogoVenta();
+      case 'nuevo-gasto': return await dialogoGasto();
+      case 'nuevo-saco': return await dialogoGasto(null, { categoria: id, apertura: btn.dataset.apertura ?? '' });
+      case 'sacos-linea': estado.sacosLinea = id; return refrescar();
+      case 'abrir-saco': {
+        await api('sacos.php', { method: 'POST', body: { id } });
+        aviso('📦 Abierto');
+        return refrescar();
+      }
+      case 'nueva-entrada': return dialogoEntrada();
+      case 'nuevo-usuario': return dialogoUsuario();
+      case 'editar-usuario': return dialogoUsuario(estado.cache.usuarios?.get(id));
+      case 'ajustes-ventana': estado.ajustesVentana = btn.dataset.ventana; return refrescar();
+      case 'ajustes-cerrar': return btn.closest('dialog').close();
+      case 'nuevo-pedido': return await dialogoPedido();
+      case 'editar-pedido': return await dialogoPedido(estado.cache.pedidos.get(id));
+      case 'entregar-pedido': return await dialogoVenta(null, null, false, estado.cache.pedidos.get(id));
+      case 'restaurar-copia':
+        if (!confirm(`¿Sustituir TODOS los datos de la app por los de la copia del ${btn.dataset.desc}?\n\nLo que hay ahora se guardará antes como copia en el servidor.`)) return;
+        return trasRestaurar(await api('copia.php?accion=restaurar', { method: 'POST', body: { nombre: btn.dataset.nombre } }));
+      case 'editar-entrada': return dialogoEntrada(estado.cache.entradas.get(id));
+      case 'nuevo-comprador': return await dialogoComprador();
+      case 'editar-venta': return await dialogoVenta(estado.cache.ventas.get(id));
+      case 'editar-gasto': return await dialogoGasto(estado.cache.gastos.get(id));
+      case 'editar-comprador': return await dialogoComprador(estado.compradores.find((c) => c.id === id));
+      case 'dia': return await abrirDia(btn.dataset.fecha);
+      case 'ver-mas': return verMas(btn.dataset.lista);
+      case 'resumen': return await abrirResumen(btn.dataset.mes);
+      case 'usar-ubicacion': {
+        const form = btn.closest('form');
+        if (!navigator.geolocation) throw new ErrorApi('Este navegador no da la ubicación');
+        btn.disabled = true;
+        navigator.geolocation.getCurrentPosition((pos) => {
+          form.lat.value = pos.coords.latitude.toFixed(4).replace('.', ',');
+          form.lon.value = pos.coords.longitude.toFixed(4).replace('.', ',');
+          btn.disabled = false;
+          aviso('Ubicación obtenida: pulsa Guardar');
+        }, () => { btn.disabled = false; aviso('No se pudo obtener la ubicación', true); }, { enableHighAccuracy: false, timeout: 15000 });
+        return;
+      }
+      case 'recargar': return refrescar();
+      case 'ventas-medida': estado.ventasMedida = btn.dataset.medida; return refrescar();
+      case 'cal-modo': estado.cal.modo = btn.dataset.modo; return refrescar();
+      case 'cal-mover': {
+        const dir = Number(btn.dataset.dir);
+        estado.cal.ref = estado.cal.modo === 'mes' ? sumarMeses(estado.cal.ref, dir) : sumarDias(estado.cal.ref, 7 * dir);
+        return refrescar();
+      }
+      case 'preset': {
+        const f = filtroActual();
+        if (!f) return;
+        [f.desde, f.hasta] = rangoPreset(btn.dataset.preset);
+        f.preset = btn.dataset.preset;
+        return refrescar();
+      }
+      case 'borrar-categoria':
+        if (!confirm('¿Borrar la categoría?')) return;
+        await api(`categorias.php?id=${id}`, { method: 'DELETE' });
+        aviso('Categoría borrada');
+        return refrescar();
+      case 'ranking-modo': estado.rankingModo = btn.dataset.modo; return refrescar();
+      case 'avatar': {
+        const r = await api('auth.php?accion=avatar', { method: 'POST', body: { emoji: btn.dataset.emoji } });
+        estado.emoji = r.emoji;
+        pintarYo();
+        aviso(`Avatar cambiado a ${r.emoji}`);
+        return refrescar();
+      }
+      case 'entrar-como':
+        return cambiarIdentidad(await api('auth.php?accion=entrar_como', { method: 'POST', body: { id } }));
+      case 'volver':
+        return cambiarIdentidad(await api('auth.php?accion=volver', { method: 'POST' }));
+      case 'logout':
+        await api('auth.php?accion=logout', { method: 'POST' });
+        estado.usuario = null;
+        return mostrarLogin();
+    }
+  } catch (e) {
+    if (e.status !== 401) aviso(e.message, true);
+  }
+}
+
+function filtroActual() {
+  const v = $('#vista').dataset.vista;
+  return { ventas: estado.filtroVentas, gastos: estado.filtroGastos, informes: estado.filtroInformes, puestas: estado.filtroPuestas }[v] ?? null;
+}
+
+function instalarEventos() {
+  window.addEventListener('hashchange', () => { $$('dialog[open]').forEach((d) => d.close()); refrescar(); });
+
+  $('#vista').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-accion]');
+    if (b && !b.disabled) { ev.preventDefault(); accion(b); }
+  });
+  $('#suplantando').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-accion]');
+    if (b && !b.disabled) accion(b);
+  });
+  $('#vista').addEventListener('keydown', (ev) => {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('li[data-accion]')) { ev.preventDefault(); accion(ev.target); }
+  });
+
+  $('#vista').addEventListener('submit', async (ev) => {
+    const form = ev.target;
+    ev.preventDefault();
+    if (form.matches('[data-filtro]')) {
+      const f = filtroActual();
+      if (!f) return;
+      if (form.desde.value > form.hasta.value) { aviso('La fecha inicial es posterior a la final', true); return; }
+      f.desde = form.desde.value; f.hasta = form.hasta.value; f.preset = null;
+      if (form.comprador) f.comprador = form.comprador.value;
+      if (form.categoria) f.categoria = form.categoria.value;
+      refrescar();
+      return;
+    }
+    if (form.dataset.form) {
+      const botones = $$('button', form);
+      botones.forEach((b) => { b.disabled = true; });
+      try { await enviarAjustes(form); } catch (e) { if (e.status !== 401) aviso(e.message, true); }
+      finally { botones.forEach((b) => { b.disabled = false; }); }
+    }
+  });
+
+  // Los selectores de filtro se aplican al momento.
+  $('#vista').addEventListener('change', (ev) => {
+    if (ev.target.matches('[data-regaladas]')) { estado.ventasRegaladas = ev.target.checked; refrescar(); return; }
+    if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }
+    if (ev.target.matches('[data-filtro] select')) ev.target.form.requestSubmit();
+  });
+
+  $('#form-login').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const form = ev.target;
+    const err = $('#login-error');
+    err.textContent = '';
+    const btn = $('button', form);
+    btn.disabled = true;
+    try {
+      const r = await api('auth.php?accion=login', { method: 'POST', body: { usuario: form.usuario.value, password: form.password.value } });
+      form.password.value = '';
+      localStorage.setItem('ponedero-usuario', r.usuario);
+      fijarSesion(r);
+      mostrarApp();
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#reintentar').addEventListener('click', arrancar);
+}
+
+/** Tras «entrar como» o «volver»: nueva identidad y a Inicio. */
+function cambiarIdentidad(r) {
+  fijarSesion(r);
+  aviso(!r.real ? `De vuelta como ${r.usuario}` : r.real.id === r.id ? 'Modo usuario' : `Ahora eres ${r.usuario}`);
+  if (location.hash !== '#inicio') location.hash = '#inicio';
+  else refrescar();
+}
+
+function fijarSesion(r) {
+  estado.real = r.real ?? null;
+  const banda = $('#suplantando');
+  banda.hidden = !estado.real;
+  if (estado.real) {
+    banda.innerHTML = estado.real.id === r.id
+      ? `<span>👀 Modo usuario</span>
+      <button type="button" class="btn btn-peq" data-accion="volver">Volver a administrador</button>`
+      : `<span>👀 Estás como <b>${esc(r.emoji ?? '')} ${esc(r.usuario)}</b></span>
+      <button type="button" class="btn btn-peq" data-accion="volver">Volver a ${esc(estado.real.nombre)}</button>`;
+  }
+  estado.usuario = r.usuario;
+  estado.emoji = r.emoji ?? '';
+  estado.id = r.id;
+  estado.admin = !!r.admin;
+  estado.avatares = r.avatares ?? [];
+  estado.porPagina = r.por_pagina || 30;
+  pintarYo();
+  $$('.menu [data-admin]').forEach((a) => { a.hidden = !estado.admin; });
+}
+
+function pintarYo() {
+  $('#yo').textContent = estado.usuario ? `${estado.emoji} ${estado.usuario}` : '';
+}
+
+async function mostrarLogin(msg = '') {
+  $$('dialog').forEach((d) => d.close());
+  $('#arranque').hidden = true;
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+  $('#login-error').textContent = msg;
+  const sel = $('#form-login').usuario;
+  try {
+    const us = await api('auth.php?accion=usuarios');
+    const ultimo = localStorage.getItem('ponedero-usuario');
+    sel.innerHTML = '<option value="" disabled>¿Quién eres?</option>' + us.map((u) =>
+      `<option value="${esc(u.nombre)}" ${u.nombre === ultimo ? 'selected' : ''}>${esc(u.emoji)} ${esc(u.nombre)}</option>`).join('');
+    if (!us.some((u) => u.nombre === ultimo)) sel.value = '';
+  } catch (e) {
+    $('#login-error').textContent = e.message;
+  }
+  (sel.value ? $('#form-login').password : sel).focus();
+}
+
+function mostrarApp() {
+  $('#arranque').hidden = true;
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  if (!location.hash) history.replaceState(null, '', '#inicio');
+  const atajo = location.hash === '#apuntar';           // entrando por «Apuntar huevos»: sin ventanas de bienvenida
+  refrescar();
+  if (!atajo) comprobarCampeones().then(async (j) => { await anunciarAdivina(j); await avisarEncargos(); preguntarApuesta(j); });
+}
+
+async function arrancar() {
+  $('#arranque').hidden = false;
+  $('#reintentar').hidden = true;
+  $('#arranque-msg').textContent = 'Cargando…';
+  try {
+    const r = await api('auth.php');
+    if (r.autenticado) { fijarSesion(r); mostrarApp(); }
+    else mostrarLogin();
+  } catch (e) {
+    $('#arranque-msg').textContent = e.message;
+    $('#reintentar').hidden = false;
+  }
+}
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+instalarEventos();
+arrancar();

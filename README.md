@@ -1,0 +1,270 @@
+# 🐔 Chicken Run
+
+**Chicken Run** es una aplicación web para llevar un gallinero familiar: cuántos huevos se recogen cada día, a quién se venden o se regalan, cuánto cuesta el pienso y si las gallinas salen a cuenta. Además convierte la tarea de recoger huevos en un juego para toda la familia, con ranking, medallas, rachas y apuestas.
+
+Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el móvil como una app** (PWA). No necesita base de datos externa: todo se guarda en un único fichero SQLite, así que funciona en casi cualquier hosting con PHP, incluidos los gratuitos.
+
+<p align="center">
+  <img src="docs/capturas/movil-inicio.png" width="240" alt="Inicio en el móvil">
+  <img src="docs/capturas/movil-ranking.png" width="240" alt="Ranking familiar">
+  <img src="docs/capturas/movil-calendario.png" width="240" alt="Calendario">
+</p>
+
+> Las capturas usan datos inventados de una familia de ejemplo.
+
+---
+
+## Índice
+
+- [Qué hace](#qué-hace)
+- [Capturas](#capturas)
+- [Tecnología](#tecnología)
+- [Instalación](#instalación)
+- [Actualizar a una versión nueva](#actualizar-a-una-versión-nueva)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Seguridad](#seguridad)
+- [Desarrollo](#desarrollo)
+
+---
+
+## Qué hace
+
+### 🥚 Recogidas (puestas)
+- Cada persona apunta los huevos que recoge con un contador grande (− / +), pensado para usarlo con una mano en el gallinero.
+- Puede haber varias recogidas al día y de distintas personas; la puesta del día es la suma.
+- Cada recogida guarda quién la apuntó, a qué hora y unas **observaciones** opcionales («uno con la cáscara blanda», «gallina clueca»…).
+- Acceso directo **«Apuntar huevos»** al mantener pulsado el icono de la app en Android: abre directamente el contador.
+- Gráficas de evolución por día, semana o mes según el rango elegido.
+
+### 📅 Calendario
+- Vista mensual o semanal con, para cada día, los huevos puestos (↑), recibidos (→) y salidos (←).
+- Mapa de calor de la puesta, de toda la familia o de una persona.
+- Si se indica la ubicación del gallinero, muestra la temperatura y las horas de luz de cada día (datos de [Open-Meteo](https://open-meteo.com/)).
+- Al pulsar un día se ve todo lo anotado y se puede añadir o corregir.
+
+### 💶 Ventas, regalos y autoconsumo
+- Ventas por comprador, con cantidad (huevos, medias docenas o docenas) y precio por docena elegido de un rango configurable.
+- Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos.
+- Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.
+- **Stock** en tiempo real y fecha del huevo más antiguo que queda (suponiendo que siempre salen primero los más viejos).
+- **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta.
+
+### 🧾 Gastos y sacos
+- Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
+- **Sacos**: el pienso y la paja no se gastan el día que se compran. La pantalla Sacos lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
+
+### 📊 Informes (administradores)
+- **Balance** del periodo: huevos que entran y salen, ingresos, gastos y resultado.
+- **Coste por docena**: precio mínimo de venta para no perder dinero, pérdida o beneficio por docena y coste de los huevos que consume la familia. Los sacos se reparten según se consumen.
+- Gastos por categoría y ventas por comprador, con la fecha de la última compra de cada uno.
+
+### 🏆 Juego familiar
+- **Ranking** por semana, mes, año o desde siempre, con podio y clasificación.
+- **Trofeos** a los ganadores de cada semana y mes, con una celebración la primera vez que se entra después.
+- **Rachas** de días seguidos recogiendo huevos.
+- **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador).
+- **Huevo de oro**: al apuntar la primera recogida del día hay una probabilidad (configurable) de que sea de oro. Es solo suerte, y queda en la vitrina.
+- **¿Cuántos huevos habrá mañana?**: cada persona apuesta una vez al día; quien acierta gana puntos y se anuncia a los ganadores a la hora configurada.
+- **Hucha**: un porcentaje de lo vendido se reparte, de forma simbólica, según los huevos que recoge cada uno.
+- **Resumen del mes** con el total, el mejor día, el podio, la racha más larga, el más madrugador y los huevos de oro.
+
+### ⚙️ Ajustes
+Organizados en secciones, cada una en su ventana:
+- **Perfil** (todos): avatar, contraseña, elementos por página de las listas y cerrar sesión.
+- **Gallinero**: categorías de gasto, duración prevista de los sacos y ubicación.
+- **Gamificación**: hucha, horario y puntos de las apuestas, probabilidad del huevo de oro.
+- **Ventas**: rango de precios por docena, compradores y encargos.
+- **Administración**: alta de usuarios, cambio de nombre, avatar y rol, restablecer contraseñas, desactivar o borrar. Los administradores pueden **«entrar como»** otra persona o usar el **modo usuario** para ver la app sin los menús de administración.
+- **Copias de seguridad**: descargar una copia completa, copias automáticas diarias en el servidor (se conservan las N últimas) y **restaurar** desde una de ellas o desde un fichero. Antes de restaurar se comprueba que la copia es válida y se guarda lo que había, para poder deshacerlo.
+
+### 👥 Usuarios y roles
+- Cada miembro de la familia tiene su usuario y su avatar.
+- **Administradores**: ven ventas, gastos, sacos e informes y gestionan la configuración.
+- **Usuarios**: apuntan recogidas, ven el calendario y juegan.
+
+---
+
+## Capturas
+
+| Móvil | | |
+|---|---|---|
+| ![Apuntar una recogida](docs/capturas/movil-apuntar.png) | ![Ventas y encargos](docs/capturas/movil-ventas.png) | ![Sacos](docs/capturas/movil-sacos.png) |
+| Apuntar una recogida | Ventas y encargos | Sacos de pienso y paja |
+| ![Informes](docs/capturas/movil-informes.png) | ![Resumen del mes](docs/capturas/movil-resumen.png) | ![Ajustes](docs/capturas/movil-ajustes.png) |
+| Informes | Resumen del mes | Ajustes |
+
+**Escritorio**
+
+![Inicio en el escritorio](docs/capturas/escritorio-inicio.png)
+![Informes en el escritorio](docs/capturas/escritorio-informes.png)
+![Calendario en el escritorio](docs/capturas/escritorio-calendario.png)
+
+---
+
+## Tecnología
+
+- **Backend:** PHP 8 sin frameworks ni dependencias. Una API JSON pequeña (`app/api/*.php`).
+- **Base de datos:** SQLite en un solo fichero (`app/datos/ponedero.db`). Se crea sola la primera vez y las migraciones se aplican solas al actualizar.
+- **Frontend:** HTML, CSS y JavaScript sin compilar ni librerías. Gráficas en SVG propio.
+- **PWA:** manifest, service worker (la interfaz carga aunque falle la red) e iconos para Android e iOS.
+
+---
+
+## Instalación
+
+### Requisitos
+
+- **PHP 8.1 o superior** con la extensión **pdo_sqlite** (viene activada en casi todos los hostings).
+- **SQLite 3.24 o superior** (el de cualquier PHP actual).
+- Un servidor web que respete los ficheros **`.htaccess`** (Apache o LiteSpeed, como en la mayoría de hostings compartidos). Con nginx hay que bloquear a mano las carpetas `datos/` y `tools/` (ver más abajo).
+- **HTTPS**, recomendado: es necesario para instalar la app en el móvil y para que funcione el service worker.
+- No hace falta base de datos MySQL ni Composer.
+
+### 1. Descargar
+
+Descarga el repositorio (botón **Code → Download ZIP** en GitHub, o `git clone`). La aplicación es la carpeta **`app/`**; el resto (README y capturas) no hace falta subirlo.
+
+### 2. Subir la aplicación al servidor
+
+Sube **el contenido** de `app/` a la carpeta pública de tu hosting (`htdocs/`, `public_html/`, `www/`…) por FTP o con el gestor de archivos. Puede ir en la raíz del dominio o en una subcarpeta (por ejemplo `/gallinero/`): todas las rutas son relativas.
+
+Debe quedar así:
+
+```
+htdocs/
+├── index.html
+├── manifest.webmanifest
+├── sw.js
+├── .htaccess
+├── api/
+├── css/  js/  icons/  img/
+├── datos/        ← aquí se guardará la base de datos (protegida con .htaccess)
+└── tools/        ← script para crear el primer usuario (protegido con .htaccess)
+```
+
+> Los ficheros que empiezan por punto (`.htaccess`) a veces no se ven en el cliente FTP: comprueba que se han subido, sobre todo `datos/.htaccess`.
+
+La carpeta `datos/` tiene que tener **permiso de escritura** para PHP (en la mayoría de hostings ya lo tiene; si no, ponle permisos 755 o 775).
+
+### 3. Crear el primer administrador
+
+Una instalación nueva no tiene usuarios, así que el primero se crea con el script `tools/crear_usuario.php`. Pide la contraseña dos veces (mínimo 8 caracteres) y crea el usuario como administrador.
+
+**Si tu servidor tiene terminal (SSH o VPS):**
+
+```bash
+cd /ruta/a/htdocs
+php tools/crear_usuario.php "Ana"
+```
+
+**Si tu hosting no tiene terminal (InfinityFree y otros gratuitos):** créalo en tu ordenador y sube la base de datos.
+
+1. Instala PHP en tu ordenador (en Windows, por ejemplo, con [XAMPP](https://www.apachefriends.org/)).
+2. Desde la carpeta `app/` del repositorio, ejecuta:
+   ```bash
+   php tools/crear_usuario.php "Ana"
+   ```
+   Se crea el fichero `app/datos/ponedero.db` con el usuario.
+3. Sube ese fichero a `datos/ponedero.db` en el servidor.
+
+El resto de la familia se da de alta después desde la propia app, en **Ajustes → Administración → + Nuevo**.
+
+### 4. Comprobar que los datos están protegidos
+
+Abre en el navegador `https://tu-dominio/datos/ponedero.db`. Tiene que dar **403 Prohibido** (o 404). Si se descarga el fichero, el servidor no está aplicando los `.htaccess`: no uses la instalación hasta corregirlo (ver nginx abajo o consulta a tu hosting).
+
+### 5. Entrar y configurar
+
+1. Abre `https://tu-dominio/` y entra con el administrador.
+2. En **Ajustes** revisa: precios por docena (Ventas), categorías de gasto y ubicación del gallinero (Gallinero) y las reglas del juego (Gamificación).
+3. Da de alta al resto de la familia en **Administración**.
+
+### 6. Instalar la app en el móvil
+
+- **Android (Chrome):** menú ⋮ → **Instalar aplicación** (o «Añadir a pantalla de inicio»).
+- **iPhone (Safari):** botón Compartir → **Añadir a pantalla de inicio**.
+
+### Probarla en tu ordenador
+
+Con PHP instalado, desde la carpeta del repositorio:
+
+```bash
+php app/tools/crear_usuario.php "Ana"
+php -S localhost:8000 -t app
+```
+
+y abre <http://localhost:8000>. (El servidor integrado de PHP no aplica los `.htaccess`: úsalo solo para probar.)
+
+### Notas para algunos servidores
+
+- **nginx:** añade al bloque `server` algo así para que nadie pueda descargar la base de datos ni ejecutar los scripts:
+  ```nginx
+  location ^~ /datos/ { deny all; }
+  location ^~ /tools/ { deny all; }
+  ```
+- **Datos fuera de la carpeta pública (opcional, más seguro):** si tu servidor lo permite, puedes guardar la base de datos fuera de la web cambiando la ruta en `api/config.php`:
+  ```php
+  define('PONEDERO_DIR_DATOS', '/ruta/fuera/de/la/web/datos');
+  ```
+- **InfinityFree:** funciona tal cual. A veces su servidor devuelve errores 502 momentáneos cuando va cargado; la app reintenta sola las lecturas.
+
+---
+
+## Actualizar a una versión nueva
+
+1. **Haz antes una copia** desde **Ajustes → Copias de seguridad → Descargar copia**.
+2. Sube los ficheros nuevos de `app/` **sin borrar ni sobrescribir la carpeta `datos/`** del servidor: ahí están la base de datos, las sesiones y las copias automáticas.
+3. Recarga la app. Si hay cambios en la base de datos, se aplican solos.
+
+Si algo sale mal, restaura la copia desde **Ajustes → Copias de seguridad**. Si la app no arranca, sube la copia por FTP como `datos/ponedero.db`.
+
+---
+
+## Estructura del proyecto
+
+```
+app/
+├── index.html            Página única: arranque, login, cabecera, menú y vista
+├── manifest.webmanifest  PWA: nombre, iconos y acceso directo «Apuntar huevos»
+├── sw.js                 Service worker (la interfaz carga aunque falle la red; los datos nunca se cachean)
+├── .htaccess             Cabeceras para que el navegador compruebe siempre si hay versión nueva
+├── api/
+│   ├── comun.php         Conexión, esquema y migraciones, sesión, validación y utilidades JSON
+│   ├── config.php        Carpeta de datos (por defecto, app/datos)
+│   ├── auth.php          Login, sesión, avatar, contraseña, preferencias y «entrar como»
+│   ├── puestas.php       Recogidas
+│   ├── ventas.php  entradas.php  pedidos.php  compradores.php
+│   ├── gastos.php  categorias.php  sacos.php  sacos_lib.php
+│   ├── informes.php      Resumen, calendario, balance, gastos y compradores
+│   ├── juego.php  juego_lib.php   Ranking, medallas, trofeos, rachas, apuestas y huevo de oro
+│   ├── ajustes.php  usuarios.php
+│   └── copia.php  copias_lib.php  Copias de seguridad y restauración
+├── js/app.js             Toda la interfaz (vanilla JS)
+├── css/styles.css
+├── icons/  img/          Iconos de la app y banner
+├── datos/                Base de datos, sesiones y copias (no se sirve por web)
+└── tools/crear_usuario.php   Crear el primer administrador (solo por línea de comandos)
+```
+
+---
+
+## Seguridad
+
+- Contraseñas guardadas con `password_hash` (bcrypt/argon según PHP).
+- Sesiones con cookie `HttpOnly`, `SameSite=Strict` y `Secure` bajo HTTPS; duran 30 días.
+- Protección CSRF: toda petición que modifica datos exige una cabecera propia que solo envía la app.
+- Límite de intentos de login (10 fallos en 15 minutos).
+- Los permisos se comprueban en el servidor: ventas, gastos, informes y configuración solo para administradores.
+- La base de datos, las sesiones y las copias están en `datos/`, bloqueada con `.htaccess`.
+
+---
+
+## Desarrollo
+
+- No hay paso de compilación: se edita y se recarga.
+- Para que los móviles reciban una versión nueva de la interfaz, sube el número de versión `N` en tres sitios:
+  - `index.html`: `css/styles.css?v=N` y `js/app.js?v=N`;
+  - `sw.js`: las mismas dos rutas en `SHELL`;
+  - `sw.js`: `CACHE = 'ponedero-vN'`.
+- Los cambios en la base de datos van en `crear_esquema()` (`api/comun.php`) y deben ser idempotentes: comprobar si la columna existe antes de hacer `ALTER TABLE`.
+- Internamente parte del código conserva el nombre original del proyecto, «ponedero» (cookie, cabecera CSRF, caché del service worker y nombre del fichero de la base de datos).
