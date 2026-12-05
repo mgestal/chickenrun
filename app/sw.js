@@ -1,14 +1,14 @@
 /* Ponedero — service worker.
-   App shell: red primero y, si no hay conexión, la copia en caché.
+   App shell: red primero y, si no hay conexión o el servidor da un error 5xx, la copia en caché.
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v51';
+const CACHE = 'ponedero-v52';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=51',
-  'js/app.js?v=51',
+  'css/styles.css?v=52',
+  'js/app.js?v=52',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',
@@ -44,6 +44,12 @@ self.addEventListener('fetch', (ev) => {
       if (resp.ok && resp.type === 'basic') {
         const copia = resp.clone();
         caches.open(CACHE).then((c) => c.put(req.mode === 'navigate' ? 'index.html' : req, copia));
+      } else if (resp.status >= 500) {
+        // Error momentáneo del hosting (502/503…): mejor la última versión buena que la página de error.
+        const c = await caches.open(CACHE);
+        const guardada = (await c.match(req, { ignoreSearch: true }))
+          || (req.mode === 'navigate' ? await c.match('index.html') : undefined);
+        if (guardada) return guardada;
       }
       return resp;
     } catch {

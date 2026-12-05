@@ -206,7 +206,7 @@ y abre <http://localhost:8000>. (El servidor integrado de PHP no aplica los `.ht
   ```php
   define('PONEDERO_DIR_DATOS', '/ruta/fuera/de/la/web/datos');
   ```
-- **InfinityFree:** funciona tal cual. A veces su servidor devuelve errores 502 momentáneos cuando va cargado; la app reintenta sola las lecturas.
+- **InfinityFree:** funciona tal cual. A veces su servidor devuelve errores 502 momentáneos cuando va cargado; para evitarlo, la app hace como mucho dos peticiones a la vez, reintenta sola las lecturas y, si falla la carga de la página, abre la última versión guardada.
 
 ---
 
@@ -266,5 +266,5 @@ app/
   - `index.html`: `css/styles.css?v=N` y `js/app.js?v=N`;
   - `sw.js`: las mismas dos rutas en `SHELL`;
   - `sw.js`: `CACHE = 'ponedero-vN'`.
-- Los cambios en la base de datos van en `crear_esquema()` (`api/comun.php`) y deben ser idempotentes: comprobar si la columna existe antes de hacer `ALTER TABLE`.
+- Los cambios en la base de datos van en `crear_esquema()` (`api/comun.php`) y deben ser idempotentes: comprobar si la columna existe antes de hacer `ALTER TABLE`. Después hay que **subir `ESQUEMA_VERSION`** en 1: el esquema solo se revisa cuando la versión guardada en la base de datos (`PRAGMA user_version`) no coincide, para no cargar el servidor en cada petición.
 - Internamente parte del código conserva el nombre original del proyecto, «ponedero» (cookie, cabecera CSRF, caché del service worker y nombre del fichero de la base de datos).

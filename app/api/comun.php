@@ -40,6 +40,11 @@ const AJUSTES_DEFECTO = [
     'oro_prob'          => '20',     // huevo de oro: 1 de cada N recogidas (0 = sin huevos de oro)
 ];
 
+// Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
+// cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
+// (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
+const ESQUEMA_VERSION = 1;
+
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Otros'];
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)
 
@@ -63,7 +68,10 @@ function db(): PDO
     // cuando el backup se ejecuta como root.
     $pdo->exec('PRAGMA foreign_keys = ON');
     $pdo->exec('PRAGMA busy_timeout = 5000');
-    crear_esquema($pdo);
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() !== ESQUEMA_VERSION) {
+        crear_esquema($pdo);                                 // BD nueva, restaurada o de una versión anterior
+        $pdo->exec('PRAGMA user_version = ' . ESQUEMA_VERSION);
+    }
     return $pdo;
 }
 
@@ -191,10 +199,12 @@ function crear_esquema(PDO $pdo): void
         $pdo->exec("UPDATE categorias SET sacos = 1 WHERE nombre = 'Saneamiento' COLLATE NOCASE");
     }
 
+    $pdo->exec('BEGIN');
     $ins = $pdo->prepare('INSERT OR IGNORE INTO ajustes(clave, valor) VALUES (?, ?)');
     foreach (AJUSTES_DEFECTO as $k => $v) {
         $ins->execute([$k, $v]);
     }
+    $pdo->exec('COMMIT');
     if ((int) $pdo->query('SELECT COUNT(*) FROM categorias')->fetchColumn() === 0) {
         $ins = $pdo->prepare('INSERT INTO categorias(nombre, sacos) VALUES (?, ?)');
         foreach (CATEGORIAS_SEMILLA as $c) {
