@@ -1,6 +1,15 @@
+# Solo se publica lo de abajo: la app (app/), el README y las capturas.
+# Todo lo demás de esta carpeta (notas, scripts, copias, zips…) es privado y no entra en el repositorio.
+/*
+!/.gitignore
+!/README.md
+!/docs/
+!/app/
+
 # Datos de la app: base de datos, sesiones y copias. Nunca se suben.
-app/datos/*
-!app/datos/.htaccess
+/app/datos/*
+!/app/datos/.htaccess
+/app/icons/gallina.svg
 
 # Varios
 .DS_Store
