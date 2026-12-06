@@ -42,7 +42,8 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Si se indica la ubicación del gallinero, muestra la temperatura y las horas de luz de cada día (datos de [Open-Meteo](https://open-meteo.com/)).
 - Al pulsar un día se ve todo lo anotado y se puede añadir o corregir.
 
-### 💶 Ventas, regalos y autoconsumo
+### 📦 Salidas: ventas, regalos y autoconsumo
+- Sección **Salidas** con botones directos **+ Venta**, **+ Regalo** y **+ Autoconsumo** (el formulario se abre ya preparado), gráfica de evolución en docenas (vendidas, regaladas y autoconsumo, una barra de cada) o en importe, y el listado del periodo.
 - Ventas por comprador, con cantidad (huevos, medias docenas o docenas) y precio por docena elegido de un rango configurable.
 - Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos.
 - Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.

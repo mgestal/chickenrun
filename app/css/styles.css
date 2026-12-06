@@ -550,3 +550,15 @@ label.avatar:has(input:focus-visible) { outline: 3px solid rgba(224, 122, 31, .3
 .sesion-linea { flex-wrap: nowrap; }
 .sesion-linea > span { flex: 1; min-width: 0; }
 .sesion-linea .chip { flex-shrink: 0; white-space: nowrap; }
+
+/* Salidas: botones de venta, regalo y autoconsumo; tercera serie de la gráfica (autoconsumo) */
+.botones-salida { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
+.btn-venta-sec { background: #fff; border-color: var(--c-venta); color: var(--c-venta); }
+.btn-auto { background: var(--amarillo-claro); border-color: #E9B949; color: var(--c-puesta-txt); }
+@media (max-width: 480px) {
+  .botones-salida { justify-content: stretch; flex-wrap: nowrap; gap: .4rem; }
+  .botones-salida .btn { flex: 1 1 0; padding-left: .3rem; padding-right: .3rem; font-size: .88rem; white-space: nowrap; }
+}
+.g-bar3 { fill: #E9B949; }
+.g-linea3 { fill: none; stroke: #E0A82E; stroke-width: 2; stroke-dasharray: 2 3; stroke-linejoin: round; }
+.g-leyenda .m3 { background: #E9B949; }

@@ -138,8 +138,7 @@ const estado = {
   filtroGastos: null,
   filtroInformes: null,
   filtroPuestas: null,
-  ventasMedida: 'importe',
-  ventasRegaladas: false,
+  ventasMedida: 'docenas',
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
@@ -653,16 +652,28 @@ async function dialogoEntrada(e = null, fecha = null, dia = false) {
 
 // ---------------------------------------------------------------- Venta
 // Con `pedido`, la venta entrega ese encargo: comprador y cantidad vienen del encargo.
-async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null) {
+// `modo` ('regalo' | 'autoconsumo') abre el mismo formulario ya preparado: regalo = gratis a un comprador normal;
+// autoconsumo = al comprador de autoconsumo (si no existe, se crea).
+async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null) {
   const [, , resumen, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=resumen'),
     dia ? extrasDia(fecha, 'venta') : null]);
   const comps = estado.compradores;
-  const compSel = v ? v.comprador_id : pedido ? pedido.comprador_id : (estado.ultimoComprador && comps.some((c) => c.id === estado.ultimoComprador) ? estado.ultimoComprador : (comps.find((c) => !c.autoconsumo) ?? comps[0])?.id);
+  if (modo === 'autoconsumo' && !comps.some((c) => c.autoconsumo)) {
+    const nombre = comps.some((c) => c.nombre.toLowerCase() === 'autoconsumo') ? 'Casa' : 'Autoconsumo';
+    const c = await api('compradores.php', { method: 'POST', body: { nombre, precio_docena_cent: 0, autoconsumo: true } });
+    comps.push({ ...c, autoconsumo: 1, ventas: 0 });
+  }
+  const normal = (c) => !c.autoconsumo;
+  const ultimoNormal = comps.find((c) => c.id === estado.ultimoComprador && normal(c));
+  const compSel = v ? v.comprador_id : pedido ? pedido.comprador_id
+    : modo === 'autoconsumo' ? comps.find((c) => c.autoconsumo).id
+    : (ultimoNormal ?? comps.find(normal) ?? comps[0])?.id;   // venta o regalo: el último comprador normal (no autoconsumo)
   const precioIni = v ? v.precio_docena_cent : (comps.find((c) => c.id === compSel)?.precio_docena_cent ?? +estado.ajustes.precio_min_cent);
   const disponible = resumen.stock + (v ? v.huevos : 0);
 
   abrirDialogo({
-    titulo: dia ? tituloDia(fecha) : v ? 'Editar venta' : pedido ? `Entregar encargo de ${pedido.comprador}` : 'Nueva venta',
+    titulo: dia ? tituloDia(fecha) : v ? 'Editar salida' : pedido ? `Entregar encargo de ${pedido.comprador}`
+      : modo === 'regalo' ? '🎁 Nuevo regalo' : modo === 'autoconsumo' ? '🍳 Nuevo autoconsumo' : 'Nueva venta',
     tono: 'venta',
     textoGuardar: pedido ? 'Entregar' : 'Guardar',
     html: `
@@ -681,7 +692,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null) 
       </div>
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : 12)}</label>
       <label>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
-      <label class="check"><input type="checkbox" name="gratis" ${v?.gratis ? 'checked' : ''}> Gratis</label>
+      <label class="check"><input type="checkbox" name="gratis" ${v?.gratis || modo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
       <div class="resumen-total"><span data-cant></span><span data-total></span></div>
       <p class="aviso-linea" data-stock></p>`,
     alAbrir(form, dlg) {
@@ -745,12 +756,13 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null) 
       if (v) await api('ventas.php', { method: 'PUT', body: { ...body, id: v.id } });
       else await api('ventas.php', { method: 'POST', body });
       estado.ultimoComprador = Number(compradorId);
-      aviso(v ? 'Venta actualizada' : pedido ? '📋 Encargo entregado' : 'Venta guardada');
+      const auto = !!estado.compradores.find((c) => c.id === Number(compradorId))?.autoconsumo;
+      aviso(v ? 'Salida actualizada' : pedido ? '📋 Encargo entregado' : auto ? '🍳 Autoconsumo guardado' : body.gratis ? '🎁 Regalo guardado' : 'Venta guardada');
       refrescar();
     },
     borrar: v ? async () => {
       await api(`ventas.php?id=${v.id}`, { method: 'DELETE' });
-      aviso('Venta borrada');
+      aviso('Salida borrada');
       refrescar();
     } : null,
   });
@@ -955,7 +967,7 @@ const VISTAS = {
   inicio: { titulo: 'Inicio', render: vistaInicio },
   calendario: { titulo: 'Calendario', render: vistaCalendario },
   puestas: { titulo: 'Puestas', render: vistaPuestas },
-  ventas: { titulo: 'Ventas', render: vistaVentas, admin: true },
+  ventas: { titulo: 'Salidas', render: vistaVentas, admin: true },   // ventas, regalos y autoconsumo
   gastos: { titulo: 'Gastos', render: vistaGastos, admin: true },
   sacos: { titulo: 'Sacos', render: vistaSacos, admin: true },
   informes: { titulo: 'Informes', render: vistaInformes, admin: true },
@@ -1057,10 +1069,10 @@ async function vistaInicio(el) {
     ${htmlMiniRanking(juego)}
     ${htmlAdivina(juego.adivina)}
     ${!estado.admin ? '' : `<section class="tarjeta">
-      <div class="cabecera-bloque"><h2>Ventas de las últimas 2 semanas</h2><a href="#ventas">Ver todas</a></div>
+      <div class="cabecera-bloque"><h2>Salidas de las últimas 2 semanas</h2><a href="#ventas">Ver todas</a></div>
       ${ventas.length ? `<ul class="lista">${ventas.map(filaVenta).join('')}</ul>
-        <div class="totales"><span>${ventas.length} ${ventas.length === 1 ? 'venta' : 'ventas'}</span><span><b>${docenas(tot.huevos)}</b></span><span>Total: <b class="positivo">${euros(tot.total)}</b></span></div>`
-        : '<p class="vacio">No hay ventas en las últimas 2 semanas.</p>'}
+        <div class="totales"><span>${ventas.length} ${ventas.length === 1 ? 'salida' : 'salidas'}</span><span><b>${docenas(tot.huevos)}</b></span><span>Total: <b class="positivo">${euros(tot.total)}</b></span></div>`
+        : '<p class="vacio">No hay salidas en las últimas 2 semanas.</p>'}
     </section>`}`;
 }
 
@@ -1460,18 +1472,22 @@ async function vistaVentas(el) {
   const tot = ventas.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
 
   el.innerHTML = `
-    <div class="cabecera-bloque"><span></span><button class="btn btn-venta" data-accion="nueva-venta">+ Venta</button></div>
+    <div class="botones-salida">
+      <button class="btn btn-venta" data-accion="nueva-venta">+ Venta</button>
+      <button class="btn btn-venta-sec" data-accion="nuevo-regalo">+ Regalo</button>
+      <button class="btn btn-auto" data-accion="nuevo-autoconsumo">+ Autoconsumo</button>
+    </div>
     ${htmlEncargos(pedidos)}
     <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
+    ${htmlGraficaVentas(f, ventas)}
     <section class="tarjeta">
       ${ventas.length ? `${htmlListaPaginada('ventas', `${f.desde}|${f.hasta}|${f.comprador}`, ventas, filaVenta)}
         <div class="totales">
-          <span>${ventas.length} ventas</span>
+          <span>${ventas.length} ${ventas.length === 1 ? 'salida' : 'salidas'}</span>
           <span><b>${docenas(tot.huevos)}</b></span>
           <span>Total: <b class="positivo">${euros(tot.total)}</b></span>
-        </div>` : '<p class="vacio">No hay ventas en este periodo.</p>'}
-    </section>
-    ${htmlGraficaVentas(f, ventas)}`;
+        </div>` : '<p class="vacio">No hay salidas en este periodo.</p>'}
+    </section>`;
 }
 
 // ---------------------------------------------------------------- Gastos
@@ -2081,11 +2097,11 @@ function htmlGrafico(cfg) {
   GRAF.set(id, cfg);
   return `
     <div class="grafico${cfg.tono ? ' ' + cfg.tono : ''}" data-grafico="${id}" role="img" aria-label="${esc(cfg.titulo)}"></div>
-    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span></div>` : ''}
+    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span>${cfg.serie3 ? `<span><i class="m3"></i>${esc(cfg.serie3)}</span>` : ''}</div>` : ''}
     <details class="tabla-datos"><summary>Ver datos</summary>
       <div class="tabla-scroll"><table>
-        <thead><tr><th>${esc(cfg.colEtq)}</th><th>${esc(cfg.colValor)}</th>${cfg.serie2 ? `<th>${esc(cfg.serie2)}</th>` : ''}</tr></thead>
-        <tbody>${cfg.puntos.map((p) => `<tr><td>${esc(p.largo)}</td><td>${esc(cfg.fmt(p.valor))}</td>${cfg.serie2 ? `<td>${esc(cfg.fmt(p.valor2 ?? 0))}</td>` : ''}</tr>`).join('')}</tbody>
+        <thead><tr><th>${esc(cfg.colEtq)}</th><th>${esc(cfg.colValor)}</th>${cfg.serie2 ? `<th>${esc(cfg.serie2)}</th>` : ''}${cfg.serie3 ? `<th>${esc(cfg.serie3)}</th>` : ''}</tr></thead>
+        <tbody>${cfg.puntos.map((p) => `<tr><td>${esc(p.largo)}</td><td>${esc(cfg.fmt(p.valor))}</td>${cfg.serie2 ? `<td>${esc(cfg.fmt(p.valor2 ?? 0))}</td>` : ''}${cfg.serie3 ? `<td>${esc(cfg.fmt(p.valor3 ?? 0))}</td>` : ''}</tr>`).join('')}</tbody>
       </table></div>
     </details>`;
 }
@@ -2109,13 +2125,15 @@ function dibujarGrafico(cont, cfg) {
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const P = cfg.puntos, n = P.length;
   const dos = !!cfg.serie2;                     // segunda serie (valor2): barra al lado, más clara
+  const tres = dos && !!cfg.serie3;             // tercera serie (valor3), otra barra al lado
+  const k = tres ? 3 : dos ? 2 : 1;             // barras por punto
   const max = Math.max(0, ...P.map((p) => p.valor));
-  const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []));
+  const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []), ...(tres ? P.map((p) => p.valor3 ?? 0) : []));
   const { paso, tope } = escalaNice(maxEje, 4, cfg.pasoMin ?? 1);
   const y = (v) => m.t + ph - (tope ? (v / tope) * ph : 0);
   const slot = pw / Math.max(1, n);
-  const barW = dos ? Math.min(14, (slot - 1.5) / 2) : Math.min(24, slot - 2);
-  const linea = barW < (dos ? 1.5 : 3);                       // demasiados puntos para barras → línea con área
+  const barW = k > 1 ? Math.min(k === 3 ? 11 : 14, (slot - 1.5) / k) : Math.min(24, slot - 2);
+  const linea = barW < (k > 1 ? 1.5 : 3);                     // demasiados puntos para barras → línea con área
   const xc = (i) => m.l + slot * i + slot / 2;
   const base = y(0);
 
@@ -2133,12 +2151,15 @@ function dibujarGrafico(cont, cfg) {
     s += `<path class="g-area" d="M${xc(0)},${base}L${pts.join('L')}L${xc(n - 1)},${base}Z"/>`;
     s += `<path class="g-linea" d="M${pts.join('L')}"/>`;
     if (dos) s += `<path class="g-linea2" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor2 ?? 0).toFixed(1)}`).join('L')}"/>`;
+    if (tres) s += `<path class="g-linea3" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor3 ?? 0).toFixed(1)}`).join('L')}"/>`;
     s += '<circle class="g-mk" r="4" visibility="hidden"/>';
   } else {
     P.forEach((p, i) => {
-      const x1 = dos ? xc(i) - barW - 0.5 : xc(i) - barW / 2;
-      if (p.valor > 0) s += `<path class="g-bar" d="${rutaBarra(x1, y(p.valor), barW, base)}"/>`;
-      if (dos && p.valor2 > 0) s += `<path class="g-bar2" d="${rutaBarra(xc(i) + 0.5, y(p.valor2), barW, base)}"/>`;
+      const x0 = xc(i) - (k * barW + (k - 1)) / 2;            // barras de la misma fecha juntas, separadas 1 px
+      const xs = (j) => x0 + j * (barW + 1);
+      if (p.valor > 0) s += `<path class="g-bar" d="${rutaBarra(xs(0), y(p.valor), barW, base)}"/>`;
+      if (dos && p.valor2 > 0) s += `<path class="g-bar2" d="${rutaBarra(xs(1), y(p.valor2), barW, base)}"/>`;
+      if (tres && p.valor3 > 0) s += `<path class="g-bar3" d="${rutaBarra(xs(2), y(p.valor3), barW, base)}"/>`;
     });
   }
   // Etiqueta selectiva: solo el máximo.
@@ -2161,7 +2182,7 @@ function dibujarGrafico(cont, cfg) {
     hov.setAttribute('visibility', 'visible');
     if (mk) { mk.setAttribute('cx', xc(i)); mk.setAttribute('cy', y(p.valor)); mk.setAttribute('visibility', 'visible'); }
     tip.innerHTML = dos
-      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}`
+      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}`
       : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${p.extra ? `<br>${esc(p.extra)}` : ''}`;
     tip.hidden = false;
     const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));
@@ -2271,32 +2292,30 @@ function htmlGraficaVentas(f, ventas) {
   if (!ventas.length || desde > hasta) return '';
   const gran = granularidad(desde, hasta);
   const medida = estado.ventasMedida;
-  const regaladas = medida === 'docenas' && estado.ventasRegaladas;   // segunda barra: regaladas (no autoconsumo)
+  const tres = medida === 'docenas';            // docenas: vendidas, regaladas y autoconsumo, una al lado de otra
   const puntos = serieTemporal(desde, hasta, gran, ventas, (c, v) => {
     c.valor2 ??= 0;
-    if (v.gratis) {
-      if (!v.autoconsumo) c.valor2 += v.huevos / 12;
-      return;
-    }
+    c.valor3 ??= 0;
+    if (v.autoconsumo) { c.valor3 += v.huevos / 12; return; }
+    if (v.gratis) { c.valor2 += v.huevos / 12; return; }
     c.valor += medida === 'importe' ? v.total_cent : v.huevos / 12;
     c.n += 1;
-  }).map((p) => ({ ...p, valor2: p.valor2 ?? 0, extra: `${p.n} ${p.n === 1 ? 'venta' : 'ventas'}` }));
+  }).map((p) => ({ ...p, valor2: p.valor2 ?? 0, valor3: p.valor3 ?? 0, extra: `${p.n} ${p.n === 1 ? 'venta' : 'ventas'}` }));
   const nombreGran = { dia: 'día', semana: 'semana', mes: 'mes' }[gran];
   const cfg = medida === 'importe'
     ? { titulo: `Importe vendido por ${nombreGran}`, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 50, colValor: 'Importe' }
-    : { titulo: `Docenas vendidas por ${nombreGran}`, fmt: fmtDoc, fmtEje: (v) => fmtNum(v), pasoMin: 0.5, colValor: 'Docenas' };
+    : { titulo: `Docenas por ${nombreGran}`, fmt: fmtDoc, fmtEje: (v) => fmtNum(v), pasoMin: 0.5, colValor: 'Docenas' };
   return `
     <section class="tarjeta bloque">
       <div class="cabecera-bloque">
         <h2>Evolución</h2>
         <div class="chips" style="margin:0">
-          <button class="chip ${medida === 'importe' ? 'activo' : ''}" data-accion="ventas-medida" data-medida="importe">Importe</button>
           <button class="chip ${medida === 'docenas' ? 'activo' : ''}" data-accion="ventas-medida" data-medida="docenas">Docenas</button>
+          <button class="chip ${medida === 'importe' ? 'activo' : ''}" data-accion="ventas-medida" data-medida="importe">Importe</button>
         </div>
       </div>
-      <p class="g-sub">${esc(cfg.titulo)}${regaladas ? ', y regaladas al lado (sin autoconsumo)' : ' (sin regalos)'}.</p>
-      ${medida === 'docenas' ? `<label class="check g-check"><input type="checkbox" data-regaladas ${regaladas ? 'checked' : ''}> Mostrar también las docenas regaladas</label>` : ''}
-      ${htmlGrafico({ ...cfg, tono: 'venta', puntos, colEtq: nombreGran.charAt(0).toUpperCase() + nombreGran.slice(1), ...(regaladas ? { colValor: 'Vendidas', serie2: 'Regaladas' } : {}) })}
+      <p class="g-sub">${esc(cfg.titulo)}${tres ? ': vendidas, regaladas y de autoconsumo' : ' (solo ventas: sin regalos ni autoconsumo)'}.</p>
+      ${htmlGrafico({ ...cfg, tono: 'venta', puntos, colEtq: nombreGran.charAt(0).toUpperCase() + nombreGran.slice(1), ...(tres ? { colValor: 'Vendidas', serie2: 'Regaladas', serie3: 'Autoconsumo' } : {}) })}
     </section>`;
 }
 
@@ -2357,6 +2376,8 @@ async function accion(btn) {
     switch (a) {
       case 'nueva-puesta': return await dialogoPuesta();
       case 'nueva-venta': return await dialogoVenta();
+      case 'nuevo-regalo': return await dialogoVenta(null, null, false, null, 'regalo');
+      case 'nuevo-autoconsumo': return await dialogoVenta(null, null, false, null, 'autoconsumo');
       case 'nuevo-gasto': return await dialogoGasto();
       case 'nuevo-saco': return await dialogoGasto(null, { categoria: id, apertura: btn.dataset.apertura ?? '' });
       case 'sacos-linea': estado.sacosLinea = id; return refrescar();
@@ -2481,7 +2502,6 @@ function instalarEventos() {
 
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {
-    if (ev.target.matches('[data-regaladas]')) { estado.ventasRegaladas = ev.target.checked; refrescar(); return; }
     if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }
     if (ev.target.matches('[data-filtro] select')) ev.target.form.requestSubmit();
   });
