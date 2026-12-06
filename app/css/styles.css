@@ -562,3 +562,8 @@ label.avatar:has(input:focus-visible) { outline: 3px solid rgba(224, 122, 31, .3
 .g-bar3 { fill: #E9B949; }
 .g-linea3 { fill: none; stroke: #E0A82E; stroke-width: 2; stroke-dasharray: 2 3; stroke-linejoin: round; }
 .g-leyenda .m3 { background: #E9B949; }
+
+.celebracion.creditos .celebra-emoji img { display: block; width: 96px; height: 96px; border-radius: 22px; }
+.celebracion.creditos .celebra-cuerpo h2 { font-size: 1.3rem; }
+.celebracion.creditos .celebra-cuerpo p { font-size: .95rem; line-height: 1.45; }
+.celebracion.creditos .celebra-cuerpo a.btn { margin-top: .2rem; }

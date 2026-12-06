@@ -463,6 +463,35 @@ function celebracion({ emoji, titulo, lineas = [], boton = '¡Bien!', confeti = 
   });
 }
 
+function verCreditos() {
+  const v = $('script[src*="app.js"]')?.src.match(/v=(\d+)/)?.[1];
+  return celebracion({
+    emoji: '<img src="icons/icon-2-192.png" width="96" height="96" alt="">',
+    titulo: '🐔 Hecho con cariño (y mucho maíz)',
+    clase: 'creditos',
+    lineas: [
+      'Chicken Run lo programaron <b>Claude</b>, una inteligencia artificial de Anthropic que nunca ha visto una gallina pero se sabe de memoria cómo calcular el stock, y <b>Marcos Gestal</b>, que sí las ve, las alimenta y recoge sus huevos cada mañana.',
+      'Uno puso el código; el otro, las ideas, las pruebas y la paciencia. Las gallinas no participaron, pero cobran en pienso.',
+      '<i>Ningún huevo ni gallina resultaron dañados durante el desarrollo.</i>',
+      '<a class="btn btn-peq" href="https://github.com/mgestal/chickenrun" target="_blank" rel="noopener">Ver el código en GitHub</a>',
+      v ? `<span class="pequeno suave">Chicken Run · v${v}</span>` : '',
+    ],
+    boton: '¡Pío pío!',
+    confeti: ['🥚', '🐔', '🐣', '💛', '🌽', '✨'],
+  });
+}
+{
+  let toques = 0, tToques;
+  document.addEventListener('click', (ev) => {
+    if (!ev.target.closest('.marca')) return;
+    clearTimeout(tToques);
+    tToques = setTimeout(() => { toques = 0; }, 3000);
+    toques++;
+    if (toques >= 7) { toques = 0; verCreditos(); }
+    else if (toques >= 4) aviso(`🥚 ${7 - toques} más…`);
+  });
+}
+
 const fmtPuesto = (j) => {
   if (j.puesto === 1) return j.empatados ? `🤝 Compartes el primer puesto de la semana con <b>${huevosTxt(j.huevos_semana)}</b>.` : `👑 ¡Vas líder de la semana con <b>${huevosTxt(j.huevos_semana)}</b>!`;
   const tras = j.delante ? `, a ${huevosTxt(j.delante.diferencia)} de ${esc(j.delante.emoji)} ${esc(j.delante.nombre)}` : '';
