@@ -33,7 +33,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Cada persona apunta los huevos que recoge con un contador grande (− / +), pensado para usarlo con una mano en el gallinero.
 - Puede haber varias recogidas al día y de distintas personas; la puesta del día es la suma.
 - Cada recogida guarda quién la apuntó, a qué hora y unas **observaciones** opcionales («uno con la cáscara blanda», «gallina clueca»…).
-- Acceso directo **«Apuntar huevos»** al mantener pulsado el icono de la app en Android: abre directamente el contador.
+- Accesos directos al mantener pulsado el icono de la app en Android: **«Apuntar huevos»** abre directamente el contador de la recogida y **«Añadir autoconsumo»** apunta los huevos que se quedan en casa (lo puede hacer cualquier usuario).
 - Gráficas de evolución por día, semana o mes según el rango elegido.
 
 ### 📅 Calendario
@@ -225,7 +225,7 @@ Si algo sale mal, restaura la copia desde **Ajustes → Copias de seguridad**. S
 ```
 app/
 ├── index.html            Página única: arranque, login, cabecera, menú y vista
-├── manifest.webmanifest  PWA: nombre, iconos y acceso directo «Apuntar huevos»
+├── manifest.webmanifest  PWA: nombre, iconos y accesos directos «Apuntar huevos» y «Añadir autoconsumo»
 ├── sw.js                 Service worker (la interfaz carga aunque falle la red; los datos nunca se cachean)
 ├── .htaccess             Cabeceras para que el navegador compruebe siempre si hay versión nueva
 ├── api/
@@ -233,7 +233,7 @@ app/
 │   ├── config.php        Carpeta de datos (por defecto, app/datos)
 │   ├── auth.php          Login, sesión, avatar, contraseña, preferencias y «entrar como»
 │   ├── puestas.php       Recogidas
-│   ├── ventas.php  entradas.php  pedidos.php  compradores.php
+│   ├── ventas.php  entradas.php  pedidos.php  autoconsumo.php  compradores.php
 │   ├── gastos.php  categorias.php  sacos.php  sacos_lib.php
 │   ├── informes.php      Resumen, calendario, balance, gastos y compradores
 │   ├── juego.php  juego_lib.php   Ranking, medallas, trofeos, rachas, apuestas y huevo de oro

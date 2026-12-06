@@ -43,6 +43,19 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Añadir autoconsumo",
+      "short_name": "Autoconsumo",
+      "description": "Apunta los huevos que cogemos para casa",
+      "url": "./#autoconsumo",
+      "icons": [
+        {
+          "src": "icons/atajo-autoconsumo-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

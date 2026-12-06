@@ -358,6 +358,39 @@ async function extrasDia(fecha, tipo) {
  * Cada persona apunta los huevos que ha recogido; la puesta del día es la suma.
  * r: recogida existente para corregirla o borrarla (conserva su autor).
  */
+/** Huevos que comemos en casa (acceso directo «Añadir autoconsumo»): una venta gratis al comprador de autoconsumo.
+ *  Lo puede apuntar cualquier usuario (api/autoconsumo.php). */
+async function dialogoAutoconsumo() {
+  const info = await api('autoconsumo.php');
+  abrirDialogo({
+    titulo: '🍳 Huevos para casa',
+    tono: 'venta',
+    html: `
+      ${campoFecha(hoy(), false)}
+      <label>¿Cuántos huevos cogéis para casa?
+        <div class="contador">
+          <button type="button" class="btn" data-paso="-1" aria-label="Uno menos">−</button>
+          <input type="number" name="huevos" min="1" max="1000" step="1" inputmode="numeric" value="1" required>
+          <button type="button" class="btn" data-paso="1" aria-label="Uno más">+</button>
+        </div>
+      </label>
+      <p class="pequeno suave">Ahora hay <strong>${info.stock}</strong> huevos en stock${info.hoy ? ` · hoy ya se han apuntado ${info.hoy} para casa` : ''}.
+        Se descuentan del stock como autoconsumo (sin cobrar).</p>`,
+    alAbrir(form) {
+      $$('[data-paso]', form).forEach((b) => b.addEventListener('click', () => {
+        form.huevos.value = Math.max(1, (parseInt(form.huevos.value, 10) || 0) + Number(b.dataset.paso));
+      }));
+    },
+    async guardar(form) {
+      const huevos = parseInt(form.huevos.value, 10);
+      if (!(huevos > 0)) throw new ErrorApi('Indica al menos 1 huevo');
+      const r = await api('autoconsumo.php', { method: 'POST', body: { fecha: form.fecha.value, huevos } });
+      aviso(`🍳 ${huevos} ${huevos === 1 ? 'huevo' : 'huevos'} para casa · quedan ${r.stock} en stock`);
+      refrescar();
+    },
+  });
+}
+
 async function dialogoPuesta(fecha = hoy(), dia = false, r = null) {
   const extra = dia ? await extrasDia(fecha, 'puesta') : null;
   const nota = r
@@ -2271,14 +2304,16 @@ function htmlGraficaVentas(f, ventas) {
 // Router y eventos
 // ======================================================================
 let renderId = 0;
+// Accesos directos del manifest (mantener pulsado el icono de la app): #nombre → ventana que abren.
+const ATAJOS = { apuntar: () => dialogoPuesta(), autoconsumo: () => dialogoAutoconsumo() };
 async function refrescar() {
   let nombre = (location.hash.slice(1) || 'inicio').split('?')[0];
-  // Acceso directo del icono («Apuntar huevos»): Inicio con el contador de la recogida abierto.
-  const apuntar = nombre === 'apuntar';
-  if (apuntar) {
+  // Accesos directos del icono («Apuntar huevos», «Añadir autoconsumo»): Inicio con su ventana abierta.
+  if (ATAJOS[nombre]) {
+    const abrir = ATAJOS[nombre];
     nombre = 'inicio';
     history.replaceState(null, '', '#inicio');
-    dialogoPuesta().catch((e) => { if (e.status !== 401) aviso(e.message, true); });
+    abrir().catch((e) => { if (e.status !== 401) aviso(e.message, true); });
   }
   if (VISTAS[nombre]?.admin && !estado.admin) {           // solo administradores
     nombre = 'inicio';
@@ -2531,7 +2566,7 @@ function mostrarApp() {
   $('#login').hidden = true;
   $('#app').hidden = false;
   if (!location.hash) history.replaceState(null, '', '#inicio');
-  const atajo = location.hash === '#apuntar';           // entrando por «Apuntar huevos»: sin ventanas de bienvenida
+  const atajo = !!ATAJOS[location.hash.slice(1)];       // entrando por un acceso directo: sin ventanas de bienvenida
   refrescar();
   if (!atajo) comprobarCampeones().then(async (j) => { await anunciarAdivina(j); await avisarEncargos(); preguntarApuesta(j); });
 }
