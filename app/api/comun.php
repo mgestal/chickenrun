@@ -43,7 +43,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 1;
+const ESQUEMA_VERSION = 2;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Otros'];
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)
@@ -178,6 +178,9 @@ function crear_esquema(PDO $pdo): void
     }
     if (!in_array('nota', columnas($pdo, 'puestas'), true)) {            // observaciones de la recogida
         $pdo->exec("ALTER TABLE puestas ADD COLUMN nota TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('nota', columnas($pdo, 'ventas'), true)) {             // observaciones de la salida
+        $pdo->exec("ALTER TABLE ventas ADD COLUMN nota TEXT NOT NULL DEFAULT ''");
     }
     // Sacos de pienso: la categoría «Pienso» reparte su coste según se consume (ver sacos_lib.php).
     // Al crear las columnas, los gastos de pienso que ya había se dan por abiertos el día de la compra.

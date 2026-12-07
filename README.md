@@ -46,6 +46,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Sección **Salidas** con botones directos **+ Venta**, **+ Regalo** y **+ Autoconsumo** (el formulario se abre ya preparado), gráfica de evolución en docenas (vendidas, regaladas y autoconsumo, una barra de cada) o en importe, y el listado del periodo.
 - Ventas por comprador, con cantidad (huevos, medias docenas o docenas) y precio por docena elegido de un rango configurable.
 - Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos.
+- Cada salida admite unas **observaciones** opcionales. En los regalos y el autoconsumo no se pide precio.
 - Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.
 - **Stock** en tiempo real y fecha del huevo más antiguo que queda (suponiendo que siempre salen primero los más viejos).
 - **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta.

@@ -325,8 +325,8 @@ async function extrasDia(fecha, tipo) {
   const filas = [
     ...recogidas.map((r) => `<li ${pulsable('puesta', r.id)}><span class="c-puesta">↑ ${quien(r, 'Puesta')}${r.nota ? `<small class="nota-mov">📝 ${esc(r.nota)}</small>` : ''}</span><b>${huevosTxt(r.huevos)} ${lapiz}</b></li>`),
     ...entradas.map((e) => `<li ${estado.admin ? pulsable('entrada', e.id) : 'class="mov"'}><span class="c-entrada">→ ${esc(e.origen || 'Recibidos')}</span><b>${huevosTxt(e.huevos)}${estado.admin ? ' ' + lapiz : ''}</b></li>`),
-    ...(auto ?? []).map((a) => `<li ${a.propio ? pulsable('autoconsumo', a.id) : 'class="mov"'}><span class="c-venta">← Para casa · ${quien(a, 'sin autor')}</span><b>${huevosTxt(a.huevos)}${a.propio ? ' ' + lapiz : ''}</b></li>`),
-    ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="c-venta">← ${esc(v.comprador)}</span><b>${docenas(v.huevos)} · ${v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
+    ...(auto ?? []).map((a) => `<li ${a.propio ? pulsable('autoconsumo', a.id) : 'class="mov"'}><span class="c-venta">← Para casa · ${quien(a, 'sin autor')}${a.nota ? `<small class="nota-mov">📝 ${esc(a.nota)}</small>` : ''}</span><b>${huevosTxt(a.huevos)}${a.propio ? ' ' + lapiz : ''}</b></li>`),
+    ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="c-venta">← ${esc(v.comprador)}${v.nota ? `<small class="nota-mov">📝 ${esc(v.nota)}</small>` : ''}</span><b>${docenas(v.huevos)} · ${v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
   ].join('');
   const totalDia = recogidas.reduce((a, r) => a + r.huevos, 0);
   await cargarTiempo(estado.ubicacion, fecha, fecha);
@@ -381,6 +381,8 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
           <button type="button" class="btn" data-paso="1" aria-label="Uno más">+</button>
         </div>
       </label>
+      <label>Observaciones
+        <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: para qué, algún huevo roto…">${esc(reg?.nota ?? '')}</textarea></label>
       <p class="pequeno suave">Ahora hay <strong>${info.stock}</strong> huevos en stock${info.hoy ? ` · hoy ya se han apuntado ${info.hoy} para casa` : ''}.
         Se descuentan del stock como autoconsumo (sin cobrar).</p>
       ${reg?.autor ? `<p class="pequeno suave">Apuntado por ${esc(reg.autor_emoji)} ${esc(reg.autor)}.</p>` : ''}`,
@@ -394,12 +396,12 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
       const huevos = parseInt(form.huevos.value, 10);
       if (!(huevos > 0)) throw new ErrorApi('Indica al menos 1 huevo');
       if (reg) {
-        const r = await api('autoconsumo.php', { method: 'PUT', body: { id: reg.id, fecha: form.fecha.value, huevos } });
+        const r = await api('autoconsumo.php', { method: 'PUT', body: { id: reg.id, fecha: form.fecha.value, huevos, nota: form.nota.value } });
         aviso(`Autoconsumo corregido · quedan ${r.stock} en stock`);
         refrescar();
         return;
       }
-      const r = await api('autoconsumo.php', { method: 'POST', body: { fecha: form.fecha.value, huevos } });
+      const r = await api('autoconsumo.php', { method: 'POST', body: { fecha: form.fecha.value, huevos, nota: form.nota.value } });
       aviso(`🍳 ${huevos} ${huevos === 1 ? 'huevo' : 'huevos'} para casa · quedan ${r.stock} en stock`);
       refrescar();
     },
@@ -741,8 +743,10 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         <p class="pequeno suave">El precio elegido abajo será su precio por defecto.</p>
       </div>
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : 12)}</label>
-      <label>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
+      <label data-precio>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
       <label class="check"><input type="checkbox" name="gratis" ${v?.gratis || modo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
+      <label>Observaciones
+        <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: para quién, algún huevo roto…">${esc(v?.nota ?? '')}</textarea></label>
       <div class="resumen-total"><span data-cant></span><span data-total></span></div>
       <p class="aviso-linea" data-stock></p>`,
     alAbrir(form, dlg) {
@@ -755,6 +759,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         form.gratis.disabled = auto;
         form.precio.disabled = auto;
         const gratis = form.gratis.checked;
+        $('[data-precio]', form).hidden = gratis;              // regalo y autoconsumo: sin precio por docena
         const total = gratis ? 0 : Math.round(h * Number(form.precio.value) / 12);
         $('[data-cant]', form).textContent = h > 0 ? `${huevosTxt(h)} · ${docenas(h)}` : '—';
         $('[data-total]', form).textContent = auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
@@ -801,6 +806,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         huevos,
         precio_docena_cent: precio,
         gratis: form.gratis.checked,
+        nota: form.nota.value,
       };
       if (pedido) body.pedido_id = pedido.id;
       if (v) await api('ventas.php', { method: 'PUT', body: { ...body, id: v.id } });
@@ -1032,7 +1038,7 @@ function filaVenta(v) {
     <li class="fila pulsable" data-accion="editar-venta" data-id="${v.id}" tabindex="0" role="button">
       <div class="princ">
         <strong>${esc(v.comprador)}</strong>
-        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${autorTxt(v)}</span>
+        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
       </div>
       <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>
     </li>`;

@@ -1,6 +1,7 @@
 <?php
 // GET ?desde&hasta&comprador_id (sin rango: últimas 20)
-// POST {fecha, comprador_id, huevos, precio_docena_cent?, gratis, pedido_id?}   PUT {id, ...}   DELETE ?id
+// POST {fecha, comprador_id, huevos, precio_docena_cent?, gratis, nota?, pedido_id?}   PUT {id, ...}   DELETE ?id
+// nota: observaciones libres (hasta 300 caracteres).
 // Con pedido_id, la venta entrega ese encargo (pedidos.php); al borrar la venta, el encargo vuelve a pendiente.
 // Todas las ventas se consideran cobradas: la columna `pagado` se mantiene por compatibilidad y vale siempre 1.
 declare(strict_types=1);
@@ -30,6 +31,7 @@ function leer_venta(array $d): array
     return [
         validar_fecha($d['fecha'] ?? null), $comp, $huevos, $precio, $gratis, $pagado,
         total_venta($huevos, $precio, (bool) $gratis),
+        validar_texto($d['nota'] ?? '', 'nota', 300, false),
     ];
 }
 
@@ -70,8 +72,8 @@ switch (metodo()) {
             if ($p === false) error_json('Encargo no encontrado', 404);
             if ($p['entregado'] !== null) error_json('Ese encargo ya está entregado', 409);
         }
-        db()->prepare('INSERT INTO ventas(fecha, comprador_id, huevos, precio_docena_cent, gratis, pagado, total_cent, usuario_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
+        db()->prepare('INSERT INTO ventas(fecha, comprador_id, huevos, precio_docena_cent, gratis, pagado, total_cent, nota, usuario_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
         $id = (int) db()->lastInsertId();
         if ($pedido !== null) {
             db()->prepare('UPDATE pedidos SET entregado = ?, venta_id = ? WHERE id = ?')->execute([$v[0], $id, $pedido]);
@@ -86,7 +88,7 @@ switch (metodo()) {
         $v = leer_venta($d);
         $v[] = $id;
         db()->prepare('UPDATE ventas SET fecha = ?, comprador_id = ?, huevos = ?, precio_docena_cent = ?,
-                       gratis = ?, pagado = ?, total_cent = ? WHERE id = ?')->execute($v);
+                       gratis = ?, pagado = ?, total_cent = ?, nota = ? WHERE id = ?')->execute($v);
         responder(venta($id));
 
     case 'DELETE':
