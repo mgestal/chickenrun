@@ -291,7 +291,7 @@ function filaRecogida(r) {
 }
 
 // ---------------------------------------------------------------- Día (desde el calendario)
-const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['autoconsumo', '← Autoconsumo (para casa)'], ['entrada', '→ Huevos recibidos']];
+const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['regalo', '← Regalo'], ['autoconsumo', '← Autoconsumo (para casa)'], ['entrada', '→ Huevos recibidos']];
 const tipoMovPermitido = (k) => k === 'puesta' || k === 'autoconsumo' || estado.admin;   // ventas y recibidos: solo administradores
 const tituloDia = (f) => { const t = fmtFechaCorta(f); return t.charAt(0).toUpperCase() + t.slice(1); };
 const campoFecha = (f, dia, max = true) => (dia
@@ -302,7 +302,7 @@ const campoFecha = (f, dia, max = true) => (dia
 function abrirDia(fecha, tipo = 'puesta') {
   if (!tipoMovPermitido(tipo)) tipo = 'puesta';
   if (tipo === 'autoconsumo') return dialogoAutoconsumo(fecha, true);
-  if (tipo === 'venta') return dialogoVenta(null, fecha, true);
+  if (tipo === 'venta' || tipo === 'regalo') return dialogoVenta(null, fecha, true, null, tipo === 'regalo' ? 'regalo' : null);
   if (tipo === 'entrada') return dialogoEntrada(null, fecha, true);
   return dialogoPuesta(fecha, true);
 }
@@ -708,7 +708,9 @@ async function dialogoEntrada(e = null, fecha = null, dia = false) {
 // autoconsumo = al comprador de autoconsumo (si no existe, se crea).
 async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null) {
   const [, , resumen, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=resumen'),
-    dia ? extrasDia(fecha, 'venta') : null]);
+    dia ? extrasDia(fecha, modo === 'regalo' ? 'regalo' : 'venta') : null]);
+  // Tipo de salida: la casilla «Gratis» solo aparece en los regalos; una venta nunca es gratis y el autoconsumo, siempre.
+  const tipo = modo ?? (v ? (v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta') : 'venta');
   const comps = estado.compradores;
   if (modo === 'autoconsumo' && !comps.some((c) => c.autoconsumo)) {
     const nombre = comps.some((c) => c.nombre.toLowerCase() === 'autoconsumo') ? 'Casa' : 'Autoconsumo';
@@ -744,7 +746,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       </div>
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : 12)}</label>
       <label data-precio>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
-      <label class="check"><input type="checkbox" name="gratis" ${v?.gratis || modo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
+      <label class="check" data-gratis><input type="checkbox" name="gratis" ${tipo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
       <label>Observaciones
         <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: para quién, algún huevo roto…">${esc(v?.nota ?? '')}</textarea></label>
       <div class="resumen-total"><span data-cant></span><span data-total></span></div>
@@ -756,6 +758,8 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         const h = leerCantidad(form);
         const auto = !!estado.compradores.find((x) => x.id === Number(form.comprador.value))?.autoconsumo;
         if (auto) form.gratis.checked = true;
+        else if (tipo !== 'regalo') form.gratis.checked = false;
+        $('[data-gratis]', form).hidden = auto || tipo !== 'regalo';
         form.gratis.disabled = auto;
         form.precio.disabled = auto;
         const gratis = form.gratis.checked;
