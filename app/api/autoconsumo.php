@@ -2,7 +2,10 @@
 // Huevos que se comen en casa (autoconsumo), para cualquier usuario: es una venta gratis al comprador
 // marcado como autoconsumo. El resto de ventas siguen siendo solo de administradores (ventas.php).
 // GET → {stock, hoy}  (hoy: huevos de autoconsumo apuntados hoy)
+// GET ?fecha=AAAA-MM-DD → además `dia`: los autoconsumos de ese día con autor y `propio` (se puede corregir)
 // POST {fecha, huevos} → {ok, huevos, stock}
+// PUT {id, fecha, huevos} y DELETE ?id: cada persona solo los suyos (los administradores, cualquiera).
+//   No se tocan los que entregan un encargo: eso se hace desde Salidas.
 // Si no hay ningún comprador de autoconsumo, se crea («Autoconsumo», o «Casa» si ese nombre ya está usado).
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
@@ -29,6 +32,21 @@ function stock_hoy(): int
     return (int) $st->fetchColumn();
 }
 
+/** Autoconsumo que $yo puede corregir o borrar; si no, termina con error. */
+function autoconsumo_editable(int $id, array $yo): array
+{
+    $st = db()->prepare('SELECT v.id, v.usuario_id FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                         WHERE v.id = ? AND c.autoconsumo = 1');
+    $st->execute([$id]);
+    $v = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$v) error_json('No existe ese autoconsumo', 404);
+    if (!$yo['admin'] && (int) $v['usuario_id'] !== (int) $yo['id']) error_json('Solo puedes cambiar lo que has apuntado tú', 403);
+    $st = db()->prepare('SELECT 1 FROM pedidos WHERE venta_id = ?');
+    $st->execute([$id]);
+    if ($st->fetchColumn()) error_json('Entrega de un encargo: corrígela desde Salidas', 409);
+    return $v;
+}
+
 switch (metodo()) {
     case 'GET':
         $c = comprador_autoconsumo(false);
@@ -38,7 +56,22 @@ switch (metodo()) {
             $st->execute([$c, date('Y-m-d')]);
             $hoy = (int) $st->fetchColumn();
         }
-        responder(['stock' => stock_hoy(), 'hoy' => $hoy]);
+        $r = ['stock' => stock_hoy(), 'hoy' => $hoy];
+        if (isset($_GET['fecha'])) {
+            $f = validar_fecha($_GET['fecha']);
+            $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji,
+                                        EXISTS(SELECT 1 FROM pedidos p WHERE p.venta_id = v.id) AS encargo
+                                 FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                                 LEFT JOIN usuarios u ON u.id = v.usuario_id
+                                 WHERE c.autoconsumo = 1 AND v.fecha = ? ORDER BY v.id');
+            $st->execute([$f]);
+            $r['dia'] = array_map(fn($x) => [
+                'id' => (int) $x['id'], 'fecha' => $x['fecha'], 'huevos' => (int) $x['huevos'],
+                'autor' => $x['autor'], 'autor_emoji' => $x['autor_emoji'],
+                'propio' => !$x['encargo'] && ($yo['admin'] || (int) $x['usuario_id'] === (int) $yo['id']),
+            ], $st->fetchAll(PDO::FETCH_ASSOC));
+        }
+        responder($r);
 
     case 'POST':
         $d = cuerpo_json();
@@ -51,6 +84,22 @@ switch (metodo()) {
                        VALUES (?, ?, ?, 0, 1, 1, 0, ?)')->execute([$fecha, $c, $huevos, $yo['id']]);
         db()->commit();
         responder(['ok' => true, 'huevos' => $huevos, 'stock' => stock_hoy()], 201);
+
+    case 'PUT':
+        $d = cuerpo_json();
+        $id = validar_entero($d['id'] ?? null, 'id', 1);
+        $fecha = validar_fecha($d['fecha'] ?? null);
+        if ($fecha > date('Y-m-d')) error_json('No se pueden apuntar huevos en días futuros');
+        $huevos = validar_entero($d['huevos'] ?? null, 'huevos', 1, 1000);
+        autoconsumo_editable($id, $yo);
+        db()->prepare('UPDATE ventas SET fecha = ?, huevos = ? WHERE id = ?')->execute([$fecha, $huevos, $id]);
+        responder(['ok' => true, 'stock' => stock_hoy()]);
+
+    case 'DELETE':
+        $id = id_param();
+        autoconsumo_editable($id, $yo);
+        db()->prepare('DELETE FROM ventas WHERE id = ?')->execute([$id]);
+        responder(['ok' => true, 'stock' => stock_hoy()]);
 
     default:
         metodo_no_permitido();

@@ -81,7 +81,7 @@ Organizados en secciones, cada una en su ventana:
 ### 👥 Usuarios y roles
 - Cada miembro de la familia tiene su usuario y su avatar.
 - **Administradores**: ven ventas, gastos, sacos e informes y gestionan la configuración.
-- **Usuarios**: apuntan recogidas, ven el calendario y juegan.
+- **Usuarios**: apuntan recogidas y los huevos que se quedan en casa (autoconsumo: botón «🍳 Para casa» en Inicio o en el día del calendario, y pueden corregir o borrar lo que apuntaron ellos), ven el calendario y juegan.
 
 ---
 

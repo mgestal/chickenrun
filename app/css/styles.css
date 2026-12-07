@@ -393,7 +393,7 @@ dialog.celebracion { overflow: hidden; text-align: center; padding: 0; max-width
 .avatar.activo { border-color: var(--c-puesta); background: var(--amarillo-claro); }
 
 .titulo-seccion { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta-suave); margin: 1.6rem 0 .6rem; }
-.acciones.una { grid-template-columns: 1fr; }
+.acciones.dos { grid-template-columns: repeat(2, 1fr); }
 
 /* «Entrar como»: aviso fijo bajo la cabecera */
 .suplantando { position: sticky; top: calc(var(--cab-alto) + env(safe-area-inset-top)); z-index: 9; display: flex; align-items: center; justify-content: space-between; gap: .6rem;

@@ -291,7 +291,8 @@ function filaRecogida(r) {
 }
 
 // ---------------------------------------------------------------- Día (desde el calendario)
-const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['entrada', '→ Huevos recibidos']];
+const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['autoconsumo', '← Autoconsumo (para casa)'], ['entrada', '→ Huevos recibidos']];
+const tipoMovPermitido = (k) => k === 'puesta' || k === 'autoconsumo' || estado.admin;   // ventas y recibidos: solo administradores
 const tituloDia = (f) => { const t = fmtFechaCorta(f); return t.charAt(0).toUpperCase() + t.slice(1); };
 const campoFecha = (f, dia, max = true) => (dia
   ? `<input type="hidden" name="fecha" value="${f}">`
@@ -299,7 +300,8 @@ const campoFecha = (f, dia, max = true) => (dia
 
 /** Abre el diálogo de un día del calendario con el tipo de movimiento elegido. */
 function abrirDia(fecha, tipo = 'puesta') {
-  if (tipo !== 'puesta' && !estado.admin) tipo = 'puesta';         // ventas y recibidos: solo administradores
+  if (!tipoMovPermitido(tipo)) tipo = 'puesta';
+  if (tipo === 'autoconsumo') return dialogoAutoconsumo(fecha, true);
   if (tipo === 'venta') return dialogoVenta(null, fecha, true);
   if (tipo === 'entrada') return dialogoEntrada(null, fecha, true);
   return dialogoPuesta(fecha, true);
@@ -310,10 +312,12 @@ function abrirDia(fecha, tipo = 'puesta') {
  * (las ventas y entradas se pueden pulsar para editarlas o borrarlas) y el desplegable de tipo.
  */
 async function extrasDia(fecha, tipo) {
-  const [ventas, entradas, recogidas] = await Promise.all([
+  // Quien no es administrador no ve las ventas, pero sí el autoconsumo (y puede corregir el suyo).
+  const [ventas, entradas, recogidas, auto] = await Promise.all([
     estado.admin ? api(`ventas.php?desde=${fecha}&hasta=${fecha}`) : [],
     api(`entradas.php?desde=${fecha}&hasta=${fecha}`),
     api(`puestas.php?fecha=${fecha}&detalle=1`),
+    estado.admin ? null : api(`autoconsumo.php?fecha=${fecha}`).then((x) => x.dia),
   ]);
   const pulsable = (mov, id) => `class="mov pulsable" data-mov="${mov}" data-id="${id}" tabindex="0" role="button"`;
   const quien = (x, otro) => (x.autor ? `${esc(x.autor_emoji)} ${esc(x.autor)}` : otro);
@@ -321,6 +325,7 @@ async function extrasDia(fecha, tipo) {
   const filas = [
     ...recogidas.map((r) => `<li ${pulsable('puesta', r.id)}><span class="c-puesta">↑ ${quien(r, 'Puesta')}${r.nota ? `<small class="nota-mov">📝 ${esc(r.nota)}</small>` : ''}</span><b>${huevosTxt(r.huevos)} ${lapiz}</b></li>`),
     ...entradas.map((e) => `<li ${estado.admin ? pulsable('entrada', e.id) : 'class="mov"'}><span class="c-entrada">→ ${esc(e.origen || 'Recibidos')}</span><b>${huevosTxt(e.huevos)}${estado.admin ? ' ' + lapiz : ''}</b></li>`),
+    ...(auto ?? []).map((a) => `<li ${a.propio ? pulsable('autoconsumo', a.id) : 'class="mov"'}><span class="c-venta">← Para casa · ${quien(a, 'sin autor')}</span><b>${huevosTxt(a.huevos)}${a.propio ? ' ' + lapiz : ''}</b></li>`),
     ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="c-venta">← ${esc(v.comprador)}</span><b>${docenas(v.huevos)} · ${v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
   ].join('');
   const totalDia = recogidas.reduce((a, r) => a + r.huevos, 0);
@@ -333,7 +338,7 @@ async function extrasDia(fecha, tipo) {
       ${recogidas.length > 1 ? `<p class="pequeno suave">Puesta del día: <b class="c-puesta">${huevosTxt(totalDia)}</b></p>` : ''}
       ${filas ? '<p class="pequeno suave">Pulsa un registro para corregirlo o borrarlo.</p>' : ''}
       <label>Tipo de movimiento
-        <select name="tipo_mov">${TIPOS_MOV.filter(([k]) => k === 'puesta' || estado.admin).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <select name="tipo_mov">${TIPOS_MOV.filter(([k]) => tipoMovPermitido(k)).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>
       </label>`,
     alAbrir(form, dlg) {
       form.tipo_mov.addEventListener('change', () => { const t = form.tipo_mov.value; dlg.close(); abrirDia(fecha, t); });
@@ -341,6 +346,7 @@ async function extrasDia(fecha, tipo) {
         const id = Number(li.dataset.id);
         dlg.close();
         if (li.dataset.mov === 'venta') dialogoVenta(ventas.find((x) => x.id === id));
+        else if (li.dataset.mov === 'autoconsumo') dialogoAutoconsumo(fecha, false, auto.find((x) => x.id === id));
         else if (li.dataset.mov === 'puesta') dialogoPuesta(fecha, false, recogidas.find((x) => x.id === id));
         else dialogoEntrada(entradas.find((x) => x.id === id));
       };
@@ -357,25 +363,29 @@ async function extrasDia(fecha, tipo) {
  * Cada persona apunta los huevos que ha recogido; la puesta del día es la suma.
  * r: recogida existente para corregirla o borrarla (conserva su autor).
  */
-/** Huevos que comemos en casa (acceso directo «Añadir autoconsumo»): una venta gratis al comprador de autoconsumo.
- *  Lo puede apuntar cualquier usuario (api/autoconsumo.php). */
-async function dialogoAutoconsumo() {
-  const info = await api('autoconsumo.php');
+/** Huevos que comemos en casa (Inicio, calendario y acceso directo «Añadir autoconsumo»): una venta gratis
+ *  al comprador de autoconsumo. Lo puede apuntar cualquier usuario (api/autoconsumo.php).
+ *  dia: abierto desde el calendario (fecha fija y lo anotado ese día). reg: uno propio para corregirlo o borrarlo. */
+async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
+  const [info, extra] = await Promise.all([api('autoconsumo.php'), dia ? extrasDia(fecha, 'autoconsumo') : null]);
   abrirDialogo({
-    titulo: '🍳 Huevos para casa',
+    titulo: reg ? 'Corregir autoconsumo' : dia ? tituloDia(fecha) : '🍳 Huevos para casa',
     tono: 'venta',
     html: `
-      ${campoFecha(hoy(), false)}
-      <label>¿Cuántos huevos cogéis para casa?
+      ${extra?.html ?? ''}
+      ${campoFecha(reg ? reg.fecha : fecha, dia)}
+      <label>${reg ? 'Huevos para casa' : '¿Cuántos huevos cogéis para casa?'}
         <div class="contador">
           <button type="button" class="btn" data-paso="-1" aria-label="Uno menos">−</button>
-          <input type="number" name="huevos" min="1" max="1000" step="1" inputmode="numeric" value="1" required>
+          <input type="number" name="huevos" min="1" max="1000" step="1" inputmode="numeric" value="${reg ? reg.huevos : 1}" required>
           <button type="button" class="btn" data-paso="1" aria-label="Uno más">+</button>
         </div>
       </label>
       <p class="pequeno suave">Ahora hay <strong>${info.stock}</strong> huevos en stock${info.hoy ? ` · hoy ya se han apuntado ${info.hoy} para casa` : ''}.
-        Se descuentan del stock como autoconsumo (sin cobrar).</p>`,
-    alAbrir(form) {
+        Se descuentan del stock como autoconsumo (sin cobrar).</p>
+      ${reg?.autor ? `<p class="pequeno suave">Apuntado por ${esc(reg.autor_emoji)} ${esc(reg.autor)}.</p>` : ''}`,
+    alAbrir(form, dlg) {
+      extra?.alAbrir(form, dlg);
       $$('[data-paso]', form).forEach((b) => b.addEventListener('click', () => {
         form.huevos.value = Math.max(1, (parseInt(form.huevos.value, 10) || 0) + Number(b.dataset.paso));
       }));
@@ -383,10 +393,21 @@ async function dialogoAutoconsumo() {
     async guardar(form) {
       const huevos = parseInt(form.huevos.value, 10);
       if (!(huevos > 0)) throw new ErrorApi('Indica al menos 1 huevo');
+      if (reg) {
+        const r = await api('autoconsumo.php', { method: 'PUT', body: { id: reg.id, fecha: form.fecha.value, huevos } });
+        aviso(`Autoconsumo corregido · quedan ${r.stock} en stock`);
+        refrescar();
+        return;
+      }
       const r = await api('autoconsumo.php', { method: 'POST', body: { fecha: form.fecha.value, huevos } });
       aviso(`🍳 ${huevos} ${huevos === 1 ? 'huevo' : 'huevos'} para casa · quedan ${r.stock} en stock`);
       refrescar();
     },
+    borrar: reg ? async () => {
+      const r = await api(`autoconsumo.php?id=${reg.id}`, { method: 'DELETE' });
+      aviso(`Autoconsumo borrado · quedan ${r.stock} en stock`);
+      refrescar();
+    } : null,
   });
 }
 
@@ -1075,8 +1096,9 @@ async function vistaInicio(el) {
       <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
       <div class="tarjeta cifra ${r.stock < 0 ? 'negativa' : ''}"><div class="etq">Stock</div><div class="val">${fmtNum(r.stock)}</div><div class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}</div></div>
     </div>
-    <div class="acciones${estado.admin ? '' : ' una'}">
+    <div class="acciones${estado.admin ? '' : ' dos'}">
       <button class="btn btn-puesta btn-grande" data-accion="nueva-puesta">+ Puesta</button>
+      ${estado.admin ? '' : '<button class="btn btn-venta btn-grande" data-accion="para-casa">🍳 Para casa</button>'}
       ${estado.admin ? '<button class="btn btn-venta btn-grande" data-accion="nueva-venta">+ Salida</button>' : ''}
       ${estado.admin ? '<button class="btn btn-entrada btn-grande" data-accion="nueva-entrada">+ Recibidos</button>' : ''}
       ${estado.admin ? '<button class="btn btn-gasto btn-grande" data-accion="nuevo-gasto">+ Gasto</button>' : ''}
@@ -2406,6 +2428,7 @@ async function accion(btn) {
       case 'nueva-puesta': return await dialogoPuesta();
       case 'nueva-venta': return await dialogoVenta();
       case 'nuevo-regalo': return await dialogoVenta(null, null, false, null, 'regalo');
+      case 'para-casa': return await dialogoAutoconsumo();
       case 'nuevo-autoconsumo': return await dialogoVenta(null, null, false, null, 'autoconsumo');
       case 'nuevo-gasto': return await dialogoGasto();
       case 'nuevo-saco': return await dialogoGasto(null, { categoria: id, apertura: btn.dataset.apertura ?? '' });
