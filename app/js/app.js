@@ -1077,7 +1077,7 @@ async function vistaInicio(el) {
     </div>
     <div class="acciones${estado.admin ? '' : ' una'}">
       <button class="btn btn-puesta btn-grande" data-accion="nueva-puesta">+ Puesta</button>
-      ${estado.admin ? '<button class="btn btn-venta btn-grande" data-accion="nueva-venta">+ Venta</button>' : ''}
+      ${estado.admin ? '<button class="btn btn-venta btn-grande" data-accion="nueva-venta">+ Salida</button>' : ''}
       ${estado.admin ? '<button class="btn btn-entrada btn-grande" data-accion="nueva-entrada">+ Recibidos</button>' : ''}
       ${estado.admin ? '<button class="btn btn-gasto btn-grande" data-accion="nuevo-gasto">+ Gasto</button>' : ''}
     </div>
