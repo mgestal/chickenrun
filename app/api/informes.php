@@ -1,11 +1,11 @@
 <?php
-// ?tipo=resumen | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
+// ?tipo=resumen | stock | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
 $yo = requerir_sesion();
-// resumen y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
-if (!in_array($_GET['tipo'] ?? '', ['resumen', 'calendario'], true) && !$yo['admin']) {
+// resumen, stock y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
+if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario'], true) && !$yo['admin']) {
     error_json('Solo para administradores', 403);
 }
 
@@ -38,22 +38,32 @@ function stock(?string $hasta = null): int
 }
 
 /**
- * Fecha del huevo más antiguo que queda en stock, suponiendo que todas las salidas (ventas, regalos y
- * autoconsumo) se llevan siempre los más viejos: el primer día en que lo entrado (puestas + recibidos)
- * acumulado supera todo lo que ha salido. null si no queda stock.
+ * Huevos que quedan en stock agrupados por día de entrada, del más antiguo al más nuevo
+ * ([{fecha, huevos}]), suponiendo que todas las salidas (ventas, regalos y autoconsumo) se llevan
+ * siempre los más viejos. Cuenta lo mismo que stock(): hasta hoy. Vacío si no queda stock.
  */
+function stock_lotes(): array
+{
+    $h = date('Y-m-d');
+    $salidas = escalar('SELECT COALESCE(SUM(huevos), 0) FROM ventas WHERE fecha <= ?', [$h]);
+    $st = db()->prepare('SELECT fecha, SUM(h) FROM (SELECT fecha, huevos AS h FROM puestas WHERE fecha <= ?
+                                                    UNION ALL SELECT fecha, huevos FROM entradas WHERE fecha <= ?)
+                         GROUP BY fecha ORDER BY fecha');
+    $st->execute([$h, $h]);
+    $lotes = [];
+    foreach ($st->fetchAll(PDO::FETCH_NUM) as [$fecha, $n]) {
+        $n = (int) $n;
+        $quitar = min($n, $salidas);   // lo que ya ha salido se descuenta de los días más antiguos
+        $salidas -= $quitar;
+        if ($n - $quitar > 0) $lotes[] = ['fecha' => $fecha, 'huevos' => $n - $quitar];
+    }
+    return $lotes;
+}
+
+/** Fecha del huevo más antiguo que queda en stock (ver stock_lotes). null si no queda stock. */
 function stock_desde(): ?string
 {
-    $salidas = escalar('SELECT COALESCE(SUM(huevos), 0) FROM ventas');
-    $st = db()->query('SELECT fecha, SUM(h) FROM (SELECT fecha, huevos AS h FROM puestas
-                                                  UNION ALL SELECT fecha, huevos FROM entradas)
-                       GROUP BY fecha ORDER BY fecha');
-    $acum = 0;
-    foreach ($st->fetchAll(PDO::FETCH_NUM) as [$fecha, $h]) {
-        $acum += (int) $h;
-        if ($acum > $salidas) return $fecha;
-    }
-    return null;
+    return stock_lotes()[0]['fecha'] ?? null;
 }
 
 $sumaPuestas  = 'SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?';
@@ -73,6 +83,9 @@ switch ($_GET['tipo'] ?? '') {
             'stock_desde'   => stock_desde(),
             'fecha'         => $hoy,
         ]);
+
+    case 'stock':   // para la vista gráfica del stock (hueveras)
+        responder(['stock' => stock(), 'lotes' => stock_lotes(), 'fecha' => date('Y-m-d')]);
 
     case 'calendario':
         [$desde, $hasta] = rango();

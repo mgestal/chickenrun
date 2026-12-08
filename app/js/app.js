@@ -493,8 +493,8 @@ function verCreditos() {
     titulo: '🐔 Hecho con cariño (y mucho maíz)',
     clase: 'creditos',
     lineas: [
-      'Chicken Run lo programaron <b>Claude</b>, una inteligencia artificial de Anthropic que nunca ha visto una gallina pero se sabe de memoria cómo calcular el stock, y <b>Marcos Gestal</b>, que sí las ve, las alimenta y recoge sus huevos cada mañana.',
-      'Uno puso el código; el otro, las ideas, las pruebas y la paciencia. Las gallinas no participaron, pero cobran en pienso.',
+      'Chicken Run lo programó <b>Claude</b>, una inteligencia artificial de Anthropic que nunca ha visto una gallina pero se sabe de memoria cómo calcular el stock. Del lado humano, la implementación corrió a cargo de <b>Marcos Gestal</b> y de <b>Raúl</b>, que aún no sabe programar pero tiene grandes ideas. Los dos sí las ven, las alimentan y recogen sus huevos cada mañana.',
+      'Claude puso el código; ellos, las ideas, las pruebas y la paciencia. Las gallinas no participaron, pero cobran en pienso.',
       '<i>Ningún huevo ni gallina resultaron dañados durante el desarrollo.</i>',
       '<a class="btn btn-peq" href="https://github.com/mgestal/chickenrun" target="_blank" rel="noopener">Ver el código en GitHub</a>',
       v ? `<span class="pequeno suave">Chicken Run · v${v}</span>` : '',
@@ -1104,7 +1104,7 @@ async function vistaInicio(el) {
       <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
       <div class="tarjeta cifra"><div class="etq">Esta semana</div><div class="val">${fmtNum(r.semana)}</div><div class="det">${docenas(r.semana)}</div></div>
       <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
-      <div class="tarjeta cifra ${r.stock < 0 ? 'negativa' : ''}"><div class="etq">Stock</div><div class="val">${fmtNum(r.stock)}</div><div class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}</div></div>
+      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}</span></button>
     </div>
     <div class="acciones${estado.admin ? '' : ' dos'}">
       <button class="btn btn-puesta btn-grande" data-accion="nueva-puesta">+ Puesta</button>
@@ -1186,6 +1186,72 @@ function htmlAdivinos(a) {
         : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Inicio cuántos huevos habrá mañana!</p>'}
       <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.</p>
     </section>`;
+}
+
+// ---------------------------------------------------------------- Stock en hueveras
+/**
+ * Vista gráfica del stock (al pulsar la tarjeta Stock de Inicio): una huevera cerrada de 12 por cada
+ * docena, en una sola columna, con los huevos más antiguos arriba; los que no llegan a docena, en un
+ * cartón de 6 columnas × 2 filas. Dentro de cada huevera y del cartón, los más antiguos van a la izquierda.
+ * El orden sale de `informes.php?tipo=stock` (`lotes`: huevos por día de entrada, suponiendo que siempre
+ * salen primero los más viejos).
+ */
+async function abrirStock() {
+  const r = await api('informes.php?tipo=stock');
+  const fechas = r.lotes.flatMap((l) => Array(l.huevos).fill(l.fecha));   // un elemento por huevo, del más viejo al más nuevo
+  const n = fechas.length;
+  const nDoc = Math.floor(n / 12);
+  const sueltos = fechas.slice(nDoc * 12);
+  const corta = (f) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const edad = (f) => { const d = Math.round((deIso(r.fecha) - deIso(f)) / 864e5); return d > 0 ? `hace ${fmtDias(d)}` : 'de hoy'; };
+  // Fechas de un grupo ordenado de huevos: «3 dic» o «3 dic → 6 dic».
+  const fechasTxt = (g) => (g[0] === g[g.length - 1] ? corta(g[0]) : `${corta(g[0])} → ${corta(g[g.length - 1])}`);
+  // Desglose por día, para el title: «3 dic: 5 · 4 dic: 7».
+  const desglose = (g) => Object.entries(g.reduce((a, f) => { a[f] = (a[f] || 0) + 1; return a; }, {}))
+    .map(([f, k]) => `${corta(f)}: ${k}`).join(' · ');
+  const fechasExtremos = (g) => `<span>${esc(corta(g[0]))}</span>${g[0] !== g[g.length - 1] ? `<span>→ ${esc(corta(g[g.length - 1]))}</span>` : ''}`;
+
+  const hueveras = Array.from({ length: nDoc }, (_, i) => {
+    const g = fechas.slice(i * 12, i * 12 + 12);
+    return `
+      <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1}: 12 huevos, ${esc(fechasTxt(g))}">
+        <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(6)}<b>${i + 1}</b></span>
+        <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
+      </li>`;
+  }).join('');
+
+  // Cartón de 6 columnas × 2 filas, lleno por columnas (grid-auto-flow: column): el huevo i va en la columna ⌊i/2⌋.
+  const carton = Array.from({ length: 12 }, (_, i) => (i < sueltos.length
+    ? `<span class="celda"><span class="huevo" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))})"></span></span>`
+    : '<span class="celda"></span>')).join('');
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'stock-graf';
+  dlg.innerHTML = `
+    <div class="sg-cab">
+      <div>
+        <h2>Stock: ${huevosTxt(r.stock)}</h2>
+        <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
+          : `${nDoc === 1 ? '1 docena' : `${fmtNum(nDoc)} docenas`} + ${sueltos.length === 1 ? '1 suelto' : `${sueltos.length} sueltos`}`}</p>
+      </div>
+      <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sg-cuerpo">
+      ${n ? `<p class="sg-marca">▲ Más antiguos · ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))}) · salen primero</p>` : ''}
+      <h3>Docenas · ${nDoc === 1 ? '1 huevera' : `${fmtNum(nDoc)} hueveras`}</h3>
+      ${nDoc ? `<ol class="hueveras">${hueveras}</ol>` : '<p class="pequeno suave">Todavía no hay ninguna docena completa.</p>'}
+      <h3>Sueltos · ${sueltos.length} en el cartón</h3>
+      <div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} sueltos${sueltos.length ? `: ${esc(fechasTxt(sueltos))}` : ''}">${carton}</div>
+      ${sueltos.length ? `<p class="sg-fechas" aria-hidden="true">${fechasExtremos(sueltos)}</p>` : ''}
+      ${n ? '<p class="sg-marca nuevos">▼ Más nuevos</p>' : ''}
+      <p class="pequeno suave">Suponiendo que siempre salen primero los más viejos: de arriba abajo y, en cada huevera, de izquierda a derecha.</p>
+    </div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (ev) => {
+    if (ev.target === dlg || ev.target.closest('[data-s="cerrar"]')) dlg.close();
+  });
+  dlg.showModal();
 }
 
 // ---------------------------------------------------------------- Resumen del mes
@@ -2467,6 +2533,7 @@ async function accion(btn) {
       case 'dia': return await abrirDia(btn.dataset.fecha);
       case 'ver-mas': return verMas(btn.dataset.lista);
       case 'resumen': return await abrirResumen(btn.dataset.mes);
+      case 'ver-stock': return await abrirStock();
       case 'usar-ubicacion': {
         const form = btn.closest('form');
         if (!navigator.geolocation) throw new ErrorApi('Este navegador no da la ubicación');

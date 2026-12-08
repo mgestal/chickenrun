@@ -567,3 +567,38 @@ label.avatar:has(input:focus-visible) { outline: 3px solid rgba(224, 122, 31, .3
 .celebracion.creditos .celebra-cuerpo h2 { font-size: 1.3rem; }
 .celebracion.creditos .celebra-cuerpo p { font-size: .95rem; line-height: 1.45; }
 .celebracion.creditos .celebra-cuerpo a.btn { margin-top: .2rem; }
+
+/* ---------- Stock en hueveras (tarjeta Stock de Inicio → abrirStock) ---------- */
+.cifra-boton { display: block; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cifra-boton > span { display: block; }
+.cifra-boton:hover, .cifra-boton:focus-visible { border-color: var(--primario); }
+.cifra-boton .ver-graf { color: var(--primario-osc); font-weight: 800; }
+dialog.stock-graf { width: min(460px, 94vw); max-height: 90dvh; padding: 0; display: flex; flex-direction: column; background: var(--fondo); }
+dialog.stock-graf:not([open]) { display: none; }
+.sg-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; padding: 1rem 1rem .5rem 1.1rem; border-bottom: 1px solid var(--borde); }
+.sg-cab h2 { margin: 0; font-size: 1.2rem; }
+.sg-cab p { margin: .15rem 0 0; }
+.sg-cuerpo { overflow-y: auto; padding: .7rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: .6rem; }
+.sg-cuerpo h3 { margin: .4rem 0 0; font-size: .8rem; color: var(--tinta-suave); text-transform: uppercase; letter-spacing: .04em; }
+.sg-cuerpo p { margin: 0; }
+.sg-marca { align-self: flex-start; background: var(--amarillo-claro); border: 1px solid #F2D88A; color: var(--primario-osc);
+  font-size: .82rem; font-weight: 700; border-radius: 999px; padding: .2rem .7rem; }
+.sg-marca.nuevos { background: var(--superficie); border-color: var(--borde); color: var(--tinta-suave); }
+.sg-fechas { display: flex; justify-content: space-between; font-size: .75rem; color: var(--tinta-suave); padding: 0 .3rem; font-variant-numeric: tabular-nums; }
+.hueveras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.huevera-tapa { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; justify-items: center;
+  height: 58px; padding: 0 .5rem; border-radius: 12px; border: 1px solid #DDBF6A;
+  background: linear-gradient(180deg, #FFF1C2 0, #FBE4A0 55%, #F1D27E 100%); box-shadow: 0 3px 0 #E2C46E, 0 5px 8px rgba(58, 42, 26, .16); }
+.huevera-tapa::after { content: ''; position: absolute; left: 10px; right: 10px; top: 50%; height: 1px; background: #E5C877; }
+.huevera-tapa i { width: 16px; height: 24px; border-radius: 50%; position: relative; z-index: 1;
+  background: radial-gradient(circle at 40% 35%, #FFF3DF 0, #EBCB9E 55%, #B78B55 100%); box-shadow: inset 0 2px 3px rgba(58, 42, 26, .45); }
+.huevera-tapa b { position: absolute; top: -8px; left: -6px; z-index: 2; min-width: 1.4rem; text-align: center;
+  background: var(--primario); color: #fff; font-size: .7rem; border-radius: 10px; padding: .05rem .35rem; }
+.huevera .sg-fechas { margin-top: .3rem; }
+.carton { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); grid-auto-flow: column;
+  padding: 6px; border-radius: 10px; border: 1px solid #BFB4A2; box-shadow: 0 4px 10px rgba(58, 42, 26, .16);
+  background: #D8CFC0; }
+.carton .celda { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.carton .celda { background: radial-gradient(circle at 50% 55%, #A89C8A 0, #C3B8A6 45%, #CEC4B3 60%, transparent 62%); }
+.carton .huevo { width: 58%; height: 68%; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 35% 30%, #FFF6E8 0, #EFD3AC 45%, #D9AE7C 100%); box-shadow: 0 2px 3px rgba(58, 42, 26, .35); }
