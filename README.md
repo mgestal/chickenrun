@@ -48,7 +48,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos.
 - Cada salida admite unas **observaciones** opcionales. En los regalos y el autoconsumo no se pide precio.
 - Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.
-- **Stock** en tiempo real y fecha del huevo más antiguo que queda (suponiendo que siempre salen primero los más viejos).
+- **Stock** en tiempo real y fecha del huevo más antiguo que queda (suponiendo que siempre salen primero los más viejos). Al pulsar la tarjeta Stock se ve en hueveras: una por docena, las más antiguas arriba, y los sueltos en un cartón de 6 × 2.
 - **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta.
 
 ### 🧾 Gastos y sacos
