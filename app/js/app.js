@@ -1191,8 +1191,10 @@ function htmlAdivinos(a) {
 // ---------------------------------------------------------------- Stock en hueveras
 /**
  * Vista gráfica del stock (al pulsar la tarjeta Stock de Inicio): una huevera cerrada de 12 por cada
- * docena, en una sola columna, con los huevos más antiguos arriba; los que no llegan a docena, en un
- * cartón de 6 columnas × 2 filas. Dentro de cada huevera y del cartón, los más antiguos van a la izquierda.
+ * docena (tapa con 2 filas de 6), en una sola columna, con los huevos más antiguos arriba; los que no llegan
+ * a docena, en un cartón de 6 columnas × 2 filas que se llena por filas (hasta completar la primera no se pasa
+ * a la segunda), con la fecha del primer huevo de cada fila a su izquierda y la del último huevo bajo su columna.
+ * Dentro de cada huevera y del cartón, los más antiguos van a la izquierda.
  * El orden sale de `informes.php?tipo=stock` (`lotes`: huevos por día de entrada, suponiendo que siempre
  * salen primero los más viejos).
  */
@@ -1215,15 +1217,25 @@ async function abrirStock() {
     const g = fechas.slice(i * 12, i * 12 + 12);
     return `
       <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1}: 12 huevos, ${esc(fechasTxt(g))}">
-        <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(6)}<b>${i + 1}</b></span>
+        <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b></span>
         <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
       </li>`;
   }).join('');
 
-  // Cartón de 6 columnas × 2 filas, lleno por columnas (grid-auto-flow: column): el huevo i va en la columna ⌊i/2⌋.
-  const carton = Array.from({ length: 12 }, (_, i) => (i < sueltos.length
-    ? `<span class="celda"><span class="huevo" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))})"></span></span>`
-    : '<span class="celda"></span>')).join('');
+  // Cartón de 6 columnas × 2 filas, lleno por filas: el huevo i va en la fila ⌊i/6⌋ y la columna i mod 6.
+  // Rejilla: columna 1 = fecha de inicio de cada fila; columnas 2-7 = celdas; fila 3 = fecha del último huevo.
+  const celdas = Array.from({ length: 12 }, (_, i) => {
+    const pos = `grid-row:${Math.floor(i / 6) + 1};grid-column:${(i % 6) + 2}`;
+    return i < sueltos.length
+      ? `<span class="celda" style="${pos}"><span class="huevo" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))})"></span></span>`
+      : `<span class="celda" style="${pos}"></span>`;
+  }).join('');
+  const inicioFila = [0, 6].filter((i) => i < sueltos.length)
+    .map((i) => `<span class="carton-fecha" style="grid-row:${i / 6 + 1}">${esc(corta(sueltos[i]))}</span>`).join('');
+  const u = sueltos.length - 1;
+  const ultimo = u >= 0
+    ? `<span class="carton-ultimo" style="grid-column:${(u % 6) + 2}">▲<br>${esc(corta(sueltos[u]))}</span>` : '';
+  const carton = `<span class="carton-fondo" aria-hidden="true"></span>${inicioFila}${celdas}${ultimo}`;
 
   const dlg = document.createElement('dialog');
   dlg.className = 'stock-graf';
@@ -1242,9 +1254,8 @@ async function abrirStock() {
       ${nDoc ? `<ol class="hueveras">${hueveras}</ol>` : '<p class="pequeno suave">Todavía no hay ninguna docena completa.</p>'}
       <h3>Sueltos · ${sueltos.length} en el cartón</h3>
       <div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} sueltos${sueltos.length ? `: ${esc(fechasTxt(sueltos))}` : ''}">${carton}</div>
-      ${sueltos.length ? `<p class="sg-fechas" aria-hidden="true">${fechasExtremos(sueltos)}</p>` : ''}
       ${n ? '<p class="sg-marca nuevos">▼ Más nuevos</p>' : ''}
-      <p class="pequeno suave">Suponiendo que siempre salen primero los más viejos: de arriba abajo y, en cada huevera, de izquierda a derecha.</p>
+      <p class="pequeno suave">Suponiendo que siempre salen primero los más viejos: de arriba abajo y, en cada huevera y en cada fila del cartón, de izquierda a derecha.</p>
     </div>`;
   document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());

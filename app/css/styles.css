@@ -586,19 +586,25 @@ dialog.stock-graf:not([open]) { display: none; }
 .sg-marca.nuevos { background: var(--superficie); border-color: var(--borde); color: var(--tinta-suave); }
 .sg-fechas { display: flex; justify-content: space-between; font-size: .75rem; color: var(--tinta-suave); padding: 0 .3rem; font-variant-numeric: tabular-nums; }
 .hueveras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
-.huevera-tapa { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; justify-items: center;
-  height: 58px; padding: 0 .5rem; border-radius: 12px; border: 1px solid #DDBF6A;
+.huevera-tapa { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, 1fr);
+  align-items: center; justify-items: center; height: 58px; padding: 3px .5rem; border-radius: 12px; border: 1px solid #DDBF6A;
   background: linear-gradient(180deg, #FFF1C2 0, #FBE4A0 55%, #F1D27E 100%); box-shadow: 0 3px 0 #E2C46E, 0 5px 8px rgba(58, 42, 26, .16); }
 .huevera-tapa::after { content: ''; position: absolute; left: 10px; right: 10px; top: 50%; height: 1px; background: #E5C877; }
-.huevera-tapa i { width: 16px; height: 24px; border-radius: 50%; position: relative; z-index: 1;
+.huevera-tapa i { width: 15px; height: 19px; border-radius: 50%; position: relative; z-index: 1;
   background: radial-gradient(circle at 40% 35%, #FFF3DF 0, #EBCB9E 55%, #B78B55 100%); box-shadow: inset 0 2px 3px rgba(58, 42, 26, .45); }
 .huevera-tapa b { position: absolute; top: -8px; left: -6px; z-index: 2; min-width: 1.4rem; text-align: center;
   background: var(--primario); color: #fff; font-size: .7rem; border-radius: 10px; padding: .05rem .35rem; }
 .huevera .sg-fechas { margin-top: .3rem; }
-.carton { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); grid-auto-flow: column;
-  padding: 6px; border-radius: 10px; border: 1px solid #BFB4A2; box-shadow: 0 4px 10px rgba(58, 42, 26, .16);
-  background: #D8CFC0; }
-.carton .celda { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+/* Cartón de sueltos: rejilla con la fecha de inicio de cada fila (columna 1), 6 celdas y debajo la fecha del último huevo. */
+.carton { align-self: flex-start; display: grid; grid-template-columns: auto repeat(6, 34px); grid-template-rows: 34px 34px auto;
+  column-gap: 0; padding-top: 6px; }
+.carton-fondo { grid-row: 1 / 3; grid-column: 2 / -1; margin: -6px; border-radius: 10px; border: 1px solid #BFB4A2;
+  box-shadow: 0 4px 10px rgba(58, 42, 26, .16); background: #D8CFC0; }
+.carton-fecha { grid-column: 1; align-self: center; justify-self: end; margin-right: 12px; font-size: .75rem; color: var(--tinta-suave);
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.carton-ultimo { grid-row: 3; margin-top: 8px; justify-self: center; text-align: center; font-size: .72rem; line-height: 1.15;
+  color: var(--tinta-suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.carton .celda { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative; }
 .carton .celda { background: radial-gradient(circle at 50% 55%, #A89C8A 0, #C3B8A6 45%, #CEC4B3 60%, transparent 62%); }
 .carton .huevo { width: 58%; height: 68%; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
   background: radial-gradient(circle at 35% 30%, #FFF6E8 0, #EFD3AC 45%, #D9AE7C 100%); box-shadow: 0 2px 3px rgba(58, 42, 26, .35); }
