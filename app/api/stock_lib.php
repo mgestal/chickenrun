@@ -1,0 +1,153 @@
+<?php
+// Stock por lotes y por origen: qué huevos quedan (de qué día y si son propios o recibidos).
+// Se simulan todas las salidas en orden (fecha y, en el mismo día, orden de alta). Cada día entran
+// primero sus puestas (propios) y sus recibidos, y después salen sus salidas. Cada salida dice:
+//   - antiguedad: 'antiguos' (se lleva los huevos más viejos) o 'recientes' (los más nuevos);
+//   - origen: 'propios', 'recibidos' o '' (cualquiera: las salidas anteriores a este cambio, que se
+//     llevan los más viejos de los dos orígenes juntos, como se hacía antes);
+//   - completar: si no hay bastantes del origen elegido, se completa con el otro. Al guardar una salida
+//     sin completar y sin huevos suficientes de su origen, ventas.php y autoconsumo.php dan un 409
+//     (ver comprobar_origen). Si una salida antigua se queda corta por un cambio posterior, se completa
+//     igualmente con el otro origen para que el total siga cuadrando con stock().
+declare(strict_types=1);
+
+const ORIGENES    = ['propios', 'recibidos'];
+const ANTIGUEDADES = ['antiguos', 'recientes'];
+
+/** Lee {antiguedad, origen, completar} de una salida; los valores ausentes toman los de $defecto. */
+function leer_origen(array $d, array $defecto = ['antiguos', 'propios']): array
+{
+    $ant = $d['antiguedad'] ?? $defecto[0];
+    $ori = $d['origen'] ?? $defecto[1];
+    if (!in_array($ant, ANTIGUEDADES, true)) error_json("Campo 'antiguedad': usa antiguos o recientes");
+    if ($ori !== '' && !in_array($ori, ORIGENES, true)) error_json("Campo 'origen': usa propios o recibidos");
+    return [$ant, $ori, validar_bool($d['completar'] ?? 0)];
+}
+
+/** Quita $n huevos de un montón [[fecha, n], …] ordenado por fecha; devuelve los que no ha podido quitar. */
+function stock_tomar(array &$monton, int $n, bool $antiguos): int
+{
+    while ($n > 0 && $monton) {
+        $i = $antiguos ? array_key_first($monton) : array_key_last($monton);
+        $q = min($n, $monton[$i][1]);
+        $monton[$i][1] -= $q;
+        $n -= $q;
+        if ($monton[$i][1] === 0) unset($monton[$i]);
+    }
+    return $n;
+}
+
+/** Como stock_tomar, pero de los dos orígenes a la vez, por fecha (salidas de origen «cualquiera»). */
+function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos): int
+{
+    while ($n > 0 && ($pool['propios'] || $pool['recibidos'])) {
+        $cand = [];
+        foreach (ORIGENES as $o) {
+            if ($pool[$o]) $cand[$o] = $pool[$o][$antiguos ? array_key_first($pool[$o]) : array_key_last($pool[$o])][0];
+        }
+        // El más viejo (o el más nuevo); en el mismo día, primero los propios.
+        if (count($cand) === 2) {
+            $c = strcmp($cand['propios'], $cand['recibidos']);
+            if ($c !== 0 && ($c > 0) === $antiguos) unset($cand['propios']);
+        }
+        $o = array_key_first($cand);
+        $lote = $pool[$o][$antiguos ? array_key_first($pool[$o]) : array_key_last($pool[$o])][1];
+        $q = min($n, $lote);   // un lote es de un solo día: se puede tomar entero antes de volver a comparar
+        $n = $n - $q + stock_tomar($pool[$o], $q, $antiguos);
+    }
+    return $n;
+}
+
+/**
+ * Simula el stock hasta $hasta (incluido).
+ * $candidata: salida que se quiere guardar ({id?, fecha, huevos, antiguedad, origen}); su id (si edita) se
+ * excluye de las guardadas. Devuelve ['pool' => ['propios' => [[fecha, n]…], 'recibidos' => […]],
+ * 'corto' => huevos de la candidata que no había en su origen].
+ */
+function stock_simular(?string $hasta = null, ?array $candidata = null): array
+{
+    $hasta ??= date('Y-m-d');
+    if ($candidata && $candidata['fecha'] > $hasta) $hasta = $candidata['fecha'];
+    $dias = [];
+    foreach (['puestas' => 'p', 'entradas' => 'r'] as $tabla => $k) {
+        $st = db()->prepare("SELECT fecha, SUM(huevos) FROM $tabla WHERE fecha <= ? GROUP BY fecha");
+        $st->execute([$hasta]);
+        foreach ($st->fetchAll(PDO::FETCH_NUM) as [$f, $n]) $dias[$f][$k] = (int) $n;
+    }
+    $excluir = $candidata['id'] ?? null;
+    $st = db()->prepare('SELECT id, fecha, huevos, antiguedad, origen FROM ventas WHERE fecha <= ? ORDER BY fecha, id');
+    $st->execute([$hasta]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $v) {
+        if ((int) $v['id'] === $excluir) continue;
+        $dias[$v['fecha']]['v'][] = ['id' => (int) $v['id']] + $v;
+    }
+    if ($candidata) {
+        $dias[$candidata['fecha']]['v'][] = ['id' => $excluir ?? PHP_INT_MAX, 'candidata' => true] + $candidata;
+    }
+    ksort($dias);
+
+    $pool = ['propios' => [], 'recibidos' => []];
+    $corto = 0;
+    foreach ($dias as $f => $d) {
+        if (!empty($d['p'])) $pool['propios'][] = [$f, $d['p']];
+        if (!empty($d['r'])) $pool['recibidos'][] = [$f, $d['r']];
+        $ventas = $d['v'] ?? [];
+        usort($ventas, fn($a, $b) => $a['id'] <=> $b['id']);
+        foreach ($ventas as $v) {
+            $n = (int) $v['huevos'];
+            $antiguos = $v['antiguedad'] !== 'recientes';
+            if ($v['origen'] === '' || $v['origen'] === null) {
+                stock_tomar_mezcla($pool, $n, $antiguos);
+                continue;
+            }
+            $o = $v['origen'];
+            $falta = stock_tomar($pool[$o], $n, $antiguos);
+            if (!empty($v['candidata'])) $corto = $falta;
+            stock_tomar($pool[$o === 'propios' ? 'recibidos' : 'propios'], $falta, $antiguos);
+        }
+    }
+    foreach (ORIGENES as $o) $pool[$o] = array_values($pool[$o]);
+    return ['pool' => $pool, 'corto' => $corto];
+}
+
+/** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */
+function stock_lotes(): array
+{
+    $lotes = [];
+    foreach (stock_simular()['pool'] as $o => $monton) {
+        foreach ($monton as [$f, $n]) $lotes[] = ['fecha' => $f, 'huevos' => $n, 'origen' => $o];
+    }
+    usort($lotes, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: strcmp($b['origen'], $a['origen']));
+    return $lotes;
+}
+
+/** Fecha del huevo más antiguo que queda en stock (de cualquier origen). null si no queda stock. */
+function stock_desde(): ?string
+{
+    return stock_lotes()[0]['fecha'] ?? null;
+}
+
+/** Huevos en stock hoy por origen: ['propios' => n, 'recibidos' => n]. */
+function stock_por_origen(): array
+{
+    $r = [];
+    foreach (stock_simular()['pool'] as $o => $monton) $r[$o] = array_sum(array_column($monton, 1));
+    return $r;
+}
+
+/**
+ * Antes de guardar una salida con origen y sin «completar»: si su origen no tiene bastantes huevos
+ * (teniendo en cuenta las demás salidas), responde 409 con cuántos hay.
+ */
+function comprobar_origen(array $salida, bool $completar): void
+{
+    if ($completar || ($salida['origen'] ?? '') === '') return;
+    $corto = stock_simular(null, $salida)['corto'];
+    if ($corto <= 0) return;
+    $hay = (int) $salida['huevos'] - $corto;
+    $o = $salida['origen'];
+    $otro = $o === 'propios' ? 'recibidos' : 'propios';
+    $nombre = $hay === 1 ? 'huevo ' . ($o === 'propios' ? 'propio' : 'recibido') : "huevos $o";
+    error_json(($hay ? "Solo hay $hay $nombre" : "No hay huevos $o")
+        . " para esa salida. Baja la cantidad, cambia el origen o marca «Completar con huevos {$otro}».", 409);
+}

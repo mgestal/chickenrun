@@ -368,6 +368,7 @@ async function extrasDia(fecha, tipo) {
  *  dia: abierto desde el calendario (fecha fija y lo anotado ese día). reg: uno propio para corregirlo o borrarlo. */
 async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
   const [info, extra] = await Promise.all([api('autoconsumo.php'), dia ? extrasDia(fecha, 'autoconsumo') : null]);
+  let bloqueaOrigen = false;
   abrirDialogo({
     titulo: reg ? 'Corregir autoconsumo' : dia ? tituloDia(fecha) : '🍳 Huevos para casa',
     tono: 'venta',
@@ -381,6 +382,9 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
           <button type="button" class="btn" data-paso="1" aria-label="Uno más">+</button>
         </div>
       </label>
+      ${campoOrigen(reg ? { antiguedad: reg.antiguedad, origen: reg.origen, completar: !!reg.completar }
+        : { antiguedad: 'recientes', origen: 'propios', completar: false })}
+      <p class="aviso-linea" data-stock></p>
       <label>Observaciones
         <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: para qué, algún huevo roto…">${esc(reg?.nota ?? '')}</textarea></label>
       <p class="pequeno suave">Ahora hay <strong>${info.stock}</strong> huevos en stock${info.hoy ? ` · hoy ya se han apuntado ${info.hoy} para casa` : ''}.
@@ -388,22 +392,27 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
       ${reg?.autor ? `<p class="pequeno suave">Apuntado por ${esc(reg.autor_emoji)} ${esc(reg.autor)}.</p>` : ''}`,
     alAbrir(form, dlg) {
       extra?.alAbrir(form, dlg);
+      const actualizar = () => {
+        const c = comprobarOrigen(form, parseInt(form.huevos.value, 10) || 0, info.por_origen, reg);
+        bloqueaOrigen = c.bloquea;
+        $('[data-stock]', form).textContent = c.texto;
+      };
       $$('[data-paso]', form).forEach((b) => b.addEventListener('click', () => {
         form.huevos.value = Math.max(1, (parseInt(form.huevos.value, 10) || 0) + Number(b.dataset.paso));
+        actualizar();
       }));
+      form.addEventListener('input', actualizar);
+      form.addEventListener('change', actualizar);
+      actualizar();
     },
     async guardar(form) {
       const huevos = parseInt(form.huevos.value, 10);
       if (!(huevos > 0)) throw new ErrorApi('Indica al menos 1 huevo');
-      if (reg) {
-        const r = await api('autoconsumo.php', { method: 'PUT', body: { id: reg.id, fecha: form.fecha.value, huevos, nota: form.nota.value } });
-        aviso(`Autoconsumo corregido · quedan ${r.stock} en stock`);
-        refrescar();
-        return;
-      }
-      const r = await api('autoconsumo.php', { method: 'POST', body: { fecha: form.fecha.value, huevos, nota: form.nota.value } });
-      aviso(`🍳 ${huevos} ${huevos === 1 ? 'huevo' : 'huevos'} para casa · quedan ${r.stock} en stock`);
-      refrescar();
+      if (bloqueaOrigen) throw new ErrorApi($('[data-stock]', form).textContent.replace(/^⚠️ /, ''));
+      const origen = { antiguedad: form.antiguedad.value, origen: form.origen.value, completar: form.completar.checked };
+      try {
+        return await guardarAutoconsumo(form, huevos, origen);
+      } catch (e) { avisoOrigenServidor(form, e); throw e; }
     },
     borrar: reg ? async () => {
       const r = await api(`autoconsumo.php?id=${reg.id}`, { method: 'DELETE' });
@@ -411,6 +420,18 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
       refrescar();
     } : null,
   });
+
+  async function guardarAutoconsumo(form, huevos, origen) {
+    if (reg) {
+      const r = await api('autoconsumo.php', { method: 'PUT', body: { id: reg.id, fecha: form.fecha.value, huevos, nota: form.nota.value, ...origen } });
+      aviso(`Autoconsumo corregido · quedan ${r.stock} en stock`);
+      refrescar();
+      return;
+    }
+    const r = await api('autoconsumo.php', { method: 'POST', body: { fecha: form.fecha.value, huevos, nota: form.nota.value, ...origen } });
+    aviso(`🍳 ${huevos} ${huevos === 1 ? 'huevo' : 'huevos'} para casa · quedan ${r.stock} en stock`);
+    refrescar();
+  }
 }
 
 async function dialogoPuesta(fecha = hoy(), dia = false, r = null) {
@@ -702,12 +723,59 @@ async function dialogoEntrada(e = null, fecha = null, dia = false) {
   });
 }
 
+// ---------------------------------------------------------------- Antigüedad y origen de una salida
+/** Fila «Antigüedad · Origen» bajo la cantidad, y la casilla «Completar» (visible si falta stock del origen). */
+function campoOrigen({ antiguedad, origen, completar }) {
+  const opc = (lista, sel) => lista.map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${t}</option>`).join('');
+  return `
+      <div class="fila-origen">
+        <label>Antigüedad <select name="antiguedad">${opc([['antiguos', 'Más antiguos'], ['recientes', 'Más recientes']], antiguedad)}</select></label>
+        <label>Origen <select name="origen">${opc([['propios', 'Propios'], ['recibidos', 'Recibidos'],
+          ...(origen === '' ? [['', 'Cualquiera']] : [])], origen)}</select></label>
+      </div>
+      <label class="check" data-completar ${completar ? '' : 'hidden'}><input type="checkbox" name="completar" ${completar ? 'checked' : ''}>
+        <span>Si no hay bastantes, completar con huevos <b data-otro>${origen === 'recibidos' ? 'propios' : 'recibidos'}</b></span></label>`;
+}
+
+/**
+ * Comprueba la cantidad contra el stock del origen elegido (por: {propios, recibidos} de hoy; previo: la salida
+ * que se edita, cuyos huevos vuelven al stock). Muestra la casilla «Completar» si faltan y devuelve
+ * {texto, bloquea}: el aviso para la ventana y si no se puede guardar.
+ */
+function comprobarOrigen(form, h, por, previo = null) {
+  const o = form.origen.value;
+  const otro = o === 'recibidos' ? 'propios' : 'recibidos';
+  const devuelve = (k) => (previo && (previo.origen === k || previo.origen === '') && previo.fecha <= hoy() ? previo.huevos : 0);
+  const total = por.propios + por.recibidos + (previo && previo.fecha <= hoy() ? previo.huevos : 0);
+  $('[data-otro]', form).textContent = otro;
+  if (o === '') return { texto: `Stock disponible: ${huevosTxt(total)} (${docenas(Math.max(0, total))})`, bloquea: false };
+  const hay = Math.max(0, por[o] + devuelve(o));
+  const nombre = o === 'propios' ? 'propios' : 'recibidos';
+  const falta = h > hay;
+  const comp = $('[data-completar]', form);
+  if (falta) comp.hidden = false;
+  else if (!form.completar.checked) comp.hidden = true;
+  const err = form.closest('dialog')?.querySelector('.error');
+  if (err && (!falta || form.completar.checked)) err.textContent = '';   // el aviso anterior ya no vale
+  if (!falta) return { texto: `Huevos ${nombre} disponibles: ${huevosTxt(hay)} (${docenas(hay)})`, bloquea: false };
+  if (form.completar.checked) {
+    return { texto: h > total ? `⚠️ Solo hay ${huevosTxt(Math.max(0, total))} en stock entre los dos orígenes.`
+      : `Hay ${huevosTxt(hay)} ${nombre}; el resto (${h - hay}) saldrá de los ${otro}.`, bloquea: false };
+  }
+  return { texto: `⚠️ ${hay ? `Solo hay ${huevosTxt(hay)} ${nombre}` : `No hay huevos ${nombre}`}. Baja la cantidad, cambia el origen o marca «completar».`, bloquea: true };
+}
+
+/** Si el servidor dice que falta stock del origen (409), enseña la casilla «Completar». */
+function avisoOrigenServidor(form, e) {
+  if (e instanceof ErrorApi && e.status === 409 && /Completar con huevos/.test(e.message)) $('[data-completar]', form).hidden = false;
+}
+
 // ---------------------------------------------------------------- Venta
 // Con `pedido`, la venta entrega ese encargo: comprador y cantidad vienen del encargo.
 // `modo` ('regalo' | 'autoconsumo') abre el mismo formulario ya preparado: regalo = gratis a un comprador normal;
 // autoconsumo = al comprador de autoconsumo (si no existe, se crea).
 async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null) {
-  const [, , resumen, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=resumen'),
+  const [, , stockHoy, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=stock'),
     dia ? extrasDia(fecha, modo === 'regalo' ? 'regalo' : 'venta') : null]);
   // Tipo de salida: la casilla «Gratis» solo aparece en los regalos; una venta nunca es gratis y el autoconsumo, siempre.
   const tipo = modo ?? (v ? (v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta') : 'venta');
@@ -723,7 +791,9 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
     : modo === 'autoconsumo' ? comps.find((c) => c.autoconsumo).id
     : (ultimoNormal ?? comps.find(normal) ?? comps[0])?.id;   // venta o regalo: el último comprador normal (no autoconsumo)
   const precioIni = v ? v.precio_docena_cent : (comps.find((c) => c.id === compSel)?.precio_docena_cent ?? +estado.ajustes.precio_min_cent);
-  const disponible = resumen.stock + (v ? v.huevos : 0);
+  const origenIni = v ? { antiguedad: v.antiguedad, origen: v.origen, completar: !!v.completar }
+    : { antiguedad: tipo === 'autoconsumo' ? 'recientes' : 'antiguos', origen: 'propios', completar: false };
+  let bloqueaOrigen = false;
 
   abrirDialogo({
     titulo: dia ? tituloDia(fecha) : v ? 'Editar salida' : pedido ? `Entregar encargo de ${pedido.comprador}`
@@ -745,6 +815,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         <p class="pequeno suave">El precio elegido abajo será su precio por defecto.</p>
       </div>
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : 12)}</label>
+      ${campoOrigen(origenIni)}
       <label data-precio>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
       <label class="check" data-gratis><input type="checkbox" name="gratis" ${tipo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
       <label>Observaciones
@@ -767,9 +838,9 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         const total = gratis ? 0 : Math.round(h * Number(form.precio.value) / 12);
         $('[data-cant]', form).textContent = h > 0 ? `${huevosTxt(h)} · ${docenas(h)}` : '—';
         $('[data-total]', form).textContent = auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
-        $('[data-stock]', form).textContent = h > disponible
-          ? `⚠️ Solo hay ${huevosTxt(Math.max(0, disponible))} en stock.`
-          : `Stock disponible: ${huevosTxt(disponible)} (${docenas(Math.max(0, disponible))})`;
+        const c = comprobarOrigen(form, h, stockHoy.por_origen, v);
+        bloqueaOrigen = c.bloquea;
+        $('[data-stock]', form).textContent = c.texto;
       };
       const cambioComprador = () => {
         const nuevo = form.comprador.value === 'nuevo';
@@ -789,6 +860,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
     async guardar(form) {
       const huevos = leerCantidad(form);
       if (huevos <= 0) throw new ErrorApi('Indica una cantidad mayor que cero');
+      if (bloqueaOrigen) throw new ErrorApi($('[data-stock]', form).textContent.replace(/^⚠️ /, ''));
       const precio = Number(form.precio.value);
       let compradorId = form.comprador.value;
       if (compradorId === 'nuevo') {
@@ -811,10 +883,15 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         precio_docena_cent: precio,
         gratis: form.gratis.checked,
         nota: form.nota.value,
+        antiguedad: form.antiguedad.value,
+        origen: form.origen.value,
+        completar: form.completar.checked,
       };
       if (pedido) body.pedido_id = pedido.id;
-      if (v) await api('ventas.php', { method: 'PUT', body: { ...body, id: v.id } });
-      else await api('ventas.php', { method: 'POST', body });
+      try {
+        if (v) await api('ventas.php', { method: 'PUT', body: { ...body, id: v.id } });
+        else await api('ventas.php', { method: 'POST', body });
+      } catch (e) { avisoOrigenServidor(form, e); throw e; }
       estado.ultimoComprador = Number(compradorId);
       const auto = !!estado.compradores.find((c) => c.id === Number(compradorId))?.autoconsumo;
       aviso(v ? 'Salida actualizada' : pedido ? '📋 Encargo entregado' : auto ? '🍳 Autoconsumo guardado' : body.gratis ? '🎁 Regalo guardado' : 'Venta guardada');
@@ -1042,7 +1119,7 @@ function filaVenta(v) {
     <li class="fila pulsable" data-accion="editar-venta" data-id="${v.id}" tabindex="0" role="button">
       <div class="princ">
         <strong>${esc(v.comprador)}</strong>
-        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
+        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${v.origen === 'recibidos' ? ' · 🔵 recibidos' : ''}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
       </div>
       <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>
     </li>`;
@@ -1190,53 +1267,64 @@ function htmlAdivinos(a) {
 
 // ---------------------------------------------------------------- Stock en hueveras
 /**
- * Vista gráfica del stock (al pulsar la tarjeta Stock de Inicio): una huevera cerrada de 12 por cada
- * docena (tapa con 2 filas de 6), en una sola columna, con los huevos más antiguos arriba; los que no llegan
- * a docena, en un cartón de 6 columnas × 2 filas que se llena por filas (hasta completar la primera no se pasa
- * a la segunda), con la fecha del primer huevo de cada fila a su izquierda y la del último huevo bajo su columna.
- * Dentro de cada huevera y del cartón, los más antiguos van a la izquierda.
- * El orden sale de `informes.php?tipo=stock` (`lotes`: huevos por día de entrada, suponiendo que siempre
- * salen primero los más viejos).
+ * Vista gráfica del stock (al pulsar la tarjeta Stock de Inicio), separada por origen: primero los huevos
+ * propios (hueveras amarillas) y después los recibidos (hueveras azules). En cada bloque, una huevera
+ * cerrada de 12 por cada docena (tapa con 2 filas de 6), en una sola columna, con los más antiguos arriba;
+ * los que no llegan a docena, en un cartón de 6 columnas × 2 filas que se llena por filas, con la fecha del
+ * primer huevo de cada fila a su izquierda y la del último huevo bajo su columna. Dentro de cada huevera y
+ * del cartón, los más antiguos van a la izquierda. Bajo cada huevera, el día de puesta (o de recibido) de su
+ * primer y su último huevo. Los lotes salen de `informes.php?tipo=stock` (stock_lib.php: cada salida se lleva
+ * los más antiguos o los más recientes de su origen).
  */
 async function abrirStock() {
   const r = await api('informes.php?tipo=stock');
-  const fechas = r.lotes.flatMap((l) => Array(l.huevos).fill(l.fecha));   // un elemento por huevo, del más viejo al más nuevo
-  const n = fechas.length;
-  const nDoc = Math.floor(n / 12);
-  const sueltos = fechas.slice(nDoc * 12);
   const corta = (f) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const edad = (f) => { const d = Math.round((deIso(r.fecha) - deIso(f)) / 864e5); return d > 0 ? `hace ${fmtDias(d)}` : 'de hoy'; };
-  // Fechas de un grupo ordenado de huevos: «3 dic» o «3 dic → 6 dic».
   const fechasTxt = (g) => (g[0] === g[g.length - 1] ? corta(g[0]) : `${corta(g[0])} → ${corta(g[g.length - 1])}`);
-  // Desglose por día, para el title: «3 dic: 5 · 4 dic: 7».
   const desglose = (g) => Object.entries(g.reduce((a, f) => { a[f] = (a[f] || 0) + 1; return a; }, {}))
     .map(([f, k]) => `${corta(f)}: ${k}`).join(' · ');
   const fechasExtremos = (g) => `<span>${esc(corta(g[0]))}</span>${g[0] !== g[g.length - 1] ? `<span>→ ${esc(corta(g[g.length - 1]))}</span>` : ''}`;
+  const docTxt = (n) => (n === 1 ? '1 docena' : `${fmtNum(n)} docenas`);
+  const sueltosTxt = (n) => (n === 1 ? '1 suelto' : `${n} sueltos`);
 
-  const hueveras = Array.from({ length: nDoc }, (_, i) => {
-    const g = fechas.slice(i * 12, i * 12 + 12);
+  /** Bloque de un origen: sus hueveras y su cartón de sueltos. */
+  const bloque = (origen) => {
+    const fechas = r.lotes.filter((l) => l.origen === origen).flatMap((l) => Array(l.huevos).fill(l.fecha));
+    const nDoc = Math.floor(fechas.length / 12);
+    const sueltos = fechas.slice(nDoc * 12);
+    const nombre = origen === 'propios' ? 'propios' : 'recibidos';
+    const hueveras = Array.from({ length: nDoc }, (_, i) => {
+      const g = fechas.slice(i * 12, i * 12 + 12);
+      return `
+        <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}">
+          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b></span>
+          <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
+        </li>`;
+    }).join('');
+    // Cartón de 6 columnas × 2 filas, lleno por filas: el huevo i va en la fila ⌊i/6⌋ y la columna i mod 6.
+    // Rejilla: columna 1 = fecha de inicio de cada fila; columnas 2-7 = celdas; fila 3 = fecha del último huevo.
+    const celdas = Array.from({ length: 12 }, (_, i) => {
+      const pos = `grid-row:${Math.floor(i / 6) + 1};grid-column:${(i % 6) + 2}`;
+      return i < sueltos.length
+        ? `<span class="celda" style="${pos}"><span class="huevo" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))})"></span></span>`
+        : `<span class="celda" style="${pos}"></span>`;
+    }).join('');
+    const inicioFila = [0, 6].filter((i) => i < sueltos.length)
+      .map((i) => `<span class="carton-fecha" style="grid-row:${i / 6 + 1}">${esc(corta(sueltos[i]))}</span>`).join('');
+    const u = sueltos.length - 1;
+    const ultimo = u >= 0 ? `<span class="carton-ultimo" style="grid-column:${(u % 6) + 2}">▲<br>${esc(corta(sueltos[u]))}</span>` : '';
     return `
-      <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1}: 12 huevos, ${esc(fechasTxt(g))}">
-        <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b></span>
-        <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
-      </li>`;
-  }).join('');
+      <section class="sg-bloque ${origen}">
+        <h3>${origen === 'propios' ? '🥚 Huevos propios' : '🔵 Huevos recibidos'} · ${huevosTxt(fechas.length)}</h3>
+        <p class="pequeno suave">${docTxt(nDoc)} + ${sueltosTxt(sueltos.length)}${fechas.length ? ` · el más antiguo, del ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))})` : ''}</p>
+        ${nDoc ? `<ol class="hueveras">${hueveras}</ol>` : ''}
+        ${sueltos.length ? `<div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} ${nombre} sueltos: ${esc(fechasTxt(sueltos))}">
+          <span class="carton-fondo" aria-hidden="true"></span>${inicioFila}${celdas}${ultimo}</div>` : ''}
+      </section>`;
+  };
 
-  // Cartón de 6 columnas × 2 filas, lleno por filas: el huevo i va en la fila ⌊i/6⌋ y la columna i mod 6.
-  // Rejilla: columna 1 = fecha de inicio de cada fila; columnas 2-7 = celdas; fila 3 = fecha del último huevo.
-  const celdas = Array.from({ length: 12 }, (_, i) => {
-    const pos = `grid-row:${Math.floor(i / 6) + 1};grid-column:${(i % 6) + 2}`;
-    return i < sueltos.length
-      ? `<span class="celda" style="${pos}"><span class="huevo" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))})"></span></span>`
-      : `<span class="celda" style="${pos}"></span>`;
-  }).join('');
-  const inicioFila = [0, 6].filter((i) => i < sueltos.length)
-    .map((i) => `<span class="carton-fecha" style="grid-row:${i / 6 + 1}">${esc(corta(sueltos[i]))}</span>`).join('');
-  const u = sueltos.length - 1;
-  const ultimo = u >= 0
-    ? `<span class="carton-ultimo" style="grid-column:${(u % 6) + 2}">▲<br>${esc(corta(sueltos[u]))}</span>` : '';
-  const carton = `<span class="carton-fondo" aria-hidden="true"></span>${inicioFila}${celdas}${ultimo}`;
-
+  const n = r.por_origen.propios + r.por_origen.recibidos;
+  const nDocTotal = Math.floor(r.por_origen.propios / 12) + Math.floor(r.por_origen.recibidos / 12);
   const dlg = document.createElement('dialog');
   dlg.className = 'stock-graf';
   dlg.innerHTML = `
@@ -1244,18 +1332,16 @@ async function abrirStock() {
       <div>
         <h2>Stock: ${huevosTxt(r.stock)}</h2>
         <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
-          : `${nDoc === 1 ? '1 docena' : `${fmtNum(nDoc)} docenas`} + ${sueltos.length === 1 ? '1 suelto' : `${sueltos.length} sueltos`}`}</p>
+          : `${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
       </div>
       <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button>
     </div>
     <div class="sg-cuerpo">
-      ${n ? `<p class="sg-marca">▲ Más antiguos · ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))}) · salen primero</p>` : ''}
-      <h3>Docenas · ${nDoc === 1 ? '1 huevera' : `${fmtNum(nDoc)} hueveras`}</h3>
-      ${nDoc ? `<ol class="hueveras">${hueveras}</ol>` : '<p class="pequeno suave">Todavía no hay ninguna docena completa.</p>'}
-      <h3>Sueltos · ${sueltos.length} en el cartón</h3>
-      <div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} sueltos${sueltos.length ? `: ${esc(fechasTxt(sueltos))}` : ''}">${carton}</div>
-      ${n ? '<p class="sg-marca nuevos">▼ Más nuevos</p>' : ''}
-      <p class="pequeno suave">Suponiendo que siempre salen primero los más viejos: de arriba abajo y, en cada huevera y en cada fila del cartón, de izquierda a derecha.</p>
+      ${n ? `<p class="sg-marca">▲ Más antiguos arriba y a la izquierda</p>` : '<p class="pequeno suave">No queda ningún huevo en stock.</p>'}
+      ${r.por_origen.propios ? bloque('propios') : ''}
+      ${r.por_origen.recibidos ? bloque('recibidos') : ''}
+      <p class="pequeno suave">Cada salida se lleva los huevos más antiguos o los más recientes de su origen, según se eligió al apuntarla.
+        Bajo cada huevera, el día de puesta (o de recibido) de su primer y su último huevo.</p>
     </div>`;
   document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());

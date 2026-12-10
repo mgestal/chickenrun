@@ -604,6 +604,18 @@ dialog.stock-graf:not([open]) { display: none; }
   white-space: nowrap; font-variant-numeric: tabular-nums; }
 .carton-ultimo { grid-row: 3; margin-top: 8px; justify-self: center; text-align: center; font-size: .72rem; line-height: 1.15;
   color: var(--tinta-suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Huevos recibidos: hueveras y cartón en azul (--c-entrada). */
+.sg-bloque { display: flex; flex-direction: column; gap: .5rem; }
+.sg-bloque + .sg-bloque { margin-top: .4rem; padding-top: .8rem; border-top: 1px dashed var(--borde); }
+.sg-bloque h3 { margin: 0; font-size: .95rem; color: var(--tinta); text-transform: none; letter-spacing: 0; }
+.sg-bloque.recibidos h3 { color: var(--c-entrada); }
+.sg-bloque.recibidos .huevera-tapa { border-color: #8FB3DA; background: linear-gradient(180deg, #E4F0FC 0, #C9DFF6 55%, #A9C9EC 100%);
+  box-shadow: 0 3px 0 #8FB3DA, 0 5px 8px rgba(26, 58, 100, .16); }
+.sg-bloque.recibidos .huevera-tapa::after { background: #9DBDE2; }
+.sg-bloque.recibidos .huevera-tapa b { background: var(--c-entrada); }
+.sg-bloque.recibidos .carton-fondo { background: #C9DCF0; border-color: #8FB3DA; }
+.sg-bloque.recibidos .carton .celda { background: radial-gradient(circle at 50% 55%, #7F9EC2 0, #A4BEDC 45%, #B8CDE6 60%, transparent 62%); }
+.fila-origen { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .carton .celda { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative; }
 .carton .celda { background: radial-gradient(circle at 50% 55%, #A89C8A 0, #C3B8A6 45%, #CEC4B3 60%, transparent 62%); }
 .carton .huevo { width: 58%; height: 68%; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;

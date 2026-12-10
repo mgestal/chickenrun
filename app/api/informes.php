@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
+require __DIR__ . '/stock_lib.php';
 $yo = requerir_sesion();
 // resumen, stock y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
 if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario'], true) && !$yo['admin']) {
@@ -37,34 +38,7 @@ function stock(?string $hasta = null): int
                          - COALESCE((SELECT SUM(huevos) FROM ventas WHERE fecha <= ?), 0)', [$h, $h, $h]);
 }
 
-/**
- * Huevos que quedan en stock agrupados por día de entrada, del más antiguo al más nuevo
- * ([{fecha, huevos}]), suponiendo que todas las salidas (ventas, regalos y autoconsumo) se llevan
- * siempre los más viejos. Cuenta lo mismo que stock(): hasta hoy. Vacío si no queda stock.
- */
-function stock_lotes(): array
-{
-    $h = date('Y-m-d');
-    $salidas = escalar('SELECT COALESCE(SUM(huevos), 0) FROM ventas WHERE fecha <= ?', [$h]);
-    $st = db()->prepare('SELECT fecha, SUM(h) FROM (SELECT fecha, huevos AS h FROM puestas WHERE fecha <= ?
-                                                    UNION ALL SELECT fecha, huevos FROM entradas WHERE fecha <= ?)
-                         GROUP BY fecha ORDER BY fecha');
-    $st->execute([$h, $h]);
-    $lotes = [];
-    foreach ($st->fetchAll(PDO::FETCH_NUM) as [$fecha, $n]) {
-        $n = (int) $n;
-        $quitar = min($n, $salidas);   // lo que ya ha salido se descuenta de los días más antiguos
-        $salidas -= $quitar;
-        if ($n - $quitar > 0) $lotes[] = ['fecha' => $fecha, 'huevos' => $n - $quitar];
-    }
-    return $lotes;
-}
-
-/** Fecha del huevo más antiguo que queda en stock (ver stock_lotes). null si no queda stock. */
-function stock_desde(): ?string
-{
-    return stock_lotes()[0]['fecha'] ?? null;
-}
+// stock_lotes() y stock_desde(): stock_lib.php (cada salida se lleva los huevos más antiguos o más recientes de su origen).
 
 $sumaPuestas  = 'SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?';
 $sumaEntradas = 'SELECT COALESCE(SUM(huevos), 0) FROM entradas WHERE fecha BETWEEN ? AND ?';
@@ -85,7 +59,10 @@ switch ($_GET['tipo'] ?? '') {
         ]);
 
     case 'stock':   // para la vista gráfica del stock (hueveras)
-        responder(['stock' => stock(), 'lotes' => stock_lotes(), 'fecha' => date('Y-m-d')]);
+        $lotes = stock_lotes();   // [{fecha, huevos, origen}]
+        $por = ['propios' => 0, 'recibidos' => 0];
+        foreach ($lotes as $l) $por[$l['origen']] += $l['huevos'];
+        responder(['stock' => stock(), 'lotes' => $lotes, 'por_origen' => $por, 'fecha' => date('Y-m-d')]);
 
     case 'calendario':
         [$desde, $hasta] = rango();

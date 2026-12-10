@@ -3,12 +3,15 @@
 // marcado como autoconsumo. El resto de ventas siguen siendo solo de administradores (ventas.php).
 // GET → {stock, hoy}  (hoy: huevos de autoconsumo apuntados hoy)
 // GET ?fecha=AAAA-MM-DD → además `dia`: los autoconsumos de ese día con autor y `propio` (se puede corregir)
-// POST {fecha, huevos, nota?} → {ok, huevos, stock}   (nota: observaciones, hasta 300 caracteres)
+// POST {fecha, huevos, nota?, antiguedad?, origen?, completar?} → {ok, huevos, stock}   (nota: observaciones, hasta 300 caracteres;
+//   antiguedad/origen/completar: qué huevos se lleva, ver stock_lib.php; por defecto los más recientes de los propios)
+// GET → también `por_origen` {propios, recibidos}: el stock de hoy de cada origen.
 // PUT {id, fecha, huevos, nota?} y DELETE ?id: cada persona solo los suyos (los administradores, cualquiera).
 //   No se tocan los que entregan un encargo: eso se hace desde Salidas.
 // Si no hay ningún comprador de autoconsumo, se crea («Autoconsumo», o «Casa» si ese nombre ya está usado).
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
+require __DIR__ . '/stock_lib.php';
 $yo = requerir_sesion();
 
 function comprador_autoconsumo(bool $crear): ?int
@@ -56,10 +59,10 @@ switch (metodo()) {
             $st->execute([$c, date('Y-m-d')]);
             $hoy = (int) $st->fetchColumn();
         }
-        $r = ['stock' => stock_hoy(), 'hoy' => $hoy];
+        $r = ['stock' => stock_hoy(), 'hoy' => $hoy, 'por_origen' => stock_por_origen()];
         if (isset($_GET['fecha'])) {
             $f = validar_fecha($_GET['fecha']);
-            $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.nota, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji,
+            $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.nota, v.antiguedad, v.origen, v.completar, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji,
                                         EXISTS(SELECT 1 FROM pedidos p WHERE p.venta_id = v.id) AS encargo
                                  FROM ventas v JOIN compradores c ON c.id = v.comprador_id
                                  LEFT JOIN usuarios u ON u.id = v.usuario_id
@@ -67,6 +70,7 @@ switch (metodo()) {
             $st->execute([$f]);
             $r['dia'] = array_map(fn($x) => [
                 'id' => (int) $x['id'], 'fecha' => $x['fecha'], 'huevos' => (int) $x['huevos'], 'nota' => $x['nota'],
+                'antiguedad' => $x['antiguedad'], 'origen' => $x['origen'], 'completar' => (int) $x['completar'],
                 'autor' => $x['autor'], 'autor_emoji' => $x['autor_emoji'],
                 'propio' => !$x['encargo'] && ($yo['admin'] || (int) $x['usuario_id'] === (int) $yo['id']),
             ], $st->fetchAll(PDO::FETCH_ASSOC));
@@ -79,10 +83,13 @@ switch (metodo()) {
         if ($fecha > date('Y-m-d')) error_json('No se pueden apuntar huevos en días futuros');
         $huevos = validar_entero($d['huevos'] ?? null, 'huevos', 1, 1000);
         $nota = validar_texto($d['nota'] ?? '', 'nota', 300, false);
+        [$ant, $ori, $comp] = leer_origen($d, ['recientes', 'propios']);
+        comprobar_origen(['fecha' => $fecha, 'huevos' => $huevos, 'antiguedad' => $ant, 'origen' => $ori], (bool) $comp);
         db()->beginTransaction();
         $c = comprador_autoconsumo(true);
-        db()->prepare('INSERT INTO ventas(fecha, comprador_id, huevos, precio_docena_cent, gratis, pagado, total_cent, nota, usuario_id)
-                       VALUES (?, ?, ?, 0, 1, 1, 0, ?, ?)')->execute([$fecha, $c, $huevos, $nota, $yo['id']]);
+        db()->prepare('INSERT INTO ventas(fecha, comprador_id, huevos, precio_docena_cent, gratis, pagado, total_cent, nota,
+                                          antiguedad, origen, completar, usuario_id)
+                       VALUES (?, ?, ?, 0, 1, 1, 0, ?, ?, ?, ?, ?)')->execute([$fecha, $c, $huevos, $nota, $ant, $ori, $comp, $yo['id']]);
         db()->commit();
         responder(['ok' => true, 'huevos' => $huevos, 'stock' => stock_hoy()], 201);
 
@@ -93,8 +100,11 @@ switch (metodo()) {
         if ($fecha > date('Y-m-d')) error_json('No se pueden apuntar huevos en días futuros');
         $huevos = validar_entero($d['huevos'] ?? null, 'huevos', 1, 1000);
         $nota = validar_texto($d['nota'] ?? '', 'nota', 300, false);
+        [$ant, $ori, $comp] = leer_origen($d, ['recientes', 'propios']);
         autoconsumo_editable($id, $yo);
-        db()->prepare('UPDATE ventas SET fecha = ?, huevos = ?, nota = ? WHERE id = ?')->execute([$fecha, $huevos, $nota, $id]);
+        comprobar_origen(['id' => $id, 'fecha' => $fecha, 'huevos' => $huevos, 'antiguedad' => $ant, 'origen' => $ori], (bool) $comp);
+        db()->prepare('UPDATE ventas SET fecha = ?, huevos = ?, nota = ?, antiguedad = ?, origen = ?, completar = ? WHERE id = ?')
+            ->execute([$fecha, $huevos, $nota, $ant, $ori, $comp, $id]);
         responder(['ok' => true, 'stock' => stock_hoy()]);
 
     case 'DELETE':
