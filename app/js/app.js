@@ -1265,6 +1265,9 @@ function htmlAdivinos(a) {
  * del cartón, los más antiguos van a la izquierda. Bajo cada huevera, el día de puesta (o de recibido) de su
  * primer y su último huevo. Los lotes salen de `informes.php?tipo=stock` (stock_lib.php: cada salida se lleva
  * los más antiguos o los más recientes de su origen).
+ * Recibidos: cada lote (día de recepción) llena sus propias hueveras, más pequeñas y de 2 en 2, para que
+ * cada una lleve la fecha en que se recibió; lo que no llega a docena de cada lote va suelto al cartón
+ * (sin juntar sueltos de días distintos en una huevera). Con más de 12 sueltos hay varios cartones.
  */
 async function abrirStock() {
   const r = await api('informes.php?tipo=stock');
@@ -1277,21 +1280,9 @@ async function abrirStock() {
   const docTxt = (n) => (n === 1 ? '1 docena' : `${fmtNum(n)} docenas`);
   const sueltosTxt = (n) => (n === 1 ? '1 suelto' : `${n} sueltos`);
 
-  /** Bloque de un origen: sus hueveras y su cartón de sueltos. */
-  const bloque = (origen) => {
-    const fechas = r.lotes.filter((l) => l.origen === origen).flatMap((l) => Array(l.huevos).fill(l.fecha));
-    const nDoc = Math.floor(fechas.length / 12);
-    const sueltos = fechas.slice(nDoc * 12);
-    const nombre = origen === 'propios' ? 'propios' : 'recibidos';
-    const hueveras = Array.from({ length: nDoc }, (_, i) => {
-      const g = fechas.slice(i * 12, i * 12 + 12);
-      return `
-        <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}">
-          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b></span>
-          <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
-        </li>`;
-    }).join('');
-    // Cartón de 6 columnas × 2 filas, lleno por filas: el huevo i va en la fila ⌊i/6⌋ y la columna i mod 6.
+  /** Cartón de 6 × 2 con hasta 12 sueltos (los más antiguos, primero). */
+  const carton = (sueltos, nombre) => {
+    // Lleno por filas: el huevo i va en la fila ⌊i/6⌋ y la columna i mod 6.
     // Rejilla: columna 1 = fecha de inicio de cada fila; columnas 2-7 = celdas; fila 3 = fecha del último huevo.
     const celdas = Array.from({ length: 12 }, (_, i) => {
       const pos = `grid-row:${Math.floor(i / 6) + 1};grid-column:${(i % 6) + 2}`;
@@ -1302,19 +1293,48 @@ async function abrirStock() {
     const inicioFila = [0, 6].filter((i) => i < sueltos.length)
       .map((i) => `<span class="carton-fecha" style="grid-row:${i / 6 + 1}">${esc(corta(sueltos[i]))}</span>`).join('');
     const u = sueltos.length - 1;
-    const ultimo = u >= 0 ? `<span class="carton-ultimo" style="grid-column:${(u % 6) + 2}">▲<br>${esc(corta(sueltos[u]))}</span>` : '';
+    const ultimo = `<span class="carton-ultimo" style="grid-column:${(u % 6) + 2}">▲<br>${esc(corta(sueltos[u]))}</span>`;
+    return `<div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} ${nombre} sueltos: ${esc(fechasTxt(sueltos))}">
+          <span class="carton-fondo" aria-hidden="true"></span>${inicioFila}${celdas}${ultimo}</div>`;
+  };
+
+  /** Bloque de un origen: sus hueveras y su cartón (o cartones) de sueltos. */
+  const bloque = (origen) => {
+    const lotes = r.lotes.filter((l) => l.origen === origen);
+    const fechas = lotes.flatMap((l) => Array(l.huevos).fill(l.fecha));
+    const nombre = origen === 'propios' ? 'propios' : 'recibidos';
+    // Grupos de 12 para las hueveras y los sueltos que quedan.
+    let grupos = [];
+    let sueltos = [];
+    if (origen === 'recibidos') {
+      for (const l of lotes) {
+        const k = Math.floor(l.huevos / 12);
+        for (let i = 0; i < k; i++) grupos.push(Array(12).fill(l.fecha));
+        sueltos.push(...Array(l.huevos - k * 12).fill(l.fecha));
+      }
+    } else {
+      const nDoc = Math.floor(fechas.length / 12);
+      grupos = Array.from({ length: nDoc }, (_, i) => fechas.slice(i * 12, i * 12 + 12));
+      sueltos = fechas.slice(nDoc * 12);
+    }
+    const hueveras = grupos.map((g, i) => `
+        <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}">
+          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b></span>
+          <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
+        </li>`).join('');
+    const cartones = Array.from({ length: Math.ceil(sueltos.length / 12) }, (_, i) => carton(sueltos.slice(i * 12, i * 12 + 12), nombre)).join('');
     return `
       <section class="sg-bloque ${origen}">
         <h3>${origen === 'propios' ? '🥚 Huevos propios' : '🔵 Huevos recibidos'} · ${huevosTxt(fechas.length)}</h3>
-        <p class="pequeno suave">${docTxt(nDoc)} + ${sueltosTxt(sueltos.length)}${fechas.length ? ` · el más antiguo, del ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))})` : ''}</p>
-        ${nDoc ? `<ol class="hueveras">${hueveras}</ol>` : ''}
-        ${sueltos.length ? `<div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} ${nombre} sueltos: ${esc(fechasTxt(sueltos))}">
-          <span class="carton-fondo" aria-hidden="true"></span>${inicioFila}${celdas}${ultimo}</div>` : ''}
+        <p class="pequeno suave">${docTxt(grupos.length)} + ${sueltosTxt(sueltos.length)}${fechas.length ? ` · el más antiguo, del ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))})` : ''}</p>
+        ${grupos.length ? `<ol class="hueveras">${hueveras}</ol>` : ''}
+        ${cartones}
       </section>`;
   };
 
   const n = r.por_origen.propios + r.por_origen.recibidos;
-  const nDocTotal = Math.floor(r.por_origen.propios / 12) + Math.floor(r.por_origen.recibidos / 12);
+  const nDocTotal = Math.floor(r.por_origen.propios / 12)
+    + r.lotes.filter((l) => l.origen === 'recibidos').reduce((a, l) => a + Math.floor(l.huevos / 12), 0);
   const dlg = document.createElement('dialog');
   dlg.className = 'stock-graf';
   dlg.innerHTML = `
@@ -1331,7 +1351,8 @@ async function abrirStock() {
       ${r.por_origen.propios ? bloque('propios') : ''}
       ${r.por_origen.recibidos ? bloque('recibidos') : ''}
       <p class="pequeno suave">Cada salida se lleva los huevos más antiguos o los más recientes de su origen, según se eligió al apuntarla.
-        Bajo cada huevera, el día de puesta (o de recibido) de su primer y su último huevo.</p>
+        Bajo cada huevera, el día de puesta (o de recibido) de su primer y su último huevo. Los recibidos van en hueveras por día de recepción;
+        lo que no completa una docena de ese día va suelto al cartón.</p>
     </div>`;
   document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());

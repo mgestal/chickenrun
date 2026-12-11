@@ -610,6 +610,13 @@ dialog.stock-graf:not([open]) { display: none; }
   box-shadow: 0 3px 0 #8FB3DA, 0 5px 8px rgba(26, 58, 100, .16); }
 .sg-bloque.recibidos .huevera-tapa::after { background: #9DBDE2; }
 .sg-bloque.recibidos .huevera-tapa b { background: var(--c-entrada); }
+/* Recibidos: hueveras a la mitad de tamaño, de 2 en 2 */
+.sg-bloque.recibidos .hueveras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem .8rem; padding-top: 4px; }
+.sg-bloque.recibidos .huevera-tapa { height: 34px; padding: 2px .35rem; border-radius: 9px; }
+.sg-bloque.recibidos .huevera-tapa::after { left: 6px; right: 6px; }
+.sg-bloque.recibidos .huevera-tapa i { width: 9px; height: 11px; }
+.sg-bloque.recibidos .huevera-tapa b { top: -7px; left: -5px; min-width: 1.15rem; font-size: .62rem; padding: 0 .25rem; }
+.sg-bloque.recibidos .huevera .sg-fechas { font-size: .7rem; margin-top: .2rem; }
 .sg-bloque.recibidos .carton-fondo { background: #C9DCF0; border-color: #8FB3DA; }
 .sg-bloque.recibidos .carton .celda { background: radial-gradient(circle at 50% 55%, #7F9EC2 0, #A4BEDC 45%, #B8CDE6 60%, transparent 62%); }
 .fila-origen { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
