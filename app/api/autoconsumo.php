@@ -59,7 +59,7 @@ switch (metodo()) {
             $st->execute([$c, date('Y-m-d')]);
             $hoy = (int) $st->fetchColumn();
         }
-        $r = ['stock' => stock_hoy(), 'hoy' => $hoy, 'por_origen' => stock_por_origen()];
+        $r = ['stock' => stock_hoy(), 'hoy' => $hoy, 'por_origen' => stock_por_origen(), 'viejos' => stock_viejos()];
         if (isset($_GET['fecha'])) {
             $f = validar_fecha($_GET['fecha']);
             $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.nota, v.antiguedad, v.origen, v.completar, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji,

@@ -163,3 +163,22 @@ function comprobar_origen(array $salida, bool $completar): void
     error_json(($hay ? "Solo hay $hay $nombre" : "No hay huevos $o")
         . " para esa salida. Baja la cantidad, cambia el origen o marca «Completar con huevos {$otro}».", 409);
 }
+
+// Frescura (edad en días desde la puesta, o desde que se recibieron): 0-3 recién puestos, 4-9 extrafrescos,
+// 10-21 frescos, 22-28 consumir pronto, más de 28 pasados. Los grados completos están en app.js (FRESCURA).
+const FRESCURA_PRONTO = 22;
+const FRESCURA_PASADO = 29;
+
+/** Huevos viejos que quedan en stock: por origen (22 días o más) y cuántos «consumir pronto» y «pasados». */
+function stock_viejos(?array $lotes = null): array
+{
+    $r = ['propios' => 0, 'recibidos' => 0, 'pronto' => 0, 'pasados' => 0];
+    $hoy = strtotime(date('Y-m-d') . ' 12:00');
+    foreach ($lotes ?? stock_lotes() as $l) {
+        $edad = (int) round(($hoy - strtotime($l['fecha'] . ' 12:00')) / 86400);
+        if ($edad < FRESCURA_PRONTO) continue;
+        $r[$l['origen']] += $l['huevos'];
+        $r[$edad >= FRESCURA_PASADO ? 'pasados' : 'pronto'] += $l['huevos'];
+    }
+    return $r;
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
 require __DIR__ . '/stock_lib.php';
+require __DIR__ . '/diario_lib.php';
 $yo = requerir_sesion();
 // resumen, stock y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
 if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario'], true) && !$yo['admin']) {
@@ -55,6 +56,7 @@ switch ($_GET['tipo'] ?? '') {
             'mes'           => escalar($sumaPuestas, [date('Y-m-01'), date('Y-m-t')]),
             'stock'         => stock(),
             'stock_desde'   => stock_desde(),
+            'frescura'      => stock_viejos(),     // huevos para consumir pronto y pasados
             'fecha'         => $hoy,
         ]);
 
@@ -62,7 +64,7 @@ switch ($_GET['tipo'] ?? '') {
         $lotes = stock_lotes();   // [{fecha, huevos, origen}]
         $por = ['propios' => 0, 'recibidos' => 0];
         foreach ($lotes as $l) $por[$l['origen']] += $l['huevos'];
-        responder(['stock' => stock(), 'lotes' => $lotes, 'por_origen' => $por, 'fecha' => date('Y-m-d')]);
+        responder(['stock' => stock(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'fecha' => date('Y-m-d')]);
 
     case 'calendario':
         [$desde, $hasta] = rango();
@@ -82,6 +84,7 @@ switch ($_GET['tipo'] ?? '') {
             'ventas' => (object) $ventas, 'total_ventas' => array_sum($ventas),
             'entradas' => (object) $entradas, 'total_entradas' => array_sum($entradas),
             'ubicacion' => ubicacion(),
+            'diario' => $yo['admin'] ? (object) diario_dias($desde, $hasta) : new stdClass(),   // días con notas (📓)
         ]);
 
     case 'gastos':

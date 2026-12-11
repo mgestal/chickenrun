@@ -144,7 +144,8 @@ const estado = {
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
   personas: null,          // [{id, nombre, emoji}] para el selector del mapa  // gráfica de docenas: añadir las regaladas como segunda barra
-  cache: { ventas: new Map(), gastos: new Map(), entradas: new Map(), pedidos: new Map() },
+  cache: { ventas: new Map(), gastos: new Map(), entradas: new Map(), pedidos: new Map(), gallinas: new Map(), diario: [] },
+  diarioMes: inicioMes(hoy()),   // página (mes) del diario que se está viendo
   listas: {},          // listas con «Ver más»: {clave: {firma, n, items, fila}}
 };
 
@@ -292,8 +293,8 @@ function filaRecogida(r) {
 }
 
 // ---------------------------------------------------------------- Día (desde el calendario)
-const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['regalo', '← Regalo'], ['autoconsumo', '← Autoconsumo (para casa)'], ['entrada', '→ Huevos recibidos']];
-const tipoMovPermitido = (k) => k === 'puesta' || k === 'autoconsumo' || estado.admin;   // ventas y recibidos: solo administradores
+const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['regalo', '← Regalo'], ['autoconsumo', '← Autoconsumo (para casa)'], ['entrada', '→ Huevos recibidos'], ['diario', '📓 Nota del diario']];
+const tipoMovPermitido = (k) => k === 'puesta' || k === 'autoconsumo' || estado.admin;   // ventas, recibidos y diario: solo administradores
 const tituloDia = (f) => { const t = fmtFechaCorta(f); return t.charAt(0).toUpperCase() + t.slice(1); };
 const campoFecha = (f, dia, max = true) => (dia
   ? `<input type="hidden" name="fecha" value="${f}">`
@@ -305,6 +306,7 @@ function abrirDia(fecha, tipo = 'puesta') {
   if (tipo === 'autoconsumo') return dialogoAutoconsumo(fecha, true);
   if (tipo === 'venta' || tipo === 'regalo') return dialogoVenta(null, fecha, true, null, tipo === 'regalo' ? 'regalo' : null);
   if (tipo === 'entrada') return dialogoEntrada(null, fecha, true);
+  if (tipo === 'diario') return dialogoNota(null, fecha, true);
   return dialogoPuesta(fecha, true);
 }
 
@@ -314,11 +316,12 @@ function abrirDia(fecha, tipo = 'puesta') {
  */
 async function extrasDia(fecha, tipo) {
   // Quien no es administrador no ve las ventas, pero sí el autoconsumo (y puede corregir el suyo).
-  const [ventas, entradas, recogidas, auto] = await Promise.all([
+  const [ventas, entradas, recogidas, auto, diario] = await Promise.all([
     estado.admin ? api(`ventas.php?desde=${fecha}&hasta=${fecha}`) : [],
     api(`entradas.php?desde=${fecha}&hasta=${fecha}`),
     api(`puestas.php?fecha=${fecha}&detalle=1`),
     estado.admin ? null : api(`autoconsumo.php?fecha=${fecha}`).then((x) => x.dia),
+    estado.admin ? api(`diario.php?desde=${fecha}&hasta=${fecha}`).then((x) => x.entradas) : [],
   ]);
   const pulsable = (mov, id) => `class="mov pulsable" data-mov="${mov}" data-id="${id}" tabindex="0" role="button"`;
   const quien = (x, otro) => (x.autor ? `${esc(x.autor_emoji)} ${esc(x.autor)}` : otro);
@@ -328,6 +331,7 @@ async function extrasDia(fecha, tipo) {
     ...entradas.map((e) => `<li ${estado.admin ? pulsable('entrada', e.id) : 'class="mov"'}><span class="c-entrada">→ ${esc(e.origen || 'Recibidos')}</span><b>${huevosTxt(e.huevos)}${estado.admin ? ' ' + lapiz : ''}</b></li>`),
     ...(auto ?? []).map((a) => `<li ${a.propio ? pulsable('autoconsumo', a.id) : 'class="mov"'}><span class="c-venta">← Para casa · ${quien(a, 'sin autor')}${a.nota ? `<small class="nota-mov">📝 ${esc(a.nota)}</small>` : ''}</span><b>${huevosTxt(a.huevos)}${a.propio ? ' ' + lapiz : ''}</b></li>`),
     ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="c-venta">← ${esc(v.comprador)}${v.nota ? `<small class="nota-mov">📝 ${esc(v.nota)}</small>` : ''}</span><b>${docenas(v.huevos)} · ${v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
+    ...diario.map((e, i) => `<li ${pulsable('diario', i)}><span class="c-diario">${e.tipo === 'nota' ? '📓 ' : ''}${esc(textoDiario(e))}</span><b>${lapiz}</b></li>`),
   ].join('');
   const totalDia = recogidas.reduce((a, r) => a + r.huevos, 0);
   await cargarTiempo(estado.ubicacion, fecha, fecha);
@@ -349,6 +353,7 @@ async function extrasDia(fecha, tipo) {
         if (li.dataset.mov === 'venta') dialogoVenta(ventas.find((x) => x.id === id));
         else if (li.dataset.mov === 'autoconsumo') dialogoAutoconsumo(fecha, false, auto.find((x) => x.id === id));
         else if (li.dataset.mov === 'puesta') dialogoPuesta(fecha, false, recogidas.find((x) => x.id === id));
+        else if (li.dataset.mov === 'diario') abrirEntradaDiario(diario[id]);
         else dialogoEntrada(entradas.find((x) => x.id === id));
       };
       $$('[data-mov]', form).forEach((li) => {
@@ -394,7 +399,7 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
     alAbrir(form, dlg) {
       extra?.alAbrir(form, dlg);
       const actualizar = () => {
-        const c = comprobarOrigen(form, parseInt(form.huevos.value, 10) || 0, info.por_origen, reg);
+        const c = comprobarOrigen(form, parseInt(form.huevos.value, 10) || 0, info.por_origen, reg, info.viejos);
         bloqueaOrigen = c.bloquea;
         $('[data-stock]', form).textContent = c.texto;
       };
@@ -742,7 +747,16 @@ function campoOrigen({ antiguedad, origen, completar }) {
  * que se edita, cuyos huevos vuelven al stock). Muestra la casilla «Completar» si faltan y devuelve
  * {texto, bloquea}: el aviso para la ventana y si no se puede guardar.
  */
-function comprobarOrigen(form, h, por, previo = null) {
+function comprobarOrigen(form, h, por, previo = null, viejos = null) {
+  const c = comprobarOrigenStock(form, h, por, previo);
+  const o = form.origen.value;
+  const n = viejos?.[o] ?? 0;
+  if (!c.bloquea && n > 0 && form.antiguedad.value === 'recientes') {
+    c.texto += ` · 💡 Hay ${huevosTxt(n)} ${o} de más de 21 días: con «Más antiguos» salen antes.`;
+  }
+  return c;
+}
+function comprobarOrigenStock(form, h, por, previo) {
   const o = form.origen.value;
   const otro = o === 'recibidos' ? 'propios' : 'recibidos';
   const devuelve = (k) => (previo && (previo.origen === k || previo.origen === '') && previo.fecha <= hoy() ? previo.huevos : 0);
@@ -837,7 +851,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         const total = gratis ? 0 : Math.round(h * Number(form.precio.value) / 12);
         $('[data-cant]', form).textContent = h > 0 ? `${huevosTxt(h)} · ${docenas(h)}` : '—';
         $('[data-total]', form).textContent = auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
-        const c = comprobarOrigen(form, h, stockHoy.por_origen, v);
+        const c = comprobarOrigen(form, h, stockHoy.por_origen, v, stockHoy.viejos);
         bloqueaOrigen = c.bloquea;
         $('[data-stock]', form).textContent = c.texto;
       };
@@ -1096,6 +1110,186 @@ async function dialogoComprador(c = null) {
   });
 }
 
+// ---------------------------------------------------------------- Gallinas (censo: altas y bajas)
+/** Alta o baja de gallinas (solo administradores). m: movimiento existente para corregirlo o borrarlo. */
+async function dialogoGallinas(m = null, tipo = 'alta') {
+  if (m) tipo = m.cantidad > 0 ? 'alta' : 'baja';
+  const info = await api('gallinas.php');
+  const alta = tipo === 'alta';
+  // «Censo inicial» solo para el primer movimiento (o el que ya lo es).
+  const motivos = Object.entries(info.motivos[tipo]).filter(([k]) => k !== 'inicial' || m?.motivo === 'inicial' || !info.movimientos.length);
+  const sel = m ? m.motivo : alta ? (info.movimientos.length ? 'compra' : 'inicial') : 'muerte';
+  abrirDialogo({
+    titulo: m ? `Corregir ${alta ? 'alta' : 'baja'} de gallinas` : alta ? '🐔 Alta de gallinas' : '🐔 Baja de gallinas',
+    tono: alta ? 'puesta' : 'gasto',
+    html: `
+      <label>Fecha <input type="date" name="fecha" value="${m ? m.fecha : hoy()}" max="${hoy()}" required></label>
+      <label>${alta ? 'Gallinas que entran' : 'Gallinas que salen'}
+        <input type="number" name="cantidad" min="1" max="10000" step="1" inputmode="numeric" required value="${m ? Math.abs(m.cantidad) : 1}"></label>
+      <label>Motivo <select name="motivo">${motivos.map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label data-importe>Importe de la compra (€)
+        <input name="importe" inputmode="decimal" value="${m?.importe_cent != null ? eurosPlano(m.importe_cent) : ''}" placeholder="Opcional" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*€?\\s*"></label>
+      <p class="pequeno suave" data-importe>Si lo indicas, se apunta como gasto en la categoría «Gallinas».</p>
+      <label>Descripción <input name="descripcion" maxlength="300" value="${esc(m?.descripcion ?? '')}" autocomplete="off"
+        placeholder="${alta ? 'Opcional: raza, de dónde vienen…' : 'Opcional: cuál, qué pasó…'}"></label>
+      <p class="pequeno suave">Ahora hay <b>${fmtNum(info.hoy)}</b> ${info.hoy === 1 ? 'gallina' : 'gallinas'}. Se anota también en el diario.</p>
+      ${m?.autor ? `<p class="pequeno suave">Apuntado por ${esc(m.autor_emoji)} ${esc(m.autor)}.</p>` : ''}`,
+    alAbrir(form) {
+      const sync = () => $$('[data-importe]', form).forEach((x) => { x.hidden = !(alta && form.motivo.value === 'compra'); });
+      form.motivo.addEventListener('change', sync);
+      sync();
+    },
+    async guardar(form) {
+      const cantidad = parseInt(form.cantidad.value, 10);
+      if (!(cantidad > 0)) throw new ErrorApi('Indica al menos 1 gallina');
+      let importe = null;
+      if (alta && form.motivo.value === 'compra' && form.importe.value.trim()) {
+        importe = parseEuros(form.importe.value);
+        if (importe === null) throw new ErrorApi('Importe no válido (ej.: 12,50)');
+      }
+      const body = { fecha: form.fecha.value, tipo, cantidad, motivo: form.motivo.value, descripcion: form.descripcion.value, importe_cent: importe };
+      const r = m ? await api('gallinas.php', { method: 'PUT', body: { ...body, id: m.id } })
+        : await api('gallinas.php', { method: 'POST', body });
+      aviso(`🐔 Ahora hay ${fmtNum(r.hoy)} ${r.hoy === 1 ? 'gallina' : 'gallinas'}`);
+      refrescar();
+    },
+    borrar: m ? async () => {
+      const r = await api(`gallinas.php?id=${m.id}`, { method: 'DELETE' });
+      aviso(`Borrado · ahora hay ${fmtNum(r.hoy)} ${r.hoy === 1 ? 'gallina' : 'gallinas'}`);
+      refrescar();
+    } : null,
+  });
+}
+
+function filaGallinas(m) {
+  const n = Math.abs(m.cantidad);
+  const attrs = estado.admin ? `class="fila pulsable" data-accion="editar-gallinas" data-id="${m.id}" tabindex="0" role="button"` : 'class="fila"';
+  return `
+    <li ${attrs}>
+      <div class="princ">
+        <strong>${m.cantidad > 0 ? 'Alta' : 'Baja'} · ${esc(m.motivo_txt)}</strong>
+        <span class="sub">${fmtFecha(m.fecha)}${m.descripcion ? ` · ${esc(m.descripcion)}` : ''}${autorTxt(m)}</span>
+      </div>
+      <div class="der"><span class="importe ${m.cantidad > 0 ? 'c-puesta' : 'c-gasto'}">${m.cantidad > 0 ? '+' : '−'}${fmtNum(n)} 🐔</span>
+        ${estado.admin && m.importe_cent != null ? `<span class="sub">${euros(m.importe_cent)}</span>` : ''}</div>
+    </li>`;
+}
+
+/** Tarjeta «Gallinas» de Puestas: cuántas hay, tasa de puesta del periodo y altas y bajas. */
+function htmlGallinas(g) {
+  estado.cache.gallinas = new Map(g.movimientos.map((m) => [m.id, m]));
+  const t = g.tasa;
+  const pct = t && t.gallina_dias ? t.puestos / t.gallina_dias : null;
+  const dec = (x, n = 1) => x.toLocaleString('es-ES', { maximumFractionDigits: n });
+  return `
+    <section class="tarjeta bloque gallinas">
+      <div class="cabecera-bloque"><h2>🐔 Gallinas</h2>${estado.admin ? `<span class="botonera">
+        <button class="btn btn-peq btn-puesta" data-accion="gallinas-alta">+ Alta</button>
+        <button class="btn btn-peq btn-gasto" data-accion="gallinas-baja">− Baja</button></span>` : ''}</div>
+      ${g.movimientos.length ? `
+      <div class="cifras tres">
+        <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(g.hoy)}</div><div class="det">${g.hoy === 1 ? 'gallina' : 'gallinas'}</div></div>
+        <div class="tarjeta cifra"><div class="etq">Tasa de puesta</div><div class="val">${pct === null ? '—' : `${dec(pct * 100, 0)} %`}</div>
+          <div class="det">${pct === null ? 'sin gallinas en el periodo' : `${dec(pct, 2)} huevos por gallina y día`}</div></div>
+        <div class="tarjeta cifra"><div class="etq">Por gallina</div><div class="val">${t && t.media_gallinas ? dec(t.puestos / t.media_gallinas) : '—'}</div>
+          <div class="det">${t && t.media_gallinas ? `huevos en ${fmtDias(t.dias)} (media de ${dec(t.media_gallinas)} gallinas)` : ''}</div></div>
+      </div>
+      <details class="gallinas-hist">
+        <summary>Altas y bajas (${g.movimientos.length})</summary>
+        ${htmlListaPaginada('gallinas', 'todo', g.movimientos, filaGallinas)}
+      </details>`
+      : `<p class="vacio">Aún no hay gallinas apuntadas.${estado.admin ? ' Pulsa «+ Alta» y apunta las que tenéis.' : ''}</p>`}
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Diario del gallinero (solo administradores)
+/** Texto de una entrada del diario: nota a mano o automática (gallinas, sacos abiertos). */
+function textoDiario(e) {
+  if (e.tipo === 'nota') return e.texto;
+  if (e.tipo === 'gallinas') {
+    const m = e.mov;
+    const n = Math.abs(m.cantidad);
+    const g = `${fmtNum(n)} ${n === 1 ? 'gallina' : 'gallinas'}`;
+    const desc = m.descripcion ? `: ${m.descripcion}` : '';
+    if (m.motivo === 'inicial' && m.cantidad > 0) return `🐔 Censo inicial: ${g}${m.descripcion ? ` · ${m.descripcion}` : ''}`;
+    return `🐔 ${m.cantidad > 0 ? 'Alta' : 'Baja'} de ${g} (${m.motivo_txt.toLowerCase()})${desc}`;
+  }
+  const g = e.gasto;
+  const desc = g.descripcion ? `: ${g.descripcion}` : '';
+  return e.saneamiento ? `🧽 Saneamiento del gallinero${desc}` : `🌾 Abierto un saco de ${g.categoria.toLowerCase()}${desc}`;
+}
+/** Abre lo que hay detrás de una entrada: la nota, el movimiento de gallinas o el gasto del saco. */
+function abrirEntradaDiario(e) {
+  if (!e) return null;
+  if (e.tipo === 'nota') return dialogoNota(e);
+  if (e.tipo === 'gallinas') return dialogoGallinas(e.mov);
+  return dialogoGasto(e.gasto);
+}
+
+/** Nota del diario. n: existente (corregir o borrar). dia: abierta desde el calendario. */
+async function dialogoNota(n = null, fecha = null, dia = false) {
+  const extra = dia ? await extrasDia(fecha, 'diario') : null;
+  abrirDialogo({
+    titulo: dia ? tituloDia(fecha) : n ? 'Corregir nota del diario' : '📓 Anotar en el diario',
+    html: `
+      ${extra?.html ?? ''}
+      ${campoFecha(n ? n.fecha : fecha ?? hoy(), dia)}
+      <label>Nota <input name="texto" maxlength="300" required value="${esc(n?.texto ?? '')}" autocomplete="off"
+        placeholder="p. ej. Limpieza del ponedero, una gallina clueca…"></label>
+      ${n?.autor ? `<p class="pequeno suave">Apuntada por ${esc(n.autor_emoji)} ${esc(n.autor)}.</p>` : ''}`,
+    alAbrir(form, dlg) {
+      extra?.alAbrir(form, dlg);
+      if (!n && !dia) form.texto.focus();
+    },
+    async guardar(form) {
+      const body = { fecha: form.fecha.value, texto: form.texto.value };
+      if (n) await api('diario.php', { method: 'PUT', body: { ...body, id: n.id } });
+      else await api('diario.php', { method: 'POST', body });
+      aviso(n ? 'Nota corregida' : '📓 Anotado en el diario');
+      refrescar();
+    },
+    borrar: n ? async () => {
+      await api(`diario.php?id=${n.id}`, { method: 'DELETE' });
+      aviso('Nota borrada');
+      refrescar();
+    } : null,
+  });
+}
+
+/** Vista Diario: una página de libreta por mes, con la fecha en el margen y una línea por anotación. */
+async function vistaDiario(el) {
+  const mes = estado.diarioMes;
+  const r = await api(`diario.php?desde=${mes}&hasta=${finMes(mes)}`);
+  estado.cache.diario = r.entradas;
+  const titulo = nombreMes(mes);
+  let anterior = null;
+  const lineas = r.entradas.map((e, i) => {
+    const fecha = e.fecha !== anterior ? deIso(e.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }) : '';
+    anterior = e.fecha;
+    return `
+      <li class="lin pulsable ${e.tipo}" data-accion="diario-entrada" data-id="${i}" tabindex="0" role="button">
+        <span class="l-fecha">${esc(fecha)}</span>
+        <span class="l-texto">${esc(textoDiario(e))}${e.tipo === 'nota' && e.autor ? ` <small class="l-autor">${esc(e.autor_emoji)}</small>` : ''}</span>
+      </li>`;
+  });
+  if (!lineas.length) lineas.push('<li class="lin"><span class="l-fecha"></span><span class="l-texto suave">Nada apuntado este mes.</span></li>');
+  const vacias = Math.max(3, 16 - lineas.length);
+  el.innerHTML = `
+    <div class="cabecera-bloque">
+      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas y los sacos que se abren se apuntan solos.</p>
+      <button class="btn btn-primario" data-accion="nueva-nota">+ Anotar</button>
+    </div>
+    <article class="libreta">
+      <header class="libreta-cab">
+        <button class="btn btn-icono" data-accion="diario-mover" data-dir="-1" ${!r.primera || r.primera >= mes ? 'disabled' : ''} aria-label="Mes anterior">‹</button>
+        <h2>${esc(titulo.charAt(0).toUpperCase() + titulo.slice(1))}</h2>
+        <button class="btn btn-icono" data-accion="diario-mover" data-dir="1" ${mes >= inicioMes(hoy()) ? 'disabled' : ''} aria-label="Mes siguiente">›</button>
+      </header>
+      <ol class="libreta-hoja">${lineas.join('')}${'<li class="lin vacia" aria-hidden="true"></li>'.repeat(vacias)}</ol>
+    </article>
+    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja o el saco). También se anota desde el calendario.</p>`;
+}
+
 // ======================================================================
 // Vistas
 // ======================================================================
@@ -1106,6 +1300,7 @@ const VISTAS = {
   ventas: { titulo: 'Salidas', render: vistaVentas, admin: true },   // ventas, regalos y autoconsumo
   gastos: { titulo: 'Gastos', render: vistaGastos, admin: true },
   sacos: { titulo: 'Sacos', render: vistaSacos, admin: true },
+  diario: { titulo: 'Diario', render: vistaDiario, admin: true },
   informes: { titulo: 'Informes', render: vistaInformes, admin: true },
   ranking: { titulo: 'Ranking', render: vistaRanking },
   ajustes: { titulo: 'Ajustes', render: vistaAjustes },
@@ -1177,7 +1372,8 @@ async function vistaInicio(el) {
       <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
       <div class="tarjeta cifra"><div class="etq">Esta semana</div><div class="val">${fmtNum(r.semana)}</div><div class="det">${docenas(r.semana)}</div></div>
       <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
-      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}</span></button>
+      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
+        ? `<br><span class="aviso-fresc">⚠️ ${[r.frescura.pronto && `${fmtNum(r.frescura.pronto)} para consumir pronto`, r.frescura.pasados && `${fmtNum(r.frescura.pasados)} ${r.frescura.pasados === 1 ? 'pasado' : 'pasados'}`].filter(Boolean).join(' · ')}</span>` : ''}</span></button>
     </div>
     <div class="acciones${estado.admin ? '' : ' dos'}">
       <button class="btn btn-puesta btn-grande" data-accion="nueva-puesta">+ Puesta</button>
@@ -1269,6 +1465,19 @@ function htmlAdivinos(a) {
  * cada una lleve la fecha en que se recibió; lo que no llega a docena de cada lote va suelto al cartón
  * (sin juntar sueltos de días distintos en una huevera). Con más de 12 sueltos hay varios cartones.
  */
+// ---------------------------------------------------------------- Frescura de los huevos
+/** Grados de frescura según los días desde la puesta (los recibidos, desde el día en que llegaron). */
+const FRESCURA = [
+  { hasta: 3, clase: 'fr-recien', txt: 'Recién puestos' },
+  { hasta: 9, clase: 'fr-extra', txt: 'Extrafrescos' },
+  { hasta: 21, clase: 'fr-fresco', txt: 'Frescos estándar' },
+  { hasta: 28, clase: 'fr-pronto', txt: 'Consumir pronto' },
+  { hasta: Infinity, clase: 'fr-pasado', txt: 'Pasados' },
+];
+const edadHuevo = (f, ref = hoy()) => Math.max(0, Math.round((deIso(ref) - deIso(f)) / 864e5));
+const gradoFrescura = (f, ref) => { const e = edadHuevo(f, ref); return FRESCURA.find((g) => e <= g.hasta); };
+const edadTxt = (e) => (e === 0 ? 'de hoy' : e === 1 ? '1 día' : `${e} días`);
+
 async function abrirStock() {
   const r = await api('informes.php?tipo=stock');
   const corta = (f) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
@@ -1287,7 +1496,7 @@ async function abrirStock() {
     const celdas = Array.from({ length: 12 }, (_, i) => {
       const pos = `grid-row:${Math.floor(i / 6) + 1};grid-column:${(i % 6) + 2}`;
       return i < sueltos.length
-        ? `<span class="celda" style="${pos}"><span class="huevo" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))})"></span></span>`
+        ? `<span class="celda" style="${pos}"><span class="huevo ${gradoFrescura(sueltos[i], r.fecha).clase}" title="${esc(corta(sueltos[i]))} (${esc(edad(sueltos[i]))}) · ${esc(gradoFrescura(sueltos[i], r.fecha).txt)}"></span></span>`
         : `<span class="celda" style="${pos}"></span>`;
     }).join('');
     const inicioFila = [0, 6].filter((i) => i < sueltos.length)
@@ -1317,11 +1526,17 @@ async function abrirStock() {
       grupos = Array.from({ length: nDoc }, (_, i) => fechas.slice(i * 12, i * 12 + 12));
       sueltos = fechas.slice(nDoc * 12);
     }
-    const hueveras = grupos.map((g, i) => `
-        <li class="huevera" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}">
-          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b></span>
+    // Cada huevera toma la frescura de su huevo más antiguo (franja de color bajo la tapa y edad).
+    const hueveras = grupos.map((g, i) => {
+      const gr = gradoFrescura(g[0], r.fecha);
+      const e = edadHuevo(g[0], r.fecha);
+      return `
+        <li class="huevera ${gr.clase}" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}; ${esc(gr.txt)}">
+          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b><span class="fr-franja"></span></span>
           <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
-        </li>`).join('');
+          <span class="sg-fresc" aria-hidden="true">${esc(edadTxt(e))} · ${esc(gr.txt)}</span>
+        </li>`;
+    }).join('');
     const cartones = Array.from({ length: Math.ceil(sueltos.length / 12) }, (_, i) => carton(sueltos.slice(i * 12, i * 12 + 12), nombre)).join('');
     return `
       <section class="sg-bloque ${origen}">
@@ -1333,6 +1548,11 @@ async function abrirStock() {
   };
 
   const n = r.por_origen.propios + r.por_origen.recibidos;
+  // Resumen de frescura: huevos de cada grado.
+  const porGrado = new Map();
+  for (const l of r.lotes) { const g = gradoFrescura(l.fecha, r.fecha); porGrado.set(g, (porGrado.get(g) ?? 0) + l.huevos); }
+  const frescura = FRESCURA.filter((g) => porGrado.get(g) > 0)
+    .map((g) => `<span class="${g.clase}">${fmtNum(porGrado.get(g))} ${g.txt.charAt(0).toLowerCase() + g.txt.slice(1)}</span>`).join('');
   const nDocTotal = Math.floor(r.por_origen.propios / 12)
     + r.lotes.filter((l) => l.origen === 'recibidos').reduce((a, l) => a + Math.floor(l.huevos / 12), 0);
   const dlg = document.createElement('dialog');
@@ -1347,12 +1567,14 @@ async function abrirStock() {
       <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button>
     </div>
     <div class="sg-cuerpo">
-      ${n ? `<p class="sg-marca">▲ Más antiguos arriba y a la izquierda</p>` : '<p class="pequeno suave">No queda ningún huevo en stock.</p>'}
+      ${n ? `<p class="sg-frescura">${frescura}</p><p class="sg-marca">▲ Más antiguos arriba y a la izquierda</p>` : '<p class="pequeno suave">No queda ningún huevo en stock.</p>'}
       ${r.por_origen.propios ? bloque('propios') : ''}
       ${r.por_origen.recibidos ? bloque('recibidos') : ''}
       <p class="pequeno suave">Cada salida se lleva los huevos más antiguos o los más recientes de su origen, según se eligió al apuntarla.
         Bajo cada huevera, el día de puesta (o de recibido) de su primer y su último huevo. Los recibidos van en hueveras por día de recepción;
         lo que no completa una docena de ese día va suelto al cartón.</p>
+      <p class="pequeno suave">Frescura (días desde la puesta; los recibidos, desde que llegaron): 0-3 recién puestos · 4-9 extrafrescos ·
+        10-21 frescos estándar · 22-28 consumir pronto · más de 28 pasados. Cada huevera lleva el color de su huevo más antiguo.</p>
     </div>`;
   document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());
@@ -1626,13 +1848,14 @@ async function vistaCalendario(el) {
     const v = datos.ventas[d] ?? 0;
     const e = datos.entradas[d] ?? 0;
     const cls = ['dia', h ? 'con' : '', d === hoyS ? 'hoy' : ''].join(' ');
-    const det = [h && `${h} puestos`, e && `${e} recibidos`, v && `${v} salidas`].filter(Boolean).join(', ') || 'sin datos';
+    const nd = datos.diario?.[d] ?? 0;
+    const det = [h && `${h} puestos`, e && `${e} recibidos`, v && `${v} salidas`, nd && 'con notas en el diario'].filter(Boolean).join(', ') || 'sin datos';
     celdas.push(`<button class="${cls}" data-accion="dia" data-fecha="${d}" ${d > hoyS ? 'disabled' : ''} aria-label="${fmtFecha(d)}: ${det}">
       <span class="n">${deIso(d).getDate()}</span>
       <span class="h">${h ? `<i>↑</i>${h}` : ''}</span>
       <span class="e">${e ? `<i>→</i>${e}` : ''}</span>
       <span class="v">${v ? `<i>←</i>${v}` : ''}</span>
-      <span class="t" data-t="${d}"></span></button>`);
+      <span class="t" data-t="${d}"></span>${nd ? '<span class="nd" aria-hidden="true">📓</span>' : ''}</button>`);
   }
   const diasTranscurridos = Math.max(1, Math.min(Math.round((deIso(hasta < hoyS ? hasta : hoyS) - deIso(desde)) / 864e5) + 1,
     Math.round((deIso(hasta) - deIso(desde)) / 864e5) + 1));
@@ -1660,7 +1883,7 @@ async function vistaCalendario(el) {
         <span>Media: <b>${media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b> huevos/día</span>
       </div>
     </div>
-    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados y autoconsumo). Pulsa un día para ver, anotar o corregir sus movimientos.</p>
+    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados y autoconsumo)${estado.admin ? ' · 📓 notas del <a href="#diario">diario</a>' : ''}. Pulsa un día para ver, anotar o corregir sus movimientos.</p>
     ${datos.ubicacion ? '<p class="pequeno suave">Abajo, en cada día: temperatura máxima y horas de luz (Open-Meteo).</p>'
       : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
   estado.ubicacion = datos.ubicacion;
@@ -2474,10 +2697,11 @@ function periodoEfectivo(f, fechas, { hastaHoy = true } = {}) {
 // ---------------------------------------------------------------- Puestas
 async function vistaPuestas(el) {
   const f = estado.filtroPuestas ??= filtroInicial();
-  const [datos, entradas, recogidas] = await Promise.all([
+  const [datos, entradas, recogidas, gallinas] = await Promise.all([
     api(`puestas.php?desde=${f.desde}&hasta=${f.hasta}`),
     api(`entradas.php?desde=${f.desde}&hasta=${f.hasta}`),
     api(`puestas.php?desde=${f.desde}&hasta=${f.hasta}&recogidas=1`),
+    api(`gallinas.php?desde=${f.desde}&hasta=${f.hasta}`),
   ]);
   const firma = `${f.desde}|${f.hasta}`;
   const [desde, hasta] = periodoEfectivo(f, datos.map((d) => d.fecha));
@@ -2519,6 +2743,7 @@ async function vistaPuestas(el) {
       <button class="btn btn-puesta" data-accion="nueva-puesta">+ Puesta</button></span></div>
     <section class="tarjeta bloque">${htmlFiltroFechas(f)}</section>
     ${cifras}
+    ${htmlGallinas(gallinas)}
     <section class="tarjeta">${cuerpo}</section>
     <section class="tarjeta bloque" id="mapa-calor">
       <div class="cabecera-bloque"><h2>🗓️ Mapa del año</h2>
@@ -2643,6 +2868,12 @@ async function accion(btn) {
         return refrescar();
       }
       case 'nueva-entrada': return dialogoEntrada();
+      case 'nueva-nota': return await dialogoNota();
+      case 'diario-entrada': return await abrirEntradaDiario(estado.cache.diario[id]);
+      case 'diario-mover': estado.diarioMes = sumarMeses(estado.diarioMes, Number(btn.dataset.dir)); return refrescar();
+      case 'gallinas-alta': return await dialogoGallinas(null, 'alta');
+      case 'gallinas-baja': return await dialogoGallinas(null, 'baja');
+      case 'editar-gallinas': return await dialogoGallinas(estado.cache.gallinas.get(id));
       case 'nuevo-usuario': return dialogoUsuario();
       case 'editar-usuario': return dialogoUsuario(estado.cache.usuarios?.get(id));
       case 'ajustes-ventana': estado.ajustesVentana = btn.dataset.ventana; return refrescar();

@@ -628,3 +628,50 @@ dialog.stock-graf:not([open]) { display: none; }
 /* Salidas: casillas para elegir qué tipos se ven en el listado */
 .tipos-salida { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .9rem; }
 .tipos-salida .check { margin: 0; gap: .35rem; min-height: 36px; font-weight: 500; }
+
+/* ---------- Frescura del stock (abrirStock): color de cada grado en --fr ---------- */
+.fr-recien { --fr: #1E8E3E; }
+.fr-extra  { --fr: #66B04F; }
+.fr-fresco { --fr: #A39A2E; }
+.fr-pronto { --fr: #E8890C; }
+.fr-pasado { --fr: #C0392B; }
+.huevera-tapa .fr-franja { position: absolute; left: 10px; right: 10px; bottom: -1px; height: 5px; border-radius: 0 0 6px 6px; background: var(--fr); z-index: 2; }
+.sg-bloque.recibidos .huevera-tapa .fr-franja { left: 6px; right: 6px; height: 4px; }
+.sg-fresc { font-size: .74rem; font-weight: 700; color: var(--fr); padding: 0 .3rem; font-variant-numeric: tabular-nums; }
+.sg-fresc::before { content: '● '; }
+.sg-bloque.recibidos .sg-fresc { font-size: .68rem; }
+.carton .huevo[class*="fr-"] { box-shadow: 0 0 0 2.5px var(--fr), 0 2px 3px rgba(58, 42, 26, .35); }
+.sg-frescura { display: flex; flex-wrap: wrap; gap: .25rem .8rem; font-size: .8rem; font-weight: 600; }
+.sg-frescura span { color: var(--fr); white-space: nowrap; }
+.sg-frescura span::before { content: '● '; }
+.aviso-fresc { color: #B5650A; font-weight: 700; }
+
+/* ---------- Calendario: días con notas en el diario ---------- */
+.dia { position: relative; }
+.dia .nd { position: absolute; top: 1px; right: 2px; font-size: .62rem; line-height: 1; }
+.cal.semana .dia .nd { font-size: .85rem; top: 3px; right: 4px; }
+.c-diario { color: #2B4C7E; }
+
+/* ---------- Gallinas (Puestas) ---------- */
+.gallinas .cifras { margin-bottom: .6rem; }
+.gallinas-hist summary { cursor: pointer; font-weight: 700; color: var(--tinta-suave); padding: .3rem 0; }
+
+/* ---------- Diario: página de libreta con líneas y margen ---------- */
+.diario-intro { margin: 0; flex: 1 1 14rem; }
+.libreta { --ln: 2rem; --margen: 4.6rem; position: relative; border-radius: 6px 14px 14px 6px; overflow: hidden;
+  background: #FFFDF5; border: 1px solid #E6DCC6; box-shadow: var(--sombra), 4px 4px 0 #F3EAD6;
+  margin-bottom: 1rem; }
+.libreta::before { content: ''; position: absolute; top: 0; bottom: 0; left: var(--margen); width: 2px; background: #E8A3A0; opacity: .85; pointer-events: none; }
+.libreta-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .6rem .6rem .6rem calc(var(--margen) + .7rem); border-bottom: 2px solid #9DBBDD; }
+.libreta-cab h2 { margin: 0; flex: 1; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-size: 1.25rem; color: #1F3A68; }
+.libreta-hoja { list-style: none; margin: 0; padding: 0 0 var(--ln);
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--ln) - 1px), #C9DAEE calc(var(--ln) - 1px), #C9DAEE var(--ln)); }
+.libreta-hoja .lin { display: grid; grid-template-columns: var(--margen) 1fr; min-height: var(--ln); line-height: var(--ln); }
+.libreta-hoja .lin.pulsable { cursor: pointer; }
+.libreta-hoja .lin.pulsable:hover, .libreta-hoja .lin.pulsable:focus-visible { background: rgba(245, 192, 74, .14); outline: none; }
+.l-fecha { padding: 0 .55rem 0 .4rem; text-align: right; font-size: .8rem; font-weight: 700; color: #B0413E; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.l-texto { padding: 0 .8rem 0 .7rem; color: #1F3A68; overflow-wrap: anywhere; }
+.lin.gallinas .l-texto, .lin.saco .l-texto { color: #4E5D73; font-style: italic; }
+.l-autor { font-size: .8rem; font-style: normal; }
+@media (max-width: 420px) { .libreta { --margen: 3.9rem; } .l-fecha { font-size: .72rem; padding-right: .4rem; } .l-texto { font-size: .95rem; } }

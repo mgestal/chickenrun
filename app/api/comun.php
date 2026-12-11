@@ -43,9 +43,13 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 3;
+const ESQUEMA_VERSION = 4;
 
-const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Otros'];
+const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
+const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
+// Al añadir el censo de gallinas a una instalación que ya tiene puestas, se arranca con este número de
+// gallinas, 3 días antes de la primera puesta. Después se corrige con altas y bajas.
+const GALLINAS_INICIALES = 7;
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)
 
 // Avatares que puede elegir cada persona (Ajustes).
@@ -77,6 +81,7 @@ function db(): PDO
 
 function crear_esquema(PDO $pdo): void
 {
+    $nuevoCenso = !$pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gallinas'")->fetchColumn();
     $pdo->exec(<<<SQL
         CREATE TABLE IF NOT EXISTS usuarios (
             id     INTEGER PRIMARY KEY,
@@ -162,6 +167,27 @@ function crear_esquema(PDO $pdo): void
             fecha      TEXT NOT NULL,
             PRIMARY KEY (usuario_id, fecha)
         );
+        -- Censo de gallinas: altas (cantidad > 0) y bajas (cantidad < 0). Las gallinas de un día = suma hasta ese día.
+        -- gasto_id: el gasto de una compra (categoría Gallinas), que se crea, cambia y borra con el alta.
+        CREATE TABLE IF NOT EXISTS gallinas (
+            id          INTEGER PRIMARY KEY,
+            fecha       TEXT NOT NULL,
+            cantidad    INTEGER NOT NULL CHECK (cantidad <> 0),
+            motivo      TEXT NOT NULL,
+            descripcion TEXT NOT NULL DEFAULT '',
+            gasto_id    INTEGER REFERENCES gastos(id) ON DELETE SET NULL,
+            usuario_id  INTEGER REFERENCES usuarios(id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_gallinas_fecha ON gallinas(fecha);
+        -- Diario del gallinero (solo administradores): una línea por anotación.
+        CREATE TABLE IF NOT EXISTS diario (
+            id         INTEGER PRIMARY KEY,
+            fecha      TEXT NOT NULL,
+            texto      TEXT NOT NULL,
+            usuario_id INTEGER REFERENCES usuarios(id),
+            creado     TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_diario_fecha ON diario(fecha);
     SQL);
 
     // Migración: compradores.autoconsumo (huevos que comemos nosotros). Al crear la columna se
@@ -219,6 +245,15 @@ function crear_esquema(PDO $pdo): void
         $ins = $pdo->prepare('INSERT INTO categorias(nombre, sacos) VALUES (?, ?)');
         foreach (CATEGORIAS_SEMILLA as $c) {
             $ins->execute([$c, in_array($c, CATEGORIAS_SACOS, true) ? 1 : 0]);
+        }
+    }
+    // Censo de gallinas recién creado: categoría para sus compras y, si ya hay puestas, el censo inicial.
+    if ($nuevoCenso) {
+        $pdo->prepare('INSERT OR IGNORE INTO categorias(nombre) VALUES (?)')->execute([CATEGORIA_GALLINAS]);
+        $primera = $pdo->query('SELECT MIN(fecha) FROM puestas')->fetchColumn();
+        if ($primera) {
+            $pdo->prepare("INSERT INTO gallinas(fecha, cantidad, motivo) VALUES (?, ?, 'inicial')")
+                ->execute([date('Y-m-d', strtotime($primera . ' -3 days')), GALLINAS_INICIALES]);
         }
     }
 }
