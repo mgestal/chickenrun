@@ -1881,8 +1881,15 @@ async function vistaInformes(el) {
         <div class="linea pequeno"><span>· de huevos propios 🥚</span><span class="positivo">${euros(bal.ingresos_propios_cent)}</span></div>
         <div class="linea pequeno"><span>· de huevos recibidos 🔵</span><span class="positivo">${euros(bal.ingresos_recibidos_cent)}</span></div>` : ''}
         <div class="linea"><span>Gastos</span><b class="negativo">− ${euros(bal.gastos_cent)}</b></div>
-        ${bal.reparto_sin_consumir_cent ? `<div class="linea pequeno"><span title="Comprado en el periodo y aún sin consumir al final (${esc(finStock)}): sacos sin abrir o a medias">· de ellos, en ${esc(bal.reparto_categorias.join(' y ').toLowerCase())} sin consumir 📦</span><span class="suave">${euros(bal.reparto_sin_consumir_cent)}</span></div>` : ''}
-        <div class="linea resultado"><span>Balance</span><span class="${bal.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.balance_cent)}</span></div>
+        ${bal.reparto_detalle.filter((c) => c.sin_consumir_cent).map((c) => `<div class="linea pequeno"><span title="Comprado en el periodo y aún sin consumir al final (${esc(finStock)}): sacos sin abrir o a medias">· de ellos, en ${esc(c.nombre.toLowerCase())} sin consumir 📦</span><span class="suave">${euros(c.sin_consumir_cent)}</span></div>`).join('')}
+        <div class="linea resultado"><span>Balance (caja)</span><span class="${bal.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.balance_cent)}</span></div>
+        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `
+        <div class="grupo">Según consumo</div>
+        <div class="linea"><span>Gastos según consumo</span><b class="negativo">− ${euros(bal.coste_cent)}</b></div>
+        ${bal.reparto_detalle.filter((c) => c.consumido_cent).map((c) => `<div class="linea pequeno"><span>· ${esc(c.nombre.toLowerCase())} consumido 📦</span><span class="suave">${euros(c.consumido_cent)}</span></div>`).join('')}
+        ${bal.coste_cent - bal.reparto_consumido_cent ? `<div class="linea pequeno"><span>· resto de gastos (por fecha de compra)</span><span class="suave">${euros(bal.coste_cent - bal.reparto_consumido_cent)}</span></div>` : ''}
+        <div class="linea resultado"><span title="Ingresos − gastos, con ${esc(bal.reparto_categorias.join(' y ').toLowerCase())} por lo consumido en el periodo">Balance según consumo</span><span class="${bal.ingresos_cent - bal.coste_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.ingresos_cent - bal.coste_cent)}</span></div>
+        <p class="pequeno suave">El balance de caja cuenta los sacos el día de la compra; el de consumo, según se gastan (como el coste por docena).</p>` : ''}
       </div>
     </section>
 

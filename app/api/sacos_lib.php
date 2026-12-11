@@ -107,26 +107,33 @@ function coste_repartido(string $desde, string $hasta): int
 }
 
 /**
- * De lo comprado en [desde, hasta] en las categorías que se reparten, lo que aún no se había consumido al final
- * del periodo (o hoy, si el periodo llega más allá), en céntimos: los sacos sin abrir (o abiertos después) cuentan
- * enteros y los abiertos, menos lo ya repartido hasta entonces.
+ * Detalle por categoría que se reparte, para el balance: [{nombre, compras_cent, consumido_cent, sin_consumir_cent}].
+ *  - compras: lo comprado en [desde, hasta];
+ *  - consumido: lo repartido a los días de [desde, hasta] (de sacos comprados en cualquier fecha);
+ *  - sin_consumir: de lo comprado en el periodo, lo que seguía sin consumir al final (o hoy, si el periodo llega
+ *    más allá): sacos sin abrir enteros y los abiertos menos lo repartido hasta entonces.
  */
-function sin_consumir_compras(string $desde, string $hasta): int
+function reparto_detalle(string $desde, string $hasta): array
 {
     $fin = min($hasta, date('Y-m-d'));
-    $total = 0;
+    $r = [];
     foreach (categorias_sacos() as $c) {
         $linea = [];
-        foreach (sacos_linea((int) $c['id'], (int) $c['saco_dias']) as $s) $linea[$s['id']] = $s;
+        foreach (sacos_linea((int) $c['id'], (int) $c['saco_dias']) as $sc) $linea[$sc['id']] = $sc;
         $st = db()->prepare('SELECT id, importe_cent FROM gastos WHERE categoria_id = ? AND fecha BETWEEN ? AND ?');
         $st->execute([$c['id'], $desde, $hasta]);
+        $compras = 0;
+        $sinConsumir = 0;
         foreach ($st->fetchAll() as $g) {
-            $s = $linea[(int) $g['id']] ?? null;   // null: sin abrir
-            $consumido = $s ? coste_sacos([$s], $s['apertura'], $fin) : 0;
-            $total += max(0, (int) $g['importe_cent'] - $consumido);
+            $compras += (int) $g['importe_cent'];
+            $sc = $linea[(int) $g['id']] ?? null;   // null: sin abrir
+            $consumido = $sc ? coste_sacos([$sc], $sc['apertura'], $fin) : 0;
+            $sinConsumir += max(0, (int) $g['importe_cent'] - $consumido);
         }
+        $r[] = ['nombre' => $c['nombre'], 'compras_cent' => $compras,
+                'consumido_cent' => coste_sacos(array_values($linea), $desde, $hasta), 'sin_consumir_cent' => $sinConsumir];
     }
-    return $total;
+    return $r;
 }
 
 /** Comprueba que no se abrió otro saco de la misma categoría ese día y que no es una fecha futura. */
