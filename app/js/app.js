@@ -1894,7 +1894,7 @@ async function vistaInformes(el) {
     </section>
 
     <section class="tarjeta bloque">
-      <h2>Coste por docena</h2>
+      <h2>Coste huevos propios por docena</h2>
       ${bal.coste_docena_cent === null && !consumidos ? '<p class="vacio">No hay puestas ni huevos consumidos en este periodo.</p>' : `
       <div class="cifras tres">
         <div class="tarjeta cifra"><div class="etq">Costes producción</div>
