@@ -38,7 +38,7 @@ function stock_tomar(array &$monton, int $n, bool $antiguos): int
 }
 
 /** Como stock_tomar, pero de los dos orígenes a la vez, por fecha (salidas de origen «cualquiera»). */
-function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos): int
+function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomados = []): int
 {
     while ($n > 0 && ($pool['propios'] || $pool['recibidos'])) {
         $cand = [];
@@ -53,7 +53,8 @@ function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos): int
         $o = array_key_first($cand);
         $lote = $pool[$o][$antiguos ? array_key_first($pool[$o]) : array_key_last($pool[$o])][1];
         $q = min($n, $lote);   // un lote es de un solo día: se puede tomar entero antes de volver a comparar
-        $n = $n - $q + stock_tomar($pool[$o], $q, $antiguos);
+        $tomados[$o] = ($tomados[$o] ?? 0) + $q - stock_tomar($pool[$o], $q, $antiguos);
+        $n -= $q;
     }
     return $n;
 }
@@ -62,7 +63,10 @@ function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos): int
  * Simula el stock hasta $hasta (incluido).
  * $candidata: salida que se quiere guardar ({id?, fecha, huevos, antiguedad, origen}); su id (si edita) se
  * excluye de las guardadas. Devuelve ['pool' => ['propios' => [[fecha, n]…], 'recibidos' => […]],
- * 'corto' => huevos de la candidata que no había en su origen].
+ * 'corto' => huevos de la candidata que no había en su origen,
+ * 'salidas' => [id => ['propios' => n, 'recibidos' => n]]: de dónde salieron de verdad los huevos de cada
+ * salida guardada. Si no había bastantes ni sumando los dos orígenes (stock negativo), lo que falta se
+ * apunta a su origen (a 'propios' si es «cualquiera»), para que la suma sea siempre la de la salida].
  */
 function stock_simular(?string $hasta = null, ?array $candidata = null): array
 {
@@ -88,6 +92,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
 
     $pool = ['propios' => [], 'recibidos' => []];
     $corto = 0;
+    $salidas = [];
     foreach ($dias as $f => $d) {
         if (!empty($d['p'])) $pool['propios'][] = [$f, $d['p']];
         if (!empty($d['r'])) $pool['recibidos'][] = [$f, $d['r']];
@@ -96,18 +101,25 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
         foreach ($ventas as $v) {
             $n = (int) $v['huevos'];
             $antiguos = $v['antiguedad'] !== 'recientes';
+            $t = ['propios' => 0, 'recibidos' => 0];
             if ($v['origen'] === '' || $v['origen'] === null) {
-                stock_tomar_mezcla($pool, $n, $antiguos);
-                continue;
+                $o = 'propios';
+                $resto = stock_tomar_mezcla($pool, $n, $antiguos, $t);
+            } else {
+                $o = $v['origen'];
+                $otro = $o === 'propios' ? 'recibidos' : 'propios';
+                $falta = stock_tomar($pool[$o], $n, $antiguos);
+                if (!empty($v['candidata'])) $corto = $falta;
+                $resto = stock_tomar($pool[$otro], $falta, $antiguos);
+                $t[$otro] = $falta - $resto;
+                $t[$o] = $n - $falta;
             }
-            $o = $v['origen'];
-            $falta = stock_tomar($pool[$o], $n, $antiguos);
-            if (!empty($v['candidata'])) $corto = $falta;
-            stock_tomar($pool[$o === 'propios' ? 'recibidos' : 'propios'], $falta, $antiguos);
+            $t[$o] += $resto;   // sin stock en ninguno: cuenta como de su origen
+            if (empty($v['candidata'])) $salidas[$v['id']] = $t;
         }
     }
     foreach (ORIGENES as $o) $pool[$o] = array_values($pool[$o]);
-    return ['pool' => $pool, 'corto' => $corto];
+    return ['pool' => $pool, 'corto' => $corto, 'salidas' => $salidas];
 }
 
 /** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */

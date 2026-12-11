@@ -122,13 +122,33 @@ switch ($_GET['tipo'] ?? '') {
         $gastos   = escalar('SELECT COALESCE(SUM(importe_cent), 0) FROM gastos WHERE fecha BETWEEN ? AND ?', [$desde, $hasta]);
         $puestos  = escalar($sumaPuestas, [$desde, $hasta]);
         $recibidos = escalar($sumaEntradas, [$desde, $hasta]);
+        // Origen real de cada salida del periodo (propios o recibidos), según la simulación del stock: cada salida
+        // dice de qué origen sale y, si se completó con el otro, se sabe cuántos huevos salieron de cada uno.
+        $sim = stock_simular($hasta);
+        $st = db()->prepare('SELECT v.id, v.huevos, v.total_cent, v.gratis, c.autoconsumo
+                             FROM ventas v JOIN compradores c ON c.id = v.comprador_id WHERE v.fecha BETWEEN ? AND ?');
+        $st->execute([$desde, $hasta]);
+        $vacio = ['propios' => 0, 'recibidos' => 0];
+        $salidasOrigen = ['vendidos' => $vacio, 'regalados' => $vacio, 'autoconsumo' => $vacio];
+        $ingresosPropiosF = 0.0;
+        foreach ($st->fetchAll() as $v) {
+            $n = (int) $v['huevos'];
+            $t = $sim['salidas'][(int) $v['id']] ?? ['propios' => $n, 'recibidos' => 0];
+            $tipo = $v['autoconsumo'] ? 'autoconsumo' : ($v['gratis'] ? 'regalados' : 'vendidos');
+            foreach ($t as $o => $q) $salidasOrigen[$tipo][$o] += $q;
+            // Ingresos de huevos propios: el importe de cada venta repartido según los huevos de cada origen.
+            if ($n > 0) $ingresosPropiosF += (int) $v['total_cent'] * $t['propios'] / $n;
+        }
+        $ingresosPropios = (int) round($ingresosPropiosF);
+        // Stock al final del periodo (o hoy, si el periodo llega más allá): cuenta como consumo propio.
+        $finStock = min($hasta, date('Y-m-d'));
+        $poolFin = ($finStock === $hasta ? $sim : stock_simular($finStock))['pool'];
+        $stockFinOrigen = array_map(fn($m) => array_sum(array_column($m, 1)), $poolFin);
         // Coste por docena puesta (producción propia; los huevos recibidos no cuentan).
         //  - solo gastos:           gastos / docenas puestas
-        //  - descontando ingresos:  (gastos − ingresos propios) / docenas puestas, donde los ingresos
-        //    propios son la parte de los ingresos proporcional a los huevos puestos frente a los
-        //    recibidos: ingresos × puestos / (puestos + recibidos).
+        //  - descontando ingresos:  (gastos − ingresos propios) / docenas puestas; los ingresos propios son
+        //    los de los huevos propios vendidos (no los de los recibidos).
         // null si no hay puestas.
-        $ingresosPropios = ($puestos + $recibidos) > 0 ? (int) round($ingresos * $puestos / ($puestos + $recibidos)) : 0;
         // Coste del periodo para el coste por docena: los gastos por fecha de compra, salvo los de categorías
         // que se reparten (Pienso, Saneamiento), que cuentan según se consumen (sacos_lib.php). El balance no cambia.
         $repartoCompras = escalar('SELECT COALESCE(SUM(g.importe_cent), 0) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
@@ -136,8 +156,6 @@ switch ($_GET['tipo'] ?? '') {
         $repartoConsumido = coste_repartido($desde, $hasta);
         $coste = $gastos - $repartoCompras + $repartoConsumido;
         $porDocena = fn(int $cent): ?int => $puestos > 0 ? (int) round($cent * 12 / $puestos) : null;
-        // Stock al final del periodo (o hoy, si el periodo llega más allá): cuenta como consumo propio.
-        $finStock = min($hasta, date('Y-m-d'));
         responder([
             'desde' => $desde, 'hasta' => $hasta,
             'puestos'       => $puestos,
@@ -146,7 +164,10 @@ switch ($_GET['tipo'] ?? '') {
             'vendidos'      => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 0 AND v.gratis = 0', [$desde, $hasta]),
             'regalados'     => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 0 AND v.gratis = 1', [$desde, $hasta]),
             'autoconsumo'   => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 1', [$desde, $hasta]),
+            // Las mismas salidas por origen: {vendidos|regalados|autoconsumo: {propios, recibidos}}.
+            'salidas_origen'  => $salidasOrigen,
             'stock_fin'       => max(0, stock($finStock)),
+            'stock_fin_origen' => $stockFinOrigen,   // {propios, recibidos}
             'stock_fin_fecha' => $finStock,
             'ingresos_cent' => $ingresos,
             'gastos_cent'   => $gastos,
@@ -157,6 +178,7 @@ switch ($_GET['tipo'] ?? '') {
             'coste_cent'             => $coste,
             'coste_docena_cent'      => $porDocena($coste),
             'ingresos_propios_cent'  => $ingresosPropios,
+            'ingresos_recibidos_cent' => $ingresos - $ingresosPropios,
             'coste_neto_docena_cent' => $porDocena($coste - $ingresosPropios),
         ]);
 

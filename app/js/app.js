@@ -139,6 +139,7 @@ const estado = {
   filtroInformes: null,
   filtroPuestas: null,
   ventasMedida: 'docenas',
+  salidasTipos: { venta: true, regalo: false, autoconsumo: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
@@ -730,8 +731,7 @@ function campoOrigen({ antiguedad, origen, completar }) {
   return `
       <div class="fila-origen">
         <label>Antigüedad <select name="antiguedad">${opc([['antiguos', 'Más antiguos'], ['recientes', 'Más recientes']], antiguedad)}</select></label>
-        <label>Origen <select name="origen">${opc([['propios', 'Propios'], ['recibidos', 'Recibidos'],
-          ...(origen === '' ? [['', 'Cualquiera']] : [])], origen)}</select></label>
+        <label>Origen <select name="origen">${opc([['propios', 'Propios'], ['recibidos', 'Recibidos']], origen || 'propios')}</select></label>
       </div>
       <label class="check" data-completar ${completar ? '' : 'hidden'}><input type="checkbox" name="completar" ${completar ? 'checked' : ''}>
         <span>Si no hay bastantes, completar con huevos <b data-otro>${origen === 'recibidos' ? 'propios' : 'recibidos'}</b></span></label>`;
@@ -748,7 +748,6 @@ function comprobarOrigen(form, h, por, previo = null) {
   const devuelve = (k) => (previo && (previo.origen === k || previo.origen === '') && previo.fecha <= hoy() ? previo.huevos : 0);
   const total = por.propios + por.recibidos + (previo && previo.fecha <= hoy() ? previo.huevos : 0);
   $('[data-otro]', form).textContent = otro;
-  if (o === '') return { texto: `Stock disponible: ${huevosTxt(total)} (${docenas(Math.max(0, total))})`, bloquea: false };
   const hay = Math.max(0, por[o] + devuelve(o));
   const nombre = o === 'propios' ? 'propios' : 'recibidos';
   const falta = h > hay;
@@ -1150,12 +1149,10 @@ function filaGasto(g) {
 // ---------------------------------------------------------------- Inicio
 async function vistaInicio(el) {
   const h = hoy();
-  const desdeVentas = sumarDias(h, -13);                 // hoy y los 13 días anteriores
   const lunes = lunesDe(h);
   const lunesAnt = sumarDias(lunes, -7);
-  const [r, ventas, puestas, juego, pedidos] = await Promise.all([
+  const [r, puestas, juego, pedidos] = await Promise.all([
     api('informes.php?tipo=resumen'),
-    estado.admin ? api(`ventas.php?desde=${desdeVentas}&hasta=${h}`) : [],
     api(`puestas.php?desde=${lunesAnt}&hasta=${sumarDias(lunes, 6)}`),
     api('juego.php'),
     estado.admin ? api('pedidos.php') : null,
@@ -1171,7 +1168,6 @@ async function vistaInicio(el) {
   const maxSem = Math.max(1, ...semanas.map((s) => s.huevos));
   const rango = (a, b) => `${deIso(a).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${deIso(b).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
 
-  const tot = ventas.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
   const mesAnt = sumarMeses(inicioMes(h), -1);
 
   el.innerHTML = `
@@ -1205,13 +1201,7 @@ async function vistaInicio(el) {
       </ul>
     </section>
     ${htmlMiniRanking(juego)}
-    ${htmlAdivina(juego.adivina)}
-    ${!estado.admin ? '' : `<section class="tarjeta">
-      <div class="cabecera-bloque"><h2>Salidas de las últimas 2 semanas</h2><a href="#ventas">Ver todas</a></div>
-      ${ventas.length ? `<ul class="lista">${ventas.map(filaVenta).join('')}</ul>
-        <div class="totales"><span>${ventas.length} ${ventas.length === 1 ? 'salida' : 'salidas'}</span><span><b>${docenas(tot.huevos)}</b></span><span>Total: <b class="positivo">${euros(tot.total)}</b></span></div>`
-        : '<p class="vacio">No hay salidas en las últimas 2 semanas.</p>'}
-    </section>`}`;
+    ${htmlAdivina(juego.adivina)}`;
 }
 
 const nombreMes = (f) => deIso(f.length === 7 ? f + '-01' : f).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
@@ -1693,7 +1683,14 @@ async function vistaVentas(el) {
   ]);
   const sel = `<label>Comprador <select name="comprador"><option value="">Todos</option>
     ${estado.compradores.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.comprador) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
-  const tot = ventas.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
+  // Listado: solo los tipos marcados (por defecto, las ventas). La gráfica sigue con todas.
+  const tipos = estado.salidasTipos;
+  const tipoSalida = (v) => (v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta');
+  const lista = ventas.filter((v) => tipos[tipoSalida(v)]);
+  const tot = lista.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
+  const casillas = [['venta', 'Ventas'], ['regalo', 'Regalos'], ['autoconsumo', 'Autoconsumo']].map(([k, t]) =>
+    `<label class="check"><input type="checkbox" data-tipo-salida="${k}" ${tipos[k] ? 'checked' : ''}> ${t}</label>`).join('');
+  const firma = `${f.desde}|${f.hasta}|${f.comprador}|${Object.keys(tipos).filter((k) => tipos[k]).join(',')}`;
 
   el.innerHTML = `
     <div class="botones-salida">
@@ -1705,12 +1702,13 @@ async function vistaVentas(el) {
     <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
     ${htmlGraficaVentas(f, ventas)}
     <section class="tarjeta">
-      ${ventas.length ? `${htmlListaPaginada('ventas', `${f.desde}|${f.hasta}|${f.comprador}`, ventas, filaVenta)}
+      <div class="cabecera-bloque"><h2>Listado</h2><div class="tipos-salida">${casillas}</div></div>
+      ${lista.length ? `${htmlListaPaginada('ventas', firma, lista, filaVenta)}
         <div class="totales">
-          <span>${ventas.length} ${ventas.length === 1 ? 'salida' : 'salidas'}</span>
+          <span>${lista.length} ${lista.length === 1 ? 'salida' : 'salidas'}</span>
           <span><b>${docenas(tot.huevos)}</b></span>
           <span>Total: <b class="positivo">${euros(tot.total)}</b></span>
-        </div>` : '<p class="vacio">No hay salidas en este periodo.</p>'}
+        </div>` : `<p class="vacio">${ventas.length ? 'No hay salidas de los tipos marcados en este periodo.' : 'No hay salidas en este periodo.'}</p>`}
     </section>`;
 }
 
@@ -1824,14 +1822,20 @@ async function vistaInformes(el) {
   const maxCat = Math.max(1, ...gas.categorias.map((c) => c.total_cent));
   const t = comp.totales;
   const dz = `${(bal.puestos / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;  // docenas puestas, con decimal
-  // Costes autoconsumo: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas que os quedáis
-  // (autoconsumo y las que siguen en stock al final del periodo) o dais.
-  const consumidos = bal.autoconsumo + bal.regalados + bal.stock_fin;
+  // Costes autoconsumo: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas propias que os
+  // quedáis (autoconsumo y las que siguen en stock al final del periodo) o dais. Los recibidos no cuentan: no costaron.
+  const so = bal.salidas_origen;
+  const consumidos = so.autoconsumo.propios + so.regalados.propios + bal.stock_fin_origen.propios;
   const finStock = bal.stock_fin_fecha === hoy() ? 'hoy' : `el ${fmtFecha(bal.stock_fin_fecha)}`;
   const dzConsumidos = `${(consumidos / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;
   const costeConsumido = consumidos ? Math.round((bal.coste_cent - bal.ingresos_cent) / (consumidos / 12)) : null;
-  const lineaHuevos = (txt, n, cls = '', extra = '') =>
-    `<div class="linea ${extra}"><span>${txt}</span><b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b></div>`;
+  const lineaHuevos = (txt, n, cls = '', extra = '', por = null) =>
+    `<div class="linea ${extra}"><span>${txt}${por && n ? ` <small class="suave">${desglose(por)}</small>` : ''}</span><b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b></div>`;
+  // Desglose por origen (solo si en el periodo hay algo recibido).
+  const hayRecibidos = bal.recibidos > 0 || bal.stock_fin_origen.recibidos > 0 || Object.values(so).some((x) => x.recibidos > 0);
+  const desglose = (p) => `🥚 ${fmtNum(p.propios)} · 🔵 ${fmtNum(p.recibidos)}`;
+  const sumaPor = (...l) => ({ propios: l.reduce((a, x) => a + x.propios, 0), recibidos: l.reduce((a, x) => a + x.recibidos, 0) });
+  const porOrigen = (p) => (hayRecibidos ? p : null);
 
   el.innerHTML = `
     <section class="tarjeta bloque">${htmlFiltroFechas(f)}</section>
@@ -1844,13 +1848,17 @@ async function vistaInformes(el) {
         ${lineaHuevos('→ Recibidos', bal.recibidos, 'c-entrada')}
         ${lineaHuevos('Total entradas', bal.puestos + bal.recibidos, '', 'subtotal')}
         <div class="grupo">Salidas de huevos</div>
-        ${lineaHuevos('Vendidos', bal.vendidos, 'c-venta')}
-        ${lineaHuevos('Regalados', bal.regalados)}
-        ${lineaHuevos('Autoconsumo', bal.autoconsumo)}
-        ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo, '', 'subtotal')}
-        ${lineaHuevos(`En stock ${finStock}`, bal.stock_fin)}
+        ${lineaHuevos('Vendidos', bal.vendidos, 'c-venta', '', porOrigen(so.vendidos))}
+        ${lineaHuevos('Regalados', bal.regalados, '', '', porOrigen(so.regalados))}
+        ${lineaHuevos('Autoconsumo', bal.autoconsumo, '', '', porOrigen(so.autoconsumo))}
+        ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo, '', 'subtotal', porOrigen(sumaPor(so.vendidos, so.regalados, so.autoconsumo)))}
+        ${lineaHuevos(`En stock ${finStock}`, bal.stock_fin, '', '', porOrigen(bal.stock_fin_origen))}
+        ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
         <div class="grupo">Dinero</div>
         <div class="linea"><span>Ingresos</span><b class="positivo">${euros(bal.ingresos_cent)}</b></div>
+        ${hayRecibidos && bal.ingresos_cent ? `
+        <div class="linea pequeno"><span>· de huevos propios 🥚</span><span class="positivo">${euros(bal.ingresos_propios_cent)}</span></div>
+        <div class="linea pequeno"><span>· de huevos recibidos 🔵</span><span class="positivo">${euros(bal.ingresos_recibidos_cent)}</span></div>` : ''}
         <div class="linea"><span>Gastos</span><b class="negativo">− ${euros(bal.gastos_cent)}</b></div>
         <div class="linea resultado"><span>Balance</span><span class="${bal.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.balance_cent)}</span></div>
       </div>
@@ -1868,13 +1876,13 @@ async function vistaInformes(el) {
           <div class="det">(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div></div>
         <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
-          <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dzConsumidos} consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock en este periodo'}</div></div>
+          <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div></div>
       </div>
       <ul class="explica pequeno">
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(bal.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
-        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo.${bal.recibidos ? ` Como ${fmtNum(bal.recibidos)} de los ${fmtNum(bal.puestos + bal.recibidos)} huevos que entraron os los dieron, solo se resta la parte de los ingresos que corresponde a vuestras gallinas: ${euros(bal.ingresos_cent)} × ${fmtNum(bal.puestos)} ÷ ${fmtNum(bal.puestos + bal.recibidos)} = ${euros(bal.ingresos_propios_cent)}.` : ''}</li>
-        <li><b>Costes autoconsumo:</b> (gastos − <b>todos</b> los ingresos) ÷ docenas de <b>autoconsumo + regaladas + en stock ${finStock}</b>, sean de vuestras gallinas o recibidas. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
+        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
+        <li><b>Costes autoconsumo:</b> (gastos − <b>todos</b> los ingresos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
       </ul>`}
     </section>
 
@@ -2321,13 +2329,7 @@ function htmlGrafico(cfg) {
   GRAF.set(id, cfg);
   return `
     <div class="grafico${cfg.tono ? ' ' + cfg.tono : ''}" data-grafico="${id}" role="img" aria-label="${esc(cfg.titulo)}"></div>
-    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span>${cfg.serie3 ? `<span><i class="m3"></i>${esc(cfg.serie3)}</span>` : ''}</div>` : ''}
-    <details class="tabla-datos"><summary>Ver datos</summary>
-      <div class="tabla-scroll"><table>
-        <thead><tr><th>${esc(cfg.colEtq)}</th><th>${esc(cfg.colValor)}</th>${cfg.serie2 ? `<th>${esc(cfg.serie2)}</th>` : ''}${cfg.serie3 ? `<th>${esc(cfg.serie3)}</th>` : ''}</tr></thead>
-        <tbody>${cfg.puntos.map((p) => `<tr><td>${esc(p.largo)}</td><td>${esc(cfg.fmt(p.valor))}</td>${cfg.serie2 ? `<td>${esc(cfg.fmt(p.valor2 ?? 0))}</td>` : ''}${cfg.serie3 ? `<td>${esc(cfg.fmt(p.valor3 ?? 0))}</td>` : ''}</tr>`).join('')}</tbody>
-      </table></div>
-    </details>`;
+    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span>${cfg.serie3 ? `<span><i class="m3"></i>${esc(cfg.serie3)}</span>` : ''}</div>` : ''}`;
 }
 
 function dibujarGraficos(raiz = document) {
@@ -2729,6 +2731,7 @@ function instalarEventos() {
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {
     if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }
+    if (ev.target.matches('[data-tipo-salida]')) { estado.salidasTipos[ev.target.dataset.tipoSalida] = ev.target.checked; return refrescar(); }
     if (ev.target.matches('[data-filtro] select')) ev.target.form.requestSubmit();
   });
 
