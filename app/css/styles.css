@@ -693,3 +693,8 @@ dialog.stock-graf:not([open]) { display: none; }
 .fila-bot strong { color: #3A4A66; }
 .duelo-bot { margin: 0 0 .6rem; padding: .5rem .8rem; border-radius: 10px; background: #F1F4F9; border: 1px solid #D9E1EE; font-size: 1.05rem; }
 .razon-bot { margin-top: .2rem; }
+
+/* ---------- Curiosidad del día (ventana de la apuesta e Inicio) ---------- */
+.curiosidad { margin: .6rem 0; padding: .6rem .8rem; border-radius: 10px; background: var(--amarillo-claro); border: 1px solid #F2D88A; font-size: .92rem; line-height: 1.4; }
+.curiosidad b { color: var(--primario-osc); }
+.curiosidad.tarjeta { margin: 0 0 1rem; padding: .85rem 1rem; }

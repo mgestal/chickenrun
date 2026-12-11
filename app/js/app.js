@@ -663,6 +663,28 @@ async function anunciarAdivina(j) {
  * «Cancelar» no vuelve a preguntar hasta que se abra la app otra vez; «No preguntar de nuevo hoy», hasta mañana.
  * No se pregunta al estar «como» otra persona.
  */
+// ---------------------------------------------------------------- Curiosidad del día (js/curiosidades.js)
+/**
+ * La misma para toda la familia cada día. La lista se recorre en un orden barajado fijo (semilla fija), así que
+ * no se repite ninguna hasta haber salido todas. Añadir curiosidades cambia el orden, pero sigue sin repetir.
+ */
+function curiosidadDelDia(f = hoy()) {
+  const lista = typeof CURIOSIDADES !== 'undefined' ? CURIOSIDADES : [];
+  if (!lista.length) return null;
+  let sem = 20261212;
+  const azar = () => {                                    // mulberry32: el mismo resultado en todos los navegadores
+    sem = (sem + 0x6D2B79F5) | 0;
+    let t = Math.imul(sem ^ (sem >>> 15), 1 | sem);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const orden = lista.map((_, i) => i);
+  for (let i = orden.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [orden[i], orden[j]] = [orden[j], orden[i]]; }
+  const dia = Math.round((deIso(f) - deIso('2026-01-01')) / 864e5);
+  return lista[orden[((dia % lista.length) + lista.length) % lista.length]];
+}
+const htmlCuriosidad = (clase = '') => { const c = curiosidadDelDia(); return c ? `<p class="curiosidad ${clase}">🐔 <b>¿Sabías que…?</b> ${esc(c)}</p>` : ''; };
+
 function preguntarApuesta(j) {
   const a = j?.adivina;
   if (!a || !a.objetivo || a.mia !== null || (estado.real && estado.real.id !== estado.id) || $('dialog[open]')) return;
@@ -680,6 +702,7 @@ function preguntarApuesta(j) {
       <p>¿Cuántos huevos recogeremos entre todos el <b>${esc(fd)}</b>?</p>
       <label>Tu apuesta <input type="number" name="huevos" min="0" max="1000" inputmode="numeric" required placeholder="¿?"></label>
       ${a.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${a.apostado.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ')}</span></p>` : ''}
+      ${htmlCuriosidad()}
       <p class="pequeno suave">Solo puedes apostar una vez y no se puede cambiar. Ganadores a las ${a.reglas.resultado} de ese día. ${textoPuntos(a.reglas)}. Los puntos se ven en Ranking → Adivinos.</p>`,
     alAbrir(form, dlg) {
       const b = document.createElement('button');
@@ -1433,7 +1456,8 @@ async function vistaInicio(el) {
       </ul>
     </section>
     ${htmlMiniRanking(juego)}
-    ${htmlAdivina(juego.adivina)}`;
+    ${htmlAdivina(juego.adivina)}
+    ${htmlCuriosidad('tarjeta')}`;
 }
 
 const nombreMes = (f) => deIso(f.length === 7 ? f + '-01' : f).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });

@@ -77,6 +77,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **¿Cuántos huevos habrá mañana?**: cada persona apuesta una vez al día; quien acierta gana puntos y se anuncia a los ganadores a la hora configurada.
 - **Gallina-bot** (por defecto, «Gallinator»; nombre editable): apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz. Gana puntos como uno más y la app lleva el marcador del mes: familia contra la máquina.
 - **Hucha**: un porcentaje de lo vendido se reparte, de forma simbólica, según los huevos que recoge cada uno.
+- **¿Sabías que…?**: cada día, una curiosidad sobre gallinas y huevos (la misma para toda la familia), en Inicio y en la ventana de la apuesta.
 - **Resumen del mes** con el total, el mejor día, el podio, la racha más larga, el más madrugador y los huevos de oro.
 
 ### ⚙️ Ajustes
