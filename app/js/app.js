@@ -1881,6 +1881,7 @@ async function vistaInformes(el) {
         <div class="linea pequeno"><span>· de huevos propios 🥚</span><span class="positivo">${euros(bal.ingresos_propios_cent)}</span></div>
         <div class="linea pequeno"><span>· de huevos recibidos 🔵</span><span class="positivo">${euros(bal.ingresos_recibidos_cent)}</span></div>` : ''}
         <div class="linea"><span>Gastos</span><b class="negativo">− ${euros(bal.gastos_cent)}</b></div>
+        ${bal.reparto_sin_consumir_cent ? `<div class="linea pequeno"><span title="Comprado en el periodo y aún sin consumir al final (${esc(finStock)}): sacos sin abrir o a medias">· de ellos, en ${esc(bal.reparto_categorias.join(' y ').toLowerCase())} sin consumir 📦</span><span class="suave">${euros(bal.reparto_sin_consumir_cent)}</span></div>` : ''}
         <div class="linea resultado"><span>Balance</span><span class="${bal.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.balance_cent)}</span></div>
       </div>
     </section>

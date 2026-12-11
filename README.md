@@ -58,7 +58,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 ### 📊 Informes (administradores)
 - **Balance** del periodo: huevos que entran y salen, ingresos, gastos y resultado.
 - **Balance por origen**: las salidas y el stock se desglosan en huevos propios y recibidos, y los ingresos en lo cobrado por huevos propios y por recibidos (según el origen de cada salida).
-- **Coste por docena**: precio mínimo de venta para no perder dinero, pérdida o beneficio por docena y coste de los huevos propios que consume la familia. Solo cuentan los ingresos de los huevos propios: los recibidos no costaron nada. Los sacos se reparten según se consumen.
+- **Coste por docena**: precio mínimo de venta para no perder dinero, pérdida o beneficio por docena y coste de los huevos propios que consume la familia. Solo cuentan los ingresos de los huevos propios: los recibidos no costaron nada. Los sacos se reparten según se consumen, y el balance indica qué parte de los gastos del periodo sigue en sacos sin consumir.
 - Gastos por categoría y ventas por comprador, con la fecha de la última compra de cada uno.
 
 ### 🏆 Juego familiar

@@ -175,6 +175,8 @@ switch ($_GET['tipo'] ?? '') {
             'reparto_categorias'     => array_column(categorias_sacos(), 'nombre'),
             'reparto_compras_cent'   => $repartoCompras,
             'reparto_consumido_cent' => $repartoConsumido,
+            // De los gastos del balance, lo comprado en el periodo que seguía sin consumir al final (sacos en reserva o a medias).
+            'reparto_sin_consumir_cent' => sin_consumir_compras($desde, $hasta),
             'coste_cent'             => $coste,
             'coste_docena_cent'      => $porDocena($coste),
             'ingresos_propios_cent'  => $ingresosPropios,

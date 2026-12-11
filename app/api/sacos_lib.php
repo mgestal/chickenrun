@@ -106,6 +106,29 @@ function coste_repartido(string $desde, string $hasta): int
     return $total;
 }
 
+/**
+ * De lo comprado en [desde, hasta] en las categorías que se reparten, lo que aún no se había consumido al final
+ * del periodo (o hoy, si el periodo llega más allá), en céntimos: los sacos sin abrir (o abiertos después) cuentan
+ * enteros y los abiertos, menos lo ya repartido hasta entonces.
+ */
+function sin_consumir_compras(string $desde, string $hasta): int
+{
+    $fin = min($hasta, date('Y-m-d'));
+    $total = 0;
+    foreach (categorias_sacos() as $c) {
+        $linea = [];
+        foreach (sacos_linea((int) $c['id'], (int) $c['saco_dias']) as $s) $linea[$s['id']] = $s;
+        $st = db()->prepare('SELECT id, importe_cent FROM gastos WHERE categoria_id = ? AND fecha BETWEEN ? AND ?');
+        $st->execute([$c['id'], $desde, $hasta]);
+        foreach ($st->fetchAll() as $g) {
+            $s = $linea[(int) $g['id']] ?? null;   // null: sin abrir
+            $consumido = $s ? coste_sacos([$s], $s['apertura'], $fin) : 0;
+            $total += max(0, (int) $g['importe_cent'] - $consumido);
+        }
+    }
+    return $total;
+}
+
 /** Comprueba que no se abrió otro saco de la misma categoría ese día y que no es una fecha futura. */
 function apertura_valida(string $apertura, int $id, int $categoria): void
 {

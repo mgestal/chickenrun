@@ -3,12 +3,12 @@
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v64';
+const CACHE = 'ponedero-v65';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=64',
-  'js/app.js?v=64',
+  'css/styles.css?v=65',
+  'js/app.js?v=65',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',
