@@ -458,7 +458,9 @@ rect[data-accion] { cursor: pointer; }
 /* ---------- Tiempo en el calendario ---------- */
 .dia .t { font-size: .56rem; color: var(--tinta-suave); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dia .t:empty { display: none; }
-.cal.mes .dia .t { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; }
+.cal.mes .dia .t { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; line-height: 1.05; }
+.dia .t .t-min { color: var(--c-entrada); font-weight: 700; }
+.dia .t .t-max { color: var(--rojo); font-weight: 700; }
 .cal.semana .dia .t { font-size: .7rem; margin-top: .2rem; white-space: normal; text-align: center; }
 .tiempo-dia { font-size: .85rem; background: #EEF5FB; border-radius: 8px; padding: .35rem .6rem; margin: 0 0 .6rem; }
 
@@ -552,9 +554,10 @@ label.avatar:has(input:focus-visible) { outline: 3px solid rgba(224, 122, 31, .3
 .botones-salida { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
 .btn-venta-sec { background: #fff; border-color: var(--c-venta); color: var(--c-venta); }
 .btn-auto { background: var(--amarillo-claro); border-color: #E9B949; color: var(--c-puesta-txt); }
+/* Móvil: los cuatro botones (venta, regalo, autoconsumo, descarte) en dos filas de dos */
 @media (max-width: 480px) {
-  .botones-salida { justify-content: stretch; flex-wrap: nowrap; gap: .4rem; }
-  .botones-salida .btn { flex: 1 1 0; padding-left: .3rem; padding-right: .3rem; font-size: .88rem; white-space: nowrap; }
+  .botones-salida { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+  .botones-salida .btn { padding-left: .3rem; padding-right: .3rem; font-size: .9rem; white-space: nowrap; }
 }
 .g-bar3 { fill: #E9B949; }
 .g-linea3 { fill: none; stroke: #E0A82E; stroke-width: 2; stroke-dasharray: 2 3; stroke-linejoin: round; }
@@ -675,3 +678,12 @@ dialog.stock-graf:not([open]) { display: none; }
 .lin.gallinas .l-texto, .lin.saco .l-texto { color: #4E5D73; font-style: italic; }
 .l-autor { font-size: .8rem; font-style: normal; }
 @media (max-width: 420px) { .libreta { --margen: 3.9rem; } .l-fecha { font-size: .72rem; padding-right: .4rem; } .l-texto { font-size: .95rem; } }
+
+/* ---------- Descartes (salidas que se tiran) ---------- */
+.btn-descarte { background: #fff; border-color: #C9A9A3; color: #8E3B30; }
+.btn-descarte:hover { background: var(--rojo-claro); }
+.sg-bloque .btn-descarte { align-self: flex-start; }
+.estado.descarte { background: var(--rojo-claro); color: #8E3B30; }
+.c-descarte { color: #8E3B30; }
+.t-min-ley { color: var(--c-entrada); font-weight: 700; }
+.t-max-ley { color: var(--rojo); font-weight: 700; }

@@ -43,13 +43,17 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 4;
+const ESQUEMA_VERSION = 5;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
 // Al añadir el censo de gallinas a una instalación que ya tiene puestas, se arranca con este número de
 // gallinas, 3 días antes de la primera puesta. Después se corrige con altas y bajas.
 const GALLINAS_INICIALES = 7;
+// Descartes: huevos que se tiran o no se aprovechan. Son salidas (restan stock) al comprador interno con
+// descarte = 1, que no sale en las listas de compradores; no cuentan como venta, regalo ni consumo.
+const MOTIVOS_DESCARTE = ['pasado' => 'Pasado', 'roto' => 'Roto', 'sucio' => 'Sucio', 'animales' => 'Para los animales', 'otro' => 'Otro'];
+const COMPRADOR_DESCARTE = 'Descartes';
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)
 
 // Avatares que puede elegir cada persona (Ajustes).
@@ -199,6 +203,12 @@ function crear_esquema(PDO $pdo): void
     }
 
     migrar_usuarios_y_recogidas($pdo);
+    if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
+        $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
+    }
+    if (!in_array('motivo', columnas($pdo, 'ventas'), true)) {             // motivo del descarte ('' en las demás salidas)
+        $pdo->exec("ALTER TABLE ventas ADD COLUMN motivo TEXT NOT NULL DEFAULT ''");
+    }
     if (!in_array('oro', columnas($pdo, 'puestas'), true)) {
         $pdo->exec('ALTER TABLE puestas ADD COLUMN oro INTEGER NOT NULL DEFAULT 0');
     }

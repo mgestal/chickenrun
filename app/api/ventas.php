@@ -5,19 +5,35 @@
 // antiguedad (antiguos|recientes), origen (propios|recibidos; '' = cualquiera, solo las anteriores) y completar:
 //   qué huevos del stock se lleva (stock_lib.php). Sin completar y sin huevos bastantes de ese origen → 409.
 // Con pedido_id, la venta entrega ese encargo (pedidos.php); al borrar la venta, el encargo vuelve a pendiente.
+// descarte: true → descarte (huevos tirados) con motivo (MOTIVOS_DESCARTE): va al comprador interno de descartes,
+//   siempre a 0 € y por defecto los más antiguos; comprador_id se ignora.
 // Todas las ventas se consideran cobradas: la columna `pagado` se mantiene por compatibilidad y vale siempre 1.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/stock_lib.php';
 $yo = requerir_admin();
 
-const SQL_VENTA = 'SELECT v.*, c.nombre AS comprador, c.autoconsumo, u.nombre AS autor, u.emoji AS autor_emoji
+const SQL_VENTA = 'SELECT v.*, c.nombre AS comprador, c.autoconsumo, c.descarte, u.nombre AS autor, u.emoji AS autor_emoji
                    FROM ventas v JOIN compradores c ON c.id = v.comprador_id LEFT JOIN usuarios u ON u.id = v.usuario_id';
+
+/** Id del comprador interno de los descartes (lo crea si no existe). */
+function comprador_descarte(): int
+{
+    $id = db()->query('SELECT id FROM compradores WHERE descarte = 1 ORDER BY id LIMIT 1')->fetchColumn();
+    if ($id) return (int) $id;
+    $nombre = COMPRADOR_DESCARTE;
+    $st = db()->prepare('SELECT 1 FROM compradores WHERE nombre = ? COLLATE NOCASE');
+    $st->execute([$nombre]);
+    if ($st->fetchColumn()) $nombre = 'Huevos descartados';
+    db()->prepare('INSERT INTO compradores(nombre, precio_docena_cent, descarte) VALUES (?, 0, 1)')->execute([$nombre]);
+    return (int) db()->lastInsertId();
+}
 
 function leer_venta(array $d): array
 {
-    $comp = validar_entero($d['comprador_id'] ?? null, 'comprador_id', 1);
-    $st = db()->prepare('SELECT precio_docena_cent, autoconsumo FROM compradores WHERE id = ?');
+    $descarte = validar_bool($d['descarte'] ?? 0);
+    $comp = $descarte ? comprador_descarte() : validar_entero($d['comprador_id'] ?? null, 'comprador_id', 1);
+    $st = db()->prepare('SELECT precio_docena_cent, autoconsumo, descarte FROM compradores WHERE id = ?');
     $st->execute([$comp]);
     $c = $st->fetch();
     if ($c === false) error_json('El comprador no existe');
@@ -28,7 +44,14 @@ function leer_venta(array $d): array
         ? validar_entero($d['precio_docena_cent'], 'precio_docena_cent', 0, 100000)
         : (int) $precio_def;
     // El autoconsumo (huevos que comemos nosotros) nunca genera ingresos.
-    $gratis = $c['autoconsumo'] ? 1 : validar_bool($d['gratis'] ?? 0);
+    $descarte = (int) $c['descarte'];
+    $gratis = ($c['autoconsumo'] || $descarte) ? 1 : validar_bool($d['gratis'] ?? 0);
+    $motivo = '';
+    if ($descarte) {
+        $motivo = $d['motivo'] ?? 'otro';
+        if (!is_string($motivo) || !isset(MOTIVOS_DESCARTE[$motivo])) error_json('Motivo de descarte no válido');
+        $precio = 0;
+    }
     $pagado = 1;
 
     return [
@@ -36,6 +59,7 @@ function leer_venta(array $d): array
         total_venta($huevos, $precio, (bool) $gratis),
         validar_texto($d['nota'] ?? '', 'nota', 300, false),
         ...leer_origen($d, [$c['autoconsumo'] ? 'recientes' : 'antiguos', 'propios']),
+        $motivo,
     ];
 }
 
@@ -78,8 +102,8 @@ switch (metodo()) {
             if ($p['entregado'] !== null) error_json('Ese encargo ya está entregado', 409);
         }
         db()->prepare('INSERT INTO ventas(fecha, comprador_id, huevos, precio_docena_cent, gratis, pagado, total_cent, nota,
-                                          antiguedad, origen, completar, usuario_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
+                                          antiguedad, origen, completar, motivo, usuario_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
         $id = (int) db()->lastInsertId();
         if ($pedido !== null) {
             db()->prepare('UPDATE pedidos SET entregado = ?, venta_id = ? WHERE id = ?')->execute([$v[0], $id, $pedido]);
@@ -95,7 +119,7 @@ switch (metodo()) {
         comprobar_origen(['id' => $id, 'fecha' => $v[0], 'huevos' => $v[2], 'antiguedad' => $v[8], 'origen' => $v[9]], (bool) $v[10]);
         $v[] = $id;
         db()->prepare('UPDATE ventas SET fecha = ?, comprador_id = ?, huevos = ?, precio_docena_cent = ?,
-                       gratis = ?, pagado = ?, total_cent = ?, nota = ?, antiguedad = ?, origen = ?, completar = ?
+                       gratis = ?, pagado = ?, total_cent = ?, nota = ?, antiguedad = ?, origen = ?, completar = ?, motivo = ?
                        WHERE id = ?')->execute($v);
         responder(venta($id));
 

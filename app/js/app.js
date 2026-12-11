@@ -139,7 +139,7 @@ const estado = {
   filtroInformes: null,
   filtroPuestas: null,
   ventasMedida: 'docenas',
-  salidasTipos: { venta: true, regalo: false, autoconsumo: false },   // qué salidas se ven en el listado de Salidas
+  salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
@@ -293,7 +293,7 @@ function filaRecogida(r) {
 }
 
 // ---------------------------------------------------------------- Día (desde el calendario)
-const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['regalo', '← Regalo'], ['autoconsumo', '← Autoconsumo (para casa)'], ['entrada', '→ Huevos recibidos'], ['diario', '📓 Nota del diario']];
+const TIPOS_MOV = [['puesta', '↑ Puesta'], ['venta', '← Venta'], ['regalo', '← Regalo'], ['autoconsumo', '← Autoconsumo (para casa)'], ['descarte', '← Descarte'], ['entrada', '→ Huevos recibidos'], ['diario', '📓 Nota del diario']];
 const tipoMovPermitido = (k) => k === 'puesta' || k === 'autoconsumo' || estado.admin;   // ventas, recibidos y diario: solo administradores
 const tituloDia = (f) => { const t = fmtFechaCorta(f); return t.charAt(0).toUpperCase() + t.slice(1); };
 const campoFecha = (f, dia, max = true) => (dia
@@ -304,7 +304,7 @@ const campoFecha = (f, dia, max = true) => (dia
 function abrirDia(fecha, tipo = 'puesta') {
   if (!tipoMovPermitido(tipo)) tipo = 'puesta';
   if (tipo === 'autoconsumo') return dialogoAutoconsumo(fecha, true);
-  if (tipo === 'venta' || tipo === 'regalo') return dialogoVenta(null, fecha, true, null, tipo === 'regalo' ? 'regalo' : null);
+  if (tipo === 'venta' || tipo === 'regalo' || tipo === 'descarte') return dialogoVenta(null, fecha, true, null, tipo === 'venta' ? null : tipo);
   if (tipo === 'entrada') return dialogoEntrada(null, fecha, true);
   if (tipo === 'diario') return dialogoNota(null, fecha, true);
   return dialogoPuesta(fecha, true);
@@ -330,8 +330,8 @@ async function extrasDia(fecha, tipo) {
     ...recogidas.map((r) => `<li ${pulsable('puesta', r.id)}><span class="c-puesta">↑ ${quien(r, 'Puesta')}${r.nota ? `<small class="nota-mov">📝 ${esc(r.nota)}</small>` : ''}</span><b>${huevosTxt(r.huevos)} ${lapiz}</b></li>`),
     ...entradas.map((e) => `<li ${estado.admin ? pulsable('entrada', e.id) : 'class="mov"'}><span class="c-entrada">→ ${esc(e.origen || 'Recibidos')}</span><b>${huevosTxt(e.huevos)}${estado.admin ? ' ' + lapiz : ''}</b></li>`),
     ...(auto ?? []).map((a) => `<li ${a.propio ? pulsable('autoconsumo', a.id) : 'class="mov"'}><span class="c-venta">← Para casa · ${quien(a, 'sin autor')}${a.nota ? `<small class="nota-mov">📝 ${esc(a.nota)}</small>` : ''}</span><b>${huevosTxt(a.huevos)}${a.propio ? ' ' + lapiz : ''}</b></li>`),
-    ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="c-venta">← ${esc(v.comprador)}${v.nota ? `<small class="nota-mov">📝 ${esc(v.nota)}</small>` : ''}</span><b>${docenas(v.huevos)} · ${v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
-    ...diario.map((e, i) => `<li ${pulsable('diario', i)}><span class="c-diario">${e.tipo === 'nota' ? '📓 ' : ''}${esc(textoDiario(e))}</span><b>${lapiz}</b></li>`),
+    ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="${v.descarte ? 'c-descarte' : 'c-venta'}">← ${v.descarte ? `🗑️ Descarte (${esc(motivoDescarte(v.motivo).toLowerCase())})` : esc(v.comprador)}${v.nota ? `<small class="nota-mov">📝 ${esc(v.nota)}</small>` : ''}</span><b>${docenas(v.huevos)} · ${v.descarte ? 'descarte' : v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
+    ...diario.filter((e) => e.tipo !== 'descarte').map((e, i, l) => `<li ${pulsable('diario', diario.indexOf(e))}><span class="c-diario">${e.tipo === 'nota' ? '📓 ' : ''}${esc(textoDiario(e))}</span><b>${lapiz}</b></li>`),
   ].join('');
   const totalDia = recogidas.reduce((a, r) => a + r.huevos, 0);
   await cargarTiempo(estado.ubicacion, fecha, fecha);
@@ -785,13 +785,15 @@ function avisoOrigenServidor(form, e) {
 
 // ---------------------------------------------------------------- Venta
 // Con `pedido`, la venta entrega ese encargo: comprador y cantidad vienen del encargo.
-// `modo` ('regalo' | 'autoconsumo') abre el mismo formulario ya preparado: regalo = gratis a un comprador normal;
-// autoconsumo = al comprador de autoconsumo (si no existe, se crea).
-async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null) {
+// `modo` ('regalo' | 'autoconsumo' | 'descarte') abre el mismo formulario ya preparado: regalo = gratis a un comprador normal;
+// autoconsumo = al comprador de autoconsumo (si no existe, se crea); descarte = huevos tirados, con motivo y sin comprador.
+// `ini`: valores iniciales de una salida nueva ({huevos, origen, motivo}), p. ej. «Descartar los pasados».
+async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null, ini = null) {
   const [, , stockHoy, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=stock'),
-    dia ? extrasDia(fecha, modo === 'regalo' ? 'regalo' : 'venta') : null]);
+    dia ? extrasDia(fecha, modo === 'regalo' || modo === 'descarte' ? modo : 'venta') : null]);
   // Tipo de salida: la casilla «Gratis» solo aparece en los regalos; una venta nunca es gratis y el autoconsumo, siempre.
-  const tipo = modo ?? (v ? (v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta') : 'venta');
+  const tipo = modo ?? (v ? (v.descarte ? 'descarte' : v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta') : 'venta');
+  const desc = tipo === 'descarte';
   const comps = estado.compradores;
   if (modo === 'autoconsumo' && !comps.some((c) => c.autoconsumo)) {
     const nombre = comps.some((c) => c.nombre.toLowerCase() === 'autoconsumo') ? 'Casa' : 'Autoconsumo';
@@ -805,34 +807,38 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
     : (ultimoNormal ?? comps.find(normal) ?? comps[0])?.id;   // venta o regalo: el último comprador normal (no autoconsumo)
   const precioIni = v ? v.precio_docena_cent : (comps.find((c) => c.id === compSel)?.precio_docena_cent ?? +estado.ajustes.precio_min_cent);
   const origenIni = v ? { antiguedad: v.antiguedad, origen: v.origen, completar: !!v.completar }
-    : { antiguedad: tipo === 'autoconsumo' ? 'recientes' : 'antiguos', origen: 'propios', completar: false };
+    : { antiguedad: tipo === 'autoconsumo' ? 'recientes' : 'antiguos', origen: ini?.origen ?? 'propios', completar: false };
   let bloqueaOrigen = false;
 
   abrirDialogo({
     titulo: dia ? tituloDia(fecha) : v ? 'Editar salida' : pedido ? `Entregar encargo de ${pedido.comprador}`
-      : modo === 'regalo' ? '🎁 Nuevo regalo' : modo === 'autoconsumo' ? '🍳 Nuevo autoconsumo' : 'Nueva venta',
-    tono: 'venta',
+      : modo === 'regalo' ? '🎁 Nuevo regalo' : modo === 'autoconsumo' ? '🍳 Nuevo autoconsumo' : desc ? '🗑️ Descartar huevos' : 'Nueva venta',
+    tono: desc ? 'gasto' : 'venta',
     textoGuardar: pedido ? 'Entregar' : 'Guardar',
     html: `
       ${extra?.html ?? ''}
       ${pedido ? `<p class="pequeno">📋 Encargado el ${fmtFechaCorta(pedido.fecha)}${pedido.nota ? `: ${esc(pedido.nota)}` : ''}. Al guardar la venta, el encargo queda entregado.</p>` : ''}
       ${campoFecha(v ? v.fecha : fecha ?? hoy(), dia, false)}
+      ${desc ? `<input type="hidden" name="comprador" value="">
+      <label>Motivo <select name="motivo">${Object.entries(MOTIVOS_DESCARTE).map(([k, t]) =>
+        `<option value="${k}" ${k === (v?.motivo || ini?.motivo || 'pasado') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : `
       <label>Comprador
         <select name="comprador" required>
           ${comps.map((c) => `<option value="${c.id}" ${c.id === compSel ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
           <option value="nuevo" ${comps.length ? '' : 'selected'}>➕ Añadir nuevo…</option>
         </select>
-      </label>
+      </label>`}
       <div class="rejilla" data-nuevo hidden>
         <label>Nombre del nuevo comprador <input name="nuevo_nombre" maxlength="60" autocomplete="off"></label>
         <p class="pequeno suave">El precio elegido abajo será su precio por defecto.</p>
       </div>
-      <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : 12)}</label>
+      <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : ini?.huevos ?? 12)}</label>
       ${campoOrigen(origenIni)}
       <label data-precio>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
       <label class="check" data-gratis><input type="checkbox" name="gratis" ${tipo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
       <label>Observaciones
-        <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: para quién, algún huevo roto…">${esc(v?.nota ?? '')}</textarea></label>
+        <textarea name="nota" rows="2" maxlength="300" placeholder="${desc ? 'Opcional: qué pasó…' : 'Opcional: para quién, algún huevo roto…'}">${esc(v?.nota ?? '')}</textarea></label>
+      ${desc ? '<p class="pequeno suave">Restan del stock, pero no cuentan como venta, regalo ni consumo. Se anota también en el diario.</p>' : ''}
       <div class="resumen-total"><span data-cant></span><span data-total></span></div>
       <p class="aviso-linea" data-stock></p>`,
     alAbrir(form, dlg) {
@@ -841,16 +847,16 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       const actualizar = () => {
         const h = leerCantidad(form);
         const auto = !!estado.compradores.find((x) => x.id === Number(form.comprador.value))?.autoconsumo;
-        if (auto) form.gratis.checked = true;
+        if (auto || desc) form.gratis.checked = true;
         else if (tipo !== 'regalo') form.gratis.checked = false;
-        $('[data-gratis]', form).hidden = auto || tipo !== 'regalo';
-        form.gratis.disabled = auto;
-        form.precio.disabled = auto;
+        $('[data-gratis]', form).hidden = auto || desc || tipo !== 'regalo';
+        form.gratis.disabled = auto || desc;
+        form.precio.disabled = auto || desc;
         const gratis = form.gratis.checked;
         $('[data-precio]', form).hidden = gratis;              // regalo y autoconsumo: sin precio por docena
         const total = gratis ? 0 : Math.round(h * Number(form.precio.value) / 12);
         $('[data-cant]', form).textContent = h > 0 ? `${huevosTxt(h)} · ${docenas(h)}` : '—';
-        $('[data-total]', form).textContent = auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
+        $('[data-total]', form).textContent = desc ? 'Descarte' : auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
         const c = comprobarOrigen(form, h, stockHoy.por_origen, v, stockHoy.viejos);
         bloqueaOrigen = c.bloquea;
         $('[data-stock]', form).textContent = c.texto;
@@ -869,6 +875,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       form.addEventListener('change', actualizar);
       if (form.comprador.value === 'nuevo') cambioComprador();
       actualizar();
+      if (desc && ini) form.cant_n.focus();
     },
     async guardar(form) {
       const huevos = leerCantidad(form);
@@ -901,13 +908,14 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         completar: form.completar.checked,
       };
       if (pedido) body.pedido_id = pedido.id;
+      if (desc) { body.descarte = true; body.motivo = form.motivo.value; delete body.comprador_id; }
       try {
         if (v) await api('ventas.php', { method: 'PUT', body: { ...body, id: v.id } });
         else await api('ventas.php', { method: 'POST', body });
       } catch (e) { avisoOrigenServidor(form, e); throw e; }
-      estado.ultimoComprador = Number(compradorId);
+      if (!desc) estado.ultimoComprador = Number(compradorId);
       const auto = !!estado.compradores.find((c) => c.id === Number(compradorId))?.autoconsumo;
-      aviso(v ? 'Salida actualizada' : pedido ? '📋 Encargo entregado' : auto ? '🍳 Autoconsumo guardado' : body.gratis ? '🎁 Regalo guardado' : 'Venta guardada');
+      aviso(v ? 'Salida actualizada' : pedido ? '📋 Encargo entregado' : desc ? `🗑️ Descartados ${huevosTxt(huevos)}` : auto ? '🍳 Autoconsumo guardado' : body.gratis ? '🎁 Regalo guardado' : 'Venta guardada');
       refrescar();
     },
     borrar: v ? async () => {
@@ -1214,6 +1222,10 @@ function textoDiario(e) {
     if (m.motivo === 'inicial' && m.cantidad > 0) return `🐔 Censo inicial: ${g}${m.descripcion ? ` · ${m.descripcion}` : ''}`;
     return `🐔 ${m.cantidad > 0 ? 'Alta' : 'Baja'} de ${g} (${m.motivo_txt.toLowerCase()})${desc}`;
   }
+  if (e.tipo === 'descarte') {
+    const v = e.venta;
+    return `🗑️ Descartados ${huevosTxt(v.huevos)}${v.origen === 'recibidos' ? ' recibidos' : ''} (${e.motivo_txt.toLowerCase()})${v.nota ? `: ${v.nota}` : ''}`;
+  }
   const g = e.gasto;
   const desc = g.descripcion ? `: ${g.descripcion}` : '';
   return e.saneamiento ? `🧽 Saneamiento del gallinero${desc}` : `🌾 Abierto un saco de ${g.categoria.toLowerCase()}${desc}`;
@@ -1223,6 +1235,7 @@ function abrirEntradaDiario(e) {
   if (!e) return null;
   if (e.tipo === 'nota') return dialogoNota(e);
   if (e.tipo === 'gallinas') return dialogoGallinas(e.mov);
+  if (e.tipo === 'descarte') return dialogoVenta(e.venta);
   return dialogoGasto(e.gasto);
 }
 
@@ -1276,7 +1289,7 @@ async function vistaDiario(el) {
   const vacias = Math.max(3, 16 - lineas.length);
   el.innerHTML = `
     <div class="cabecera-bloque">
-      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas y los sacos que se abren se apuntan solos.</p>
+      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren y los huevos descartados se apuntan solos.</p>
       <button class="btn btn-primario" data-accion="nueva-nota">+ Anotar</button>
     </div>
     <article class="libreta">
@@ -1287,7 +1300,7 @@ async function vistaDiario(el) {
       </header>
       <ol class="libreta-hoja">${lineas.join('')}${'<li class="lin vacia" aria-hidden="true"></li>'.repeat(vacias)}</ol>
     </article>
-    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja o el saco). También se anota desde el calendario.</p>`;
+    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja, el saco o el descarte). También se anota desde el calendario.</p>`;
 }
 
 // ======================================================================
@@ -1306,13 +1319,15 @@ const VISTAS = {
   ajustes: { titulo: 'Ajustes', render: vistaAjustes },
 };
 
-const badgeVenta = (v) => (v.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : v.gratis ? '<span class="estado gratis">Gratis</span>' : '');
+const MOTIVOS_DESCARTE = { pasado: 'Pasado', roto: 'Roto', sucio: 'Sucio', animales: 'Para los animales', otro: 'Otro' };   // como en comun.php
+const motivoDescarte = (k) => MOTIVOS_DESCARTE[k] ?? k ?? '';
+const badgeVenta = (v) => (v.descarte ? '<span class="estado descarte">Descarte</span>' : v.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : v.gratis ? '<span class="estado gratis">Gratis</span>' : '');
 function filaVenta(v) {
   estado.cache.ventas.set(v.id, v);
   return `
     <li class="fila pulsable" data-accion="editar-venta" data-id="${v.id}" tabindex="0" role="button">
       <div class="princ">
-        <strong>${esc(v.comprador)}</strong>
+        <strong>${v.descarte ? `🗑️ Descarte · ${esc(motivoDescarte(v.motivo))}` : esc(v.comprador)}</strong>
         <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${v.origen === 'recibidos' ? ' · 🔵 recibidos' : ''}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
       </div>
       <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>
@@ -1537,11 +1552,13 @@ async function abrirStock() {
           <span class="sg-fresc" aria-hidden="true">${esc(edadTxt(e))} · ${esc(gr.txt)}</span>
         </li>`;
     }).join('');
+    const pasados = estado.admin ? fechas.filter((f) => edadHuevo(f, r.fecha) > 28).length : 0;
     const cartones = Array.from({ length: Math.ceil(sueltos.length / 12) }, (_, i) => carton(sueltos.slice(i * 12, i * 12 + 12), nombre)).join('');
     return `
       <section class="sg-bloque ${origen}">
         <h3>${origen === 'propios' ? '🥚 Huevos propios' : '🔵 Huevos recibidos'} · ${huevosTxt(fechas.length)}</h3>
         <p class="pequeno suave">${docTxt(grupos.length)} + ${sueltosTxt(sueltos.length)}${fechas.length ? ` · el más antiguo, del ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))})` : ''}</p>
+        ${pasados ? `<button type="button" class="btn btn-peq btn-descarte" data-s="descartar" data-origen="${origen}" data-n="${pasados}">🗑️ Descartar ${pasados === 1 ? 'el pasado' : `los ${fmtNum(pasados)} pasados`}</button>` : ''}
         ${grupos.length ? `<ol class="hueveras">${hueveras}</ol>` : ''}
         ${cartones}
       </section>`;
@@ -1580,6 +1597,13 @@ async function abrirStock() {
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('click', (ev) => {
     if (ev.target === dlg || ev.target.closest('[data-s="cerrar"]')) dlg.close();
+    // «Descartar los pasados»: abre el descarte ya rellenado para confirmar (o cambiar) cuántos.
+    const b = ev.target.closest('[data-s="descartar"]');
+    if (b) {
+      dlg.close();
+      dialogoVenta(null, null, false, null, 'descarte', { huevos: Number(b.dataset.n), origen: b.dataset.origen, motivo: 'pasado' })
+        .catch((e) => { if (e.status !== 401) aviso(e.message, true); });
+    }
   });
   dlg.showModal();
 }
@@ -1611,7 +1635,7 @@ async function abrirResumen(mes) {
       ${item('🐓', 'El más madrugador', r.madrugador && `${p(r.madrugador)} a las <b>${esc(r.madrugador.hora)}</b>`)}
       ${item('<span class="oro-ico">🥚</span>', 'Huevos de oro', r.oros.length && r.oros.map((o) => `${p(o)} ×${o.n}`).join(' · '))}
       ${item('🔮', 'Mejor adivino', r.adivino && `${r.adivino.personas.map(p).join(', ')}: <b>${r.adivino.puntos} puntos</b>`)}
-      ${item('📦', 'Salidas', `${docenas(r.salidas.vendidos)} vendidas · ${docenas(r.salidas.regalados)} regaladas · ${docenas(r.salidas.autoconsumo)} de autoconsumo`)}
+      ${item('📦', 'Salidas', `${docenas(r.salidas.vendidos)} vendidas · ${docenas(r.salidas.regalados)} regaladas · ${docenas(r.salidas.autoconsumo)} de autoconsumo${r.salidas.descartados ? ` · ${huevosTxt(r.salidas.descartados)} descartados` : ''}`)}
       ${r.dinero ? item('💶', 'Dinero', `Ingresos <b class="positivo">${euros(r.dinero.ingresos_cent)}</b> · gastos <b class="negativo">${euros(r.dinero.gastos_cent)}</b> · balance <b class="${r.dinero.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(r.dinero.balance_cent)}</b>`) : ''}
       <div class="res-tu">
         <h3>${esc(estado.emoji)} Tu mes</h3>
@@ -1705,7 +1729,9 @@ async function cargarTiempo(ub, desde, hasta) {
     } catch { /* sin conexión: el calendario sigue sin el tiempo */ }
   }));
 }
-const fmtLuz = (s) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')} min`;
+const horasMinutos = (s) => { const m = Math.round(s / 60); return [Math.floor(m / 60), String(m % 60).padStart(2, '0')]; };
+const fmtLuz = (s) => { const [h, m] = horasMinutos(s); return `${h} h ${m} min`; };
+const fmtLuzCorta = (s) => { const [h, m] = horasMinutos(s); return `${h}h ${m}min`; };   // celdas del calendario
 const fmtTemp = (t) => `${Math.round(t)}°`;
 const textoTiempo = (t) => `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)} · ☀️ ${fmtLuz(t.luz)} de luz`;
 
@@ -1715,7 +1741,8 @@ async function pintarTiempo(el, desde, hasta) {
   celdas.forEach((s) => {
     const t = estado.tiempo.get(s.dataset.t);
     if (!t) return;
-    s.textContent = `${fmtTemp(t.max)} ${(t.luz / 3600).toLocaleString('es-ES', { maximumFractionDigits: 1 })}h`;
+    // Mínima en azul y máxima en rojo; debajo, las horas de luz («9h 22min»).
+    s.innerHTML = `<span class="t-min">${esc(fmtTemp(t.min))}</span> <span class="t-max">${esc(fmtTemp(t.max))}</span><br><span class="t-luz">${esc(fmtLuzCorta(t.luz))}</span>`;
     s.title = textoTiempo(t);
   });
 }
@@ -1883,8 +1910,8 @@ async function vistaCalendario(el) {
         <span>Media: <b>${media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b> huevos/día</span>
       </div>
     </div>
-    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados y autoconsumo)${estado.admin ? ' · 📓 notas del <a href="#diario">diario</a>' : ''}. Pulsa un día para ver, anotar o corregir sus movimientos.</p>
-    ${datos.ubicacion ? '<p class="pequeno suave">Abajo, en cada día: temperatura máxima y horas de luz (Open-Meteo).</p>'
+    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados, autoconsumo y descartes)${estado.admin ? ' · 📓 notas del <a href="#diario">diario</a>' : ''}. Pulsa un día para ver, anotar o corregir sus movimientos.</p>
+    ${datos.ubicacion ? '<p class="pequeno suave">Abajo, en cada día: temperatura <span class="t-min-ley">mínima</span> y <span class="t-max-ley">máxima</span> y horas de luz (Open-Meteo).</p>'
       : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
   estado.ubicacion = datos.ubicacion;
   if (datos.ubicacion) pintarTiempo(el, desde, hasta);
@@ -1929,10 +1956,10 @@ async function vistaVentas(el) {
     ${estado.compradores.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.comprador) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
   // Listado: solo los tipos marcados (por defecto, las ventas). La gráfica sigue con todas.
   const tipos = estado.salidasTipos;
-  const tipoSalida = (v) => (v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta');
+  const tipoSalida = (v) => (v.descarte ? 'descarte' : v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta');
   const lista = ventas.filter((v) => tipos[tipoSalida(v)]);
   const tot = lista.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
-  const casillas = [['venta', 'Ventas'], ['regalo', 'Regalos'], ['autoconsumo', 'Autoconsumo']].map(([k, t]) =>
+  const casillas = [['venta', 'Ventas'], ['regalo', 'Regalos'], ['autoconsumo', 'Autoconsumo'], ['descarte', 'Descartes']].map(([k, t]) =>
     `<label class="check"><input type="checkbox" data-tipo-salida="${k}" ${tipos[k] ? 'checked' : ''}> ${t}</label>`).join('');
   const firma = `${f.desde}|${f.hasta}|${f.comprador}|${Object.keys(tipos).filter((k) => tipos[k]).join(',')}`;
 
@@ -1941,6 +1968,7 @@ async function vistaVentas(el) {
       <button class="btn btn-venta" data-accion="nueva-venta">+ Venta</button>
       <button class="btn btn-venta-sec" data-accion="nuevo-regalo">+ Regalo</button>
       <button class="btn btn-auto" data-accion="nuevo-autoconsumo">+ Autoconsumo</button>
+      <button class="btn btn-descarte" data-accion="nuevo-descarte">+ Descarte</button>
     </div>
     ${htmlEncargos(pedidos)}
     <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
@@ -2095,7 +2123,8 @@ async function vistaInformes(el) {
         ${lineaHuevos('Vendidos', bal.vendidos, 'c-venta', '', porOrigen(so.vendidos))}
         ${lineaHuevos('Regalados', bal.regalados, '', '', porOrigen(so.regalados))}
         ${lineaHuevos('Autoconsumo', bal.autoconsumo, '', '', porOrigen(so.autoconsumo))}
-        ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo, '', 'subtotal', porOrigen(sumaPor(so.vendidos, so.regalados, so.autoconsumo)))}
+        ${bal.descartados ? lineaHuevos('Descartados 🗑️', bal.descartados, 'c-descarte', '', porOrigen(so.descartados)) : ''}
+        ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo + bal.descartados, '', 'subtotal', porOrigen(sumaPor(so.vendidos, so.regalados, so.autoconsumo, so.descartados)))}
         ${lineaHuevos(`En stock ${finStock}`, bal.stock_fin, '', '', porOrigen(bal.stock_fin_origen))}
         ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
         <div class="grupo">Dinero</div>
@@ -2776,6 +2805,7 @@ function htmlGraficaVentas(f, ventas) {
   const puntos = serieTemporal(desde, hasta, gran, ventas, (c, v) => {
     c.valor2 ??= 0;
     c.valor3 ??= 0;
+    if (v.descarte) return;                       // los descartes no salen en la gráfica
     if (v.autoconsumo) { c.valor3 += v.huevos / 12; return; }
     if (v.gratis) { c.valor2 += v.huevos / 12; return; }
     c.valor += medida === 'importe' ? v.total_cent : v.huevos / 12;
@@ -2859,6 +2889,7 @@ async function accion(btn) {
       case 'nuevo-regalo': return await dialogoVenta(null, null, false, null, 'regalo');
       case 'para-casa': return await dialogoAutoconsumo();
       case 'nuevo-autoconsumo': return await dialogoVenta(null, null, false, null, 'autoconsumo');
+      case 'nuevo-descarte': return await dialogoVenta(null, null, false, null, 'descarte');
       case 'nuevo-gasto': return await dialogoGasto();
       case 'nuevo-saco': return await dialogoGasto(null, { categoria: id, apertura: btn.dataset.apertura ?? '' });
       case 'sacos-linea': estado.sacosLinea = id; return refrescar();

@@ -19,6 +19,7 @@ switch (metodo()) {
                                       (SELECT u.gratis FROM ventas u WHERE u.comprador_id = c.id ORDER BY u.fecha DESC, u.id DESC LIMIT 1) AS ultima_gratis,
                                       (SELECT u.precio_docena_cent FROM ventas u WHERE u.comprador_id = c.id ORDER BY u.fecha DESC, u.id DESC LIMIT 1) AS ultimo_precio_cent
                                FROM compradores c LEFT JOIN ventas v ON v.comprador_id = c.id
+                               WHERE c.descarte = 0                 -- el comprador interno de los descartes no se lista
                                GROUP BY c.id ORDER BY c.nombre COLLATE NOCASE')->fetchAll());
 
     case 'POST':

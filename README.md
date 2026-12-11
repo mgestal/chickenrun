@@ -43,7 +43,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Si se indica la ubicación del gallinero, muestra la temperatura y las horas de luz de cada día (datos de [Open-Meteo](https://open-meteo.com/)).
 - Al pulsar un día se ve todo lo anotado y se puede añadir o corregir.
 
-### 📦 Salidas: ventas, regalos y autoconsumo
+### 📦 Salidas: ventas, regalos, autoconsumo y descartes
 - Sección **Salidas** con botones directos **+ Venta**, **+ Regalo** y **+ Autoconsumo** (el formulario se abre ya preparado), gráfica de evolución en docenas (vendidas, regaladas y autoconsumo, una barra de cada) o en importe, y el listado del periodo, con casillas para elegir qué tipos se ven (por defecto, solo las ventas).
 - Ventas por comprador, con cantidad (huevos, medias docenas o docenas) y precio por docena elegido de un rango configurable.
 - Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos.
@@ -51,6 +51,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.
 - **Stock** en tiempo real y fecha del huevo más antiguo que queda. En cada salida se elige qué huevos se lleva: los **más antiguos** (por defecto en ventas y regalos) o los **más recientes** (por defecto en autoconsumo), y si son **propios** o **recibidos**; si no hay bastantes de ese origen, la app avisa y deja completar con el otro. Al pulsar la tarjeta Stock se ve en hueveras, separado por origen: una por docena, las más antiguas arriba, y los sueltos en un cartón de 6 × 2 que se llena por filas. Los recibidos van en hueveras azules más pequeñas, de dos en dos, agrupadas por día de recepción; lo que no completa una docena de ese día va suelto al cartón.
 - **Frescura** de los huevos en stock: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), para consumir pronto (22-28) y pasados (más de 28). Cada huevera lleva el color de su huevo más antiguo, en el cartón cada huevo tiene el suyo, Inicio avisa de los que hay que gastar pronto y, al apuntar una salida con los más recientes, la app sugiere sacar antes los viejos.
+- **Descartes**: huevos que se tiran (pasados, rotos, sucios, para los animales…). Restan stock pero no cuentan como venta ni consumo, y quedan en el diario. Desde las hueveras, un botón propone descartar los pasados, con la cantidad para confirmar.
 - **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta.
 
 ### 🧾 Gastos y sacos
@@ -59,7 +60,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
-- Se apuntan solas las altas y bajas de gallinas y la apertura de sacos (pienso, saneamiento del gallinero).
+- Se apuntan solas las altas y bajas de gallinas, los descartes de huevos y la apertura de sacos (pienso, saneamiento del gallinero).
 
 ### 📊 Informes (administradores)
 - **Balance** del periodo: huevos que entran y salen, ingresos, gastos y resultado.

@@ -109,7 +109,7 @@ switch ($_GET['tipo'] ?? '') {
                                     SUM(v.total_cent) AS ingresos_cent,
                                     (SELECT MAX(u.fecha) FROM ventas u WHERE u.comprador_id = c.id) AS ultima
                              FROM ventas v JOIN compradores c ON c.id = v.comprador_id
-                             WHERE v.fecha BETWEEN ? AND ?
+                             WHERE v.fecha BETWEEN ? AND ? AND c.descarte = 0
                              GROUP BY c.id ORDER BY ingresos_cent DESC, c.nombre');
         $st->execute([$desde, $hasta]);
         $filas = $st->fetchAll();
@@ -128,16 +128,16 @@ switch ($_GET['tipo'] ?? '') {
         // Origen real de cada salida del periodo (propios o recibidos), según la simulación del stock: cada salida
         // dice de qué origen sale y, si se completó con el otro, se sabe cuántos huevos salieron de cada uno.
         $sim = stock_simular($hasta);
-        $st = db()->prepare('SELECT v.id, v.huevos, v.total_cent, v.gratis, c.autoconsumo
+        $st = db()->prepare('SELECT v.id, v.huevos, v.total_cent, v.gratis, c.autoconsumo, c.descarte
                              FROM ventas v JOIN compradores c ON c.id = v.comprador_id WHERE v.fecha BETWEEN ? AND ?');
         $st->execute([$desde, $hasta]);
         $vacio = ['propios' => 0, 'recibidos' => 0];
-        $salidasOrigen = ['vendidos' => $vacio, 'regalados' => $vacio, 'autoconsumo' => $vacio];
+        $salidasOrigen = ['vendidos' => $vacio, 'regalados' => $vacio, 'autoconsumo' => $vacio, 'descartados' => $vacio];
         $ingresosPropiosF = 0.0;
         foreach ($st->fetchAll() as $v) {
             $n = (int) $v['huevos'];
             $t = $sim['salidas'][(int) $v['id']] ?? ['propios' => $n, 'recibidos' => 0];
-            $tipo = $v['autoconsumo'] ? 'autoconsumo' : ($v['gratis'] ? 'regalados' : 'vendidos');
+            $tipo = $v['descarte'] ? 'descartados' : ($v['autoconsumo'] ? 'autoconsumo' : ($v['gratis'] ? 'regalados' : 'vendidos'));
             foreach ($t as $o => $q) $salidasOrigen[$tipo][$o] += $q;
             // Ingresos de huevos propios: el importe de cada venta repartido según los huevos de cada origen.
             if ($n > 0) $ingresosPropiosF += (int) $v['total_cent'] * $t['propios'] / $n;
@@ -164,9 +164,10 @@ switch ($_GET['tipo'] ?? '') {
             'puestos'       => $puestos,
             'recibidos'     => $recibidos,
             // Salidas: vendidos (cobrados), regalados (gratis a otros) y autoconsumo (los comemos nosotros).
-            'vendidos'      => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 0 AND v.gratis = 0', [$desde, $hasta]),
-            'regalados'     => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 0 AND v.gratis = 1', [$desde, $hasta]),
+            'vendidos'      => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 0 AND c.descarte = 0 AND v.gratis = 0', [$desde, $hasta]),
+            'regalados'     => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 0 AND c.descarte = 0 AND v.gratis = 1', [$desde, $hasta]),
             'autoconsumo'   => escalar(SQL_SALIDAS . ' AND c.autoconsumo = 1', [$desde, $hasta]),
+            'descartados'   => escalar(SQL_SALIDAS . ' AND c.descarte = 1', [$desde, $hasta]),   // tirados: restan stock, no son consumo
             // Las mismas salidas por origen: {vendidos|regalados|autoconsumo: {propios, recibidos}}.
             'salidas_origen'  => $salidasOrigen,
             'stock_fin'       => max(0, stock($finStock)),

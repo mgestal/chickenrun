@@ -481,9 +481,10 @@ function resumen_mes(string $mes, array $yo): array
     }
 
     // Salidas de huevos
-    $st = $pdo->prepare('SELECT COALESCE(SUM(CASE WHEN c.autoconsumo = 0 AND v.gratis = 0 THEN v.huevos END), 0) AS vendidos,
-                                COALESCE(SUM(CASE WHEN c.autoconsumo = 0 AND v.gratis = 1 THEN v.huevos END), 0) AS regalados,
+    $st = $pdo->prepare('SELECT COALESCE(SUM(CASE WHEN c.autoconsumo = 0 AND c.descarte = 0 AND v.gratis = 0 THEN v.huevos END), 0) AS vendidos,
+                                COALESCE(SUM(CASE WHEN c.autoconsumo = 0 AND c.descarte = 0 AND v.gratis = 1 THEN v.huevos END), 0) AS regalados,
                                 COALESCE(SUM(CASE WHEN c.autoconsumo = 1 THEN v.huevos END), 0) AS autoconsumo,
+                                COALESCE(SUM(CASE WHEN c.descarte = 1 THEN v.huevos END), 0) AS descartados,
                                 COALESCE(SUM(v.total_cent), 0) AS ingresos
                          FROM ventas v JOIN compradores c ON c.id = v.comprador_id WHERE v.fecha BETWEEN ? AND ?');
     $st->execute([$desde, $hasta]);
@@ -503,7 +504,7 @@ function resumen_mes(string $mes, array $yo): array
         'media' => $diasMes ? round($total / $diasMes, 1) : 0, 'mejor_dia' => $mejorDia,
         'podio' => array_values(array_filter($clas, fn($f) => $f['puesto'] !== null && $f['puesto'] <= 3)),
         'racha' => $racha, 'madrugador' => $madrugador, 'oros' => $orosMes, 'adivino' => $adivino,
-        'salidas' => ['vendidos' => $sal['vendidos'], 'regalados' => $sal['regalados'], 'autoconsumo' => $sal['autoconsumo']],
+        'salidas' => ['vendidos' => $sal['vendidos'], 'regalados' => $sal['regalados'], 'autoconsumo' => $sal['autoconsumo'], 'descartados' => $sal['descartados']],
         'hucha_pct' => (int) ajustes()['hucha_pct'],
         'tu' => ['huevos' => $mia['huevos'] ?? 0, 'puesto' => $mia['puesto'] ?? null, 'hucha_cent' => $mia['hucha_cent'] ?? 0,
                  'dias' => count($misDias), 'mejor_dia' => $miMejor, 'racha' => $miRacha, 'oros' => oros($desde, $hasta)[$yo['id']] ?? 0],
