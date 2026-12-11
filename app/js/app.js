@@ -1442,6 +1442,7 @@ async function vistaInicio(el) {
       ${estado.admin ? '<button class="btn btn-gasto btn-grande" data-accion="nuevo-gasto">+ Gasto</button>' : ''}
     </div>
     ${htmlEncargos(pedidos, true)}
+    ${htmlCuriosidad('tarjeta')}
     <section class="tarjeta bloque">
       <div class="cabecera-bloque"><h2>Huevos recogidos por semana</h2><a href="#puestas">Ver más</a></div>
       <ul class="lista">${semanas.map((s) => `
@@ -1456,8 +1457,7 @@ async function vistaInicio(el) {
       </ul>
     </section>
     ${htmlMiniRanking(juego)}
-    ${htmlAdivina(juego.adivina)}
-    ${htmlCuriosidad('tarjeta')}`;
+    ${htmlAdivina(juego.adivina)}`;
 }
 
 const nombreMes = (f) => deIso(f.length === 7 ? f + '-01' : f).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
