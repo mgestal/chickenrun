@@ -687,3 +687,9 @@ dialog.stock-graf:not([open]) { display: none; }
 .c-descarte { color: #8E3B30; }
 .t-min-ley { color: var(--c-entrada); font-weight: 700; }
 .t-max-ley { color: var(--rojo); font-weight: 700; }
+
+/* ---------- Gallina-bot ---------- */
+.estado.bot { background: #E4E9F2; color: #3A4A66; vertical-align: middle; }
+.fila-bot strong { color: #3A4A66; }
+.duelo-bot { margin: 0 0 .6rem; padding: .5rem .8rem; border-radius: 10px; background: #F1F4F9; border: 1px solid #D9E1EE; font-size: 1.05rem; }
+.razon-bot { margin-top: .2rem; }

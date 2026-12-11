@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/comun.php';
+require_once __DIR__ . '/gallinas_lib.php';
 
 const MEDALLAS = [
     'primer_huevo' => ['emoji' => '🐣', 'nombre' => 'Primer huevo',          'texto' => 'Apunta tu primera recogida'],
@@ -77,6 +78,112 @@ function oros(?string $desde = null, ?string $hasta = null): array
     return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
 }
 
+// ---------------------------------------------------------------- Gallina-bot
+// Un jugador más de «adivina», que maneja la app (nombre editable en Ajustes → Gamificación; ajustes bot_*).
+// Apuesta una vez por día, la primera vez que alguien abre el juego con las apuestas de ese día abiertas, y
+// solo con los datos de los días anteriores. En los resultados es el usuario_id 0 (BOT_ID); no entra en el ranking
+// de huevos ni gana medallas.
+const BOT_ID = 0;
+const BOT_EMOJI = '🤖';
+
+function bot_activo(): bool
+{
+    return ajustes()['bot_activo'] === '1';
+}
+
+function bot_persona(): array
+{
+    return ['id' => BOT_ID, 'nombre' => ajustes()['bot_nombre'] ?: 'Gallinator', 'emoji' => BOT_EMOJI, 'bot' => true];
+}
+
+/** Horas de luz (de la salida a la puesta del sol) un día en una latitud. */
+function horas_luz(string $fecha, float $lat): float
+{
+    $n = (int) date('z', strtotime($fecha)) + 1;
+    $decl = deg2rad(23.44) * sin(2 * M_PI * (284 + $n) / 365);
+    $phi = deg2rad($lat);
+    $cosH = (sin(deg2rad(-0.833)) - sin($phi) * sin($decl)) / (cos($phi) * cos($decl));
+    return 2 * rad2deg(acos(max(-1.0, min(1.0, $cosH)))) / 15;
+}
+
+/**
+ * Lo que apuesta el bot por los huevos de $dia, con los días anteriores: la puesta por gallina y día de la
+ * última semana (60 %) y de las dos últimas (40 %), por las gallinas que hay; sin censo, la media de huevos
+ * por día. Si se sabe la ubicación, se corrige por cuánto ha cambiado la luz (si hay más luz, ponen más).
+ * ['huevos' => n, 'razon' => [...]] o null si aún no hay puestas.
+ */
+function bot_prediccion(string $dia): ?array
+{
+    $primera = db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn();
+    if (!$primera || $primera >= $dia) return null;
+    $ayer = date('Y-m-d', strtotime("$dia -1 day"));
+    $ventana = function (int $n) use ($dia, $ayer, $primera): array {
+        $desde = max(date('Y-m-d', strtotime("$dia -$n days")), $primera);
+        $st = db()->prepare('SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?');
+        $st->execute([$desde, $ayer]);
+        $dias = (int) round((strtotime($ayer . ' 12:00') - strtotime($desde . ' 12:00')) / 86400) + 1;
+        $t = tasa_puesta($desde, $ayer);
+        return ['desde' => $desde, 'media' => (int) $st->fetchColumn() / max(1, $dias),
+                'por_gallina' => $t && $t['gallina_dias'] ? $t['puestos'] / $t['gallina_dias'] : null];
+    };
+    $v7 = $ventana(7);
+    $v14 = $ventana(14);
+    $gallinas = gallinas_en($ayer);
+    $razon = ['media7' => round($v7['media'], 2), 'media14' => round($v14['media'], 2), 'gallinas' => null,
+              'por_gallina' => null, 'luz_min' => null];
+    if ($v7['por_gallina'] !== null && $v14['por_gallina'] !== null && $gallinas > 0) {
+        $porGallina = 0.6 * $v7['por_gallina'] + 0.4 * $v14['por_gallina'];
+        $estimacion = $porGallina * $gallinas;
+        $razon['gallinas'] = $gallinas;
+        $razon['por_gallina'] = round($porGallina, 3);
+    } else {
+        $estimacion = 0.6 * $v7['media'] + 0.4 * $v14['media'];
+    }
+    $ub = ubicacion();
+    if ($ub) {
+        // Luz del día frente a la de mitad de la ventana (hace una semana).
+        $luzDia = horas_luz($dia, $ub['lat']);
+        $luzRef = horas_luz(date('Y-m-d', strtotime("$dia -7 days")), $ub['lat']);
+        if ($luzRef > 0) $estimacion *= $luzDia / $luzRef;
+        $razon['luz_min'] = (int) round(($luzDia - $luzRef) * 60);
+    }
+    $razon['estimacion'] = round($estimacion, 2);
+    return ['huevos' => max(0, (int) round($estimacion)), 'razon' => $razon];
+}
+
+/** El bot apuesta por $dia si aún no lo ha hecho (y está activo). */
+function bot_apostar(string $dia): void
+{
+    if (!bot_activo()) return;
+    $st = db()->prepare('SELECT 1 FROM predicciones_bot WHERE fecha = ?');
+    $st->execute([$dia]);
+    if ($st->fetchColumn()) return;
+    $p = bot_prediccion($dia);
+    if ($p === null) return;
+    db()->prepare('INSERT OR IGNORE INTO predicciones_bot(fecha, huevos, razon, creado) VALUES (?, ?, ?, ?)')
+        ->execute([$dia, $p['huevos'], json_encode($p['razon']), date('Y-m-d H:i:s')]);
+}
+
+/** Cómo calculó el bot su apuesta de un día (null si no apostó). */
+function bot_razon(string $dia): ?array
+{
+    $st = db()->prepare('SELECT razon FROM predicciones_bot WHERE fecha = ?');
+    $st->execute([$dia]);
+    $r = $st->fetchColumn();
+    return $r ? json_decode($r, true) : null;
+}
+
+/** Apuestas de un día, incluida la del bot si está activo: [uid => huevos] por orden de apuesta. */
+function apuestas_dia(string $dia): array
+{
+    $st = db()->prepare('SELECT usuario_id, huevos FROM (
+                             SELECT usuario_id, huevos, creado FROM predicciones WHERE fecha = ?
+                             UNION ALL SELECT 0, huevos, creado FROM predicciones_bot WHERE fecha = ? AND ?)
+                         ORDER BY creado');
+    $st->execute([$dia, $dia, bot_activo() ? 1 : 0]);
+    return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+}
+
 function puntos_adivina(int $apuesta, int $real): int
 {
     return reglas_juego()['puntos'][abs($apuesta - $real)] ?? 0;
@@ -87,8 +194,9 @@ function adivina_resueltas(?string $desde = null, ?string $hasta = null): array
 {
     $sql = 'SELECT a.fecha, a.usuario_id, a.huevos,
                    COALESCE((SELECT SUM(p.huevos) FROM puestas p WHERE p.fecha = a.fecha), 0) AS total
-            FROM predicciones a WHERE a.fecha < ?';
-    $args = [adivina_limite()];
+            FROM (SELECT fecha, usuario_id, huevos FROM predicciones
+                  UNION ALL SELECT fecha, 0, huevos FROM predicciones_bot WHERE ?) a WHERE a.fecha < ?';
+    $args = [bot_activo() ? 1 : 0, adivina_limite()];
     if ($desde !== null) { $sql .= ' AND a.fecha BETWEEN ? AND ?'; array_push($args, $desde, $hasta); }
     $st = db()->prepare($sql . ' ORDER BY a.fecha, a.usuario_id');
     $st->execute($args);
@@ -110,18 +218,17 @@ function adivina_estado(int $uid, array $usuarios): array
 {
     $hoy = date('Y-m-d');
     $objetivo = adivina_objetivo();
+    if (bot_activo()) $usuarios[BOT_ID] = bot_persona();
     $persona = fn(int $id) => $usuarios[$id] ?? ['id' => $id, 'nombre' => '?', 'emoji' => '❔'];
 
-    $st = db()->prepare('SELECT usuario_id, huevos FROM predicciones WHERE fecha = ? ORDER BY creado');
     $paraObjetivo = [];
     if ($objetivo) {
-        $st->execute([$objetivo]);
-        $paraObjetivo = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+        bot_apostar($objetivo);
+        $paraObjetivo = apuestas_dia($objetivo);
     }
     $paraHoy = [];
     if ($objetivo !== $hoy && adivina_limite() === $hoy) {
-        $st->execute([$hoy]);
-        $paraHoy = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+        $paraHoy = apuestas_dia($hoy);
     }
     $st = db()->prepare('SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha = ?');
     $st->execute([$hoy]);
@@ -133,8 +240,26 @@ function adivina_estado(int $uid, array $usuarios): array
     if ($ultimoDia) {
         $del = array_values(array_filter($resueltas, fn($r) => $r['fecha'] === $ultimoDia));
         usort($del, fn($a, $b) => $b['puntos'] <=> $a['puntos']);
-        $ultimo = ['fecha' => $ultimoDia, 'total' => $del[0]['total'],
+        $ultimo = ['fecha' => $ultimoDia, 'total' => $del[0]['total'], 'bot_razon' => bot_activo() ? bot_razon($ultimoDia) : null,
                    'apuestas' => array_map(fn($r) => $persona($r['usuario_id']) + ['huevos' => $r['huevos'], 'puntos' => $r['puntos']], $del)];
+    }
+
+    // Duelo del mes: días en que la familia (su mejor apuesta) quedó más cerca que el bot, y al revés.
+    $duelo = null;
+    if (bot_activo()) {
+        $duelo = ['familia' => 0, 'bot' => 0, 'empates' => 0];
+        $porDia = [];
+        foreach ($resueltas as $r) if ($r['fecha'] >= date('Y-m-01')) $porDia[$r['fecha']][] = $r;
+        foreach ($porDia as $rs) {
+            $bot = null;
+            $fam = null;
+            foreach ($rs as $r) {
+                $dif = abs($r['huevos'] - $r['total']);
+                if ($r['usuario_id'] === BOT_ID) $bot = $dif; else $fam = min($fam ?? PHP_INT_MAX, $dif);
+            }
+            if ($bot === null || $fam === null) continue;
+            $duelo[$fam < $bot ? 'familia' : ($fam > $bot ? 'bot' : 'empates')]++;
+        }
     }
 
     $mes = date('Y-m-01');
@@ -154,8 +279,10 @@ function adivina_estado(int $uid, array $usuarios): array
         'mia' => $paraObjetivo[$uid] ?? null,
         'apostado' => array_map($persona, array_keys($paraObjetivo)),        // quién ha apostado (sin cifras)
         'hoy' => ['fecha' => $hoy, 'llevamos' => $llevamos,
-                  'apuestas' => array_map(fn($id, $h) => $persona($id) + ['huevos' => $h], array_keys($paraHoy), $paraHoy)],
+                  'apuestas' => array_map(fn($id, $h) => $persona($id) + ['huevos' => $h], array_keys($paraHoy), $paraHoy),
+                  'bot_razon' => $paraHoy && isset($paraHoy[BOT_ID]) ? bot_razon($hoy) : null],
         'ultimo' => $ultimo,
+        'bot' => bot_activo() ? bot_persona() + ['duelo' => $duelo] : null,
         'puntos' => $puntos,
         'reglas' => ['exacto' => reglas_juego()['puntos'][0], 'a_uno' => reglas_juego()['puntos'][1],
                      'a_dos' => reglas_juego()['puntos'][2], 'cierre' => reglas_juego()['cierre'],
@@ -435,7 +562,8 @@ function resumen_mes(string $mes, array $yo): array
     $usuarios = juego_usuarios();
     $diario = juego_diario();
     $pdo = db();
-    $persona = fn(int $id) => $usuarios[$id] ?? ['id' => $id, 'nombre' => '?', 'emoji' => '❔'];
+    // El bot puede ser el mejor adivino del mes (pero no entra en la clasificación de huevos).
+    $persona = fn(int $id) => $usuarios[$id] ?? ($id === BOT_ID ? bot_persona() : ['id' => $id, 'nombre' => '?', 'emoji' => '❔']);
 
     // Huevos del mes (todas las puestas, con o sin autor)
     $st = $pdo->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha ORDER BY fecha');

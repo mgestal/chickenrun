@@ -75,6 +75,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador).
 - **Huevo de oro**: al apuntar la primera recogida del día hay una probabilidad (configurable) de que sea de oro. Es solo suerte, y queda en la vitrina.
 - **¿Cuántos huevos habrá mañana?**: cada persona apuesta una vez al día; quien acierta gana puntos y se anuncia a los ganadores a la hora configurada.
+- **Gallina-bot** (por defecto, «Gallinator»; nombre editable): apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz. Gana puntos como uno más y la app lleva el marcador del mes: familia contra la máquina.
 - **Hucha**: un porcentaje de lo vendido se reparte, de forma simbólica, según los huevos que recoge cada uno.
 - **Resumen del mes** con el total, el mejor día, el podio, la racha más larga, el más madrugador y los huevos de oro.
 

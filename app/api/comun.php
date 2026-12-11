@@ -38,12 +38,14 @@ const AJUSTES_DEFECTO = [
     'adivina_a_uno'     => '1',      // por fallar por 1
     'adivina_a_dos'     => '0',      // por fallar por 2 (0 = no puntúa)
     'oro_prob'          => '20',     // huevo de oro: 1 de cada N recogidas (0 = sin huevos de oro)
+    'bot_activo'        => '1',      // la gallina-bot también apuesta (juego_lib.php, bot_prediccion)
+    'bot_nombre'        => 'Gallinator',
 ];
 
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 5;
+const ESQUEMA_VERSION = 6;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -183,6 +185,13 @@ function crear_esquema(PDO $pdo): void
             usuario_id  INTEGER REFERENCES usuarios(id)
         );
         CREATE INDEX IF NOT EXISTS idx_gallinas_fecha ON gallinas(fecha);
+        -- Apuestas de la gallina-bot (una por día; razon: JSON con cómo la calculó).
+        CREATE TABLE IF NOT EXISTS predicciones_bot (
+            fecha  TEXT PRIMARY KEY,
+            huevos INTEGER NOT NULL CHECK (huevos >= 0),
+            razon  TEXT NOT NULL DEFAULT '',
+            creado TEXT NOT NULL DEFAULT ''
+        );
         -- Diario del gallinero (solo administradores): una línea por anotación.
         CREATE TABLE IF NOT EXISTS diario (
             id         INTEGER PRIMARY KEY,

@@ -595,6 +595,26 @@ async function comprobarCampeones() {
 }
 
 /** Ganadores de un día resuelto de «adivina»: los de más puntos o, si nadie puntuó, los que más se acercaron. */
+// ---------------------------------------------------------------- Gallina-bot (juego_lib.php: bot_prediccion)
+const dec = (x, n = 1) => Number(x).toLocaleString('es-ES', { maximumFractionDigits: n });
+/** Cómo calculó el bot su apuesta: «0,52 huevos por gallina y día × 8 gallinas · luz +3 min → 4,3». */
+function textoRazonBot(r) {
+  if (!r) return '';
+  const base = r.gallinas ? `${dec(r.por_gallina, 2)} huevos por gallina y día × ${r.gallinas} ${r.gallinas === 1 ? 'gallina' : 'gallinas'}`
+    : `media de ${dec(r.media7)} huevos al día (última semana) y ${dec(r.media14)} (dos semanas)`;
+  const luz = r.luz_min ? ` · luz ${r.luz_min > 0 ? '+' : '−'}${Math.abs(r.luz_min)} min que hace una semana` : '';
+  return `${base}${luz} → ${dec(r.estimacion)}`;
+}
+/** Familia contra el bot en un día resuelto: quién quedó más cerca (la mejor apuesta de la familia). */
+function dueloBot(u) {
+  const b = u.apuestas.find((p) => p.bot);
+  const fam = u.apuestas.filter((p) => !p.bot);
+  if (!b || !fam.length) return '';
+  const db = Math.abs(b.huevos - u.total);
+  const df = Math.min(...fam.map((p) => Math.abs(p.huevos - u.total)));
+  return df < db ? `👪 ¡La familia gana a ${esc(b.nombre)}!` : df > db ? `🤖 ${esc(b.nombre)} os ha ganado a todos` : `🤝 Empate entre la familia y ${esc(b.nombre)}`;
+}
+
 function ganadoresAdivina(u) {
   const max = Math.max(...u.apuestas.map((p) => p.puntos));
   if (max > 0) return { personas: u.apuestas.filter((p) => p.puntos === max), puntos: max, dif: null };
@@ -631,6 +651,7 @@ async function anunciarAdivina(j) {
       yo ? (yo.puntos ? `Tú dijiste ${yo.huevos}: <b class="positivo">+${yo.puntos} ${yo.puntos === 1 ? 'punto' : 'puntos'}</b> 🎉`
         : `Tú dijiste ${yo.huevos}. ¡La próxima seguro! 🍀`) : 'Tú no apostaste. ¡Prueba hoy! 🔮',
       medalla ? '🎯 <b>¡Nueva medalla: Adivino!</b>' : '',
+      dueloBot(u) ? `<b>${dueloBot(u)}</b>` : '',
     ],
     boton: g.puntos ? '¡Bravo!' : '¡Vale!',
     confeti: g.puntos ? ['🔮', '🎯', '🥚', '✨', '🎉'] : ['🥚', '🔮', '✨'],
@@ -1447,8 +1468,9 @@ function htmlAdivina(a) {
       ${cuerpo}
       ${a.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${caras(a.apostado)}</span></p>` : ''}
       ${a.hoy.apuestas.length ? `<p class="pequeno">Apuestas para hoy: ${a.hoy.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} <b>${p.huevos}</b>`).join(' · ')}. De momento llevamos <b class="c-puesta">${huevosTxt(a.hoy.llevamos)}</b>. 🏆 Ganadores a las <b>${r.resultado}</b>.</p>` : ''}
+      ${a.hoy.bot_razon && a.bot ? `<p class="pequeno suave razon-bot">${esc(a.bot.emoji)} Cómo lo calculó ${esc(a.bot.nombre)}: ${esc(textoRazonBot(a.hoy.bot_razon))}.</p>` : ''}
       ${u && u.apuestas.length ? (() => { const g = ganadoresAdivina(u); return `<p class="ganador-adivina">🏆 ${g.puntos ? `${g.personas.length > 1 ? 'Ganaron' : 'Ganó'}` : 'Nadie acertó; lo más cerca,'} ${g.personas.map((p) => `${esc(p.emoji)} <b>${esc(p.nombre)}</b>`).join(' y ')}${g.puntos ? ` (+${g.puntos}${g.puntos === r.exacto ? ' 🎯' : ''})` : ''}</p>`; })() : ''}
-      ${u ? `<p class="pequeno">El ${esc(fd(u.fecha))} hubo <b>${huevosTxt(u.total)}</b>: ${u.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} dijo ${p.huevos}${p.puntos ? ` <b class="positivo">+${p.puntos}${p.puntos === a.reglas.exacto ? ' 🎯' : ''}</b>` : ''}`).join(' · ')}</p>` : ''}
+      ${u ? `<p class="pequeno">El ${esc(fd(u.fecha))} hubo <b>${huevosTxt(u.total)}</b>: ${u.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} dijo ${p.huevos}${p.puntos ? ` <b class="positivo">+${p.puntos}${p.puntos === a.reglas.exacto ? ' 🎯' : ''}</b>` : ''}`).join(' · ')}${dueloBot(u) ? `. ${dueloBot(u)}` : ''}</p>` : ''}
       <p class="pequeno suave">${textoPuntos(r)}. Por los huevos de cada día se apuesta desde las ${r.apertura} del día anterior hasta las ${r.cierre} de ese día. <b>Anuncio de ganadores: a las ${r.resultado}</b> de ese día.</p>
     </section>`;
 }
@@ -1457,12 +1479,13 @@ function htmlAdivinos(a) {
   return `
     <section class="tarjeta bloque">
       <div class="cabecera-bloque"><h2>🔮 Adivinos</h2><a href="#inicio">Apostar</a></div>
+      ${a.bot?.duelo && (a.bot.duelo.familia + a.bot.duelo.bot + a.bot.duelo.empates) ? `<p class="duelo-bot">👪 Familia <b>${a.bot.duelo.familia}</b> – <b>${a.bot.duelo.bot}</b> ${esc(a.bot.nombre)} ${esc(a.bot.emoji)}${a.bot.duelo.empates ? ` <span class="suave">(${a.bot.duelo.empates} ${a.bot.duelo.empates === 1 ? 'empate' : 'empates'})</span>` : ''}<br><span class="pequeno suave">Días de este mes en que cada uno quedó más cerca</span></p>` : ''}
       ${a.puntos.length ? `<ul class="lista">${a.puntos.map((p) => `
-        <li class="fila"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}</strong>
+        <li class="fila${p.bot ? ' fila-bot' : ''}"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}${p.bot ? ' <span class="estado bot">bot</span>' : ''}</strong>
           <span class="sub">${p.exactos} ${p.exactos === 1 ? 'acierto exacto' : 'aciertos exactos'} · ${p.total} ${p.total === 1 ? 'punto' : 'puntos'} en total</span></div>
           <div class="der"><span class="importe">${p.mes} pts</span><span class="sub">este mes</span></div></li>`).join('')}</ul>`
         : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Inicio cuántos huevos habrá mañana!</p>'}
-      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.</p>
+      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
     </section>`;
 }
 
@@ -2479,6 +2502,17 @@ async function ventanaJuego() {
         <button class="btn btn-primario" type="submit">Guardar</button>
       </form>
       <p class="pequeno suave">Al apuntar la primera recogida del día, cada persona tiene esa probabilidad de que sea de oro. 0 = sin huevos de oro.</p>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>🤖 Gallina-bot</h3>
+      <form class="rejilla" data-form="bot">
+        <label class="check"><input type="checkbox" name="activo" ${a.bot_activo === '1' ? 'checked' : ''}> También apuesta en «¿Cuántos huevos habrá?»</label>
+        <label>Nombre <input name="nombre" maxlength="30" required value="${esc(a.bot_nombre)}" autocomplete="off"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Apuesta una vez al día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz (si está la ubicación).
+        Su cifra solo se ve cuando se cierran las apuestas. Gana puntos como los demás, pero no entra en el ranking de huevos ni gana medallas.</p>
     </section>`;
 }
 
@@ -2530,6 +2564,9 @@ async function enviarAjustes(form) {
       adivina_exacto: Number(form.exacto.value), adivina_a_uno: Number(form.a_uno.value), adivina_a_dos: Number(form.a_dos.value),
     } });
     aviso('Reglas de las apuestas guardadas');
+  } else if (tipo === 'bot') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { bot_activo: form.activo.checked ? 1 : 0, bot_nombre: form.nombre.value } });
+    aviso(`🤖 ${estado.ajustes.bot_nombre} guardado`);
   } else if (tipo === 'oro') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { oro_prob: Number(form.oro_prob.value) } });
     aviso('Huevo de oro guardado');
