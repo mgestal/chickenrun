@@ -50,6 +50,24 @@ switch ($_GET['tipo'] ?? '') {
         $hoy = date('Y-m-d');
         $lunes = date('Y-m-d', strtotime('monday this week'));
         $domingo = date('Y-m-d', strtotime('sunday this week'));
+        // Ventas del mes (solo administradores): ingresos repartidos por origen como en el balance.
+        $ventasMes = null;
+        if ($yo['admin']) {
+            $sim = stock_simular();
+            $st = db()->prepare('SELECT v.id, v.huevos, v.total_cent FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                                 WHERE v.fecha BETWEEN ? AND ? AND v.gratis = 0 AND c.autoconsumo = 0 AND c.descarte = 0');
+            $st->execute([date('Y-m-01'), $hoy]);
+            $total = 0; $huevos = 0; $propiosF = 0.0;
+            foreach ($st->fetchAll() as $v) {
+                $n = (int) $v['huevos'];
+                $t = $sim['salidas'][(int) $v['id']] ?? ['propios' => $n, 'recibidos' => 0];
+                $total += (int) $v['total_cent'];
+                $huevos += $n;
+                if ($n > 0) $propiosF += (int) $v['total_cent'] * $t['propios'] / $n;
+            }
+            $propios = (int) round($propiosF);
+            $ventasMes = ['total_cent' => $total, 'propios_cent' => $propios, 'recibidos_cent' => $total - $propios, 'huevos' => $huevos];
+        }
         responder([
             'hoy'           => escalar($sumaPuestas, [$hoy, $hoy]),
             'semana'        => escalar($sumaPuestas, [$lunes, $domingo]),
@@ -58,6 +76,7 @@ switch ($_GET['tipo'] ?? '') {
             'stock_desde'   => stock_desde(),
             'frescura'      => stock_viejos(),     // huevos para consumir pronto y pasados
             'fecha'         => $hoy,
+            'ventas_mes'    => $ventasMes,     // null si no es administrador
         ]);
 
     case 'stock':   // para la vista gráfica del stock (hueveras)

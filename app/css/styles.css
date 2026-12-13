@@ -573,6 +573,12 @@ label.avatar:has(input:focus-visible) { outline: 3px solid rgba(224, 122, 31, .3
 .cifra-boton > span { display: block; }
 .cifra-boton:hover, .cifra-boton:focus-visible { border-color: var(--primario); }
 .cifra-boton .ver-graf { color: var(--primario-osc); font-weight: 800; }
+.cifra-boton { text-decoration: none; }
+.cifra-ventas .val { color: var(--c-venta); font-size: clamp(1.35rem, 6vw, 1.9rem); }
+@media (min-width: 640px) { .cifra-ventas .val { font-size: 1.6rem; } }
+/* Sin la caja de ventas (quien no es administrador): stock a todo el ancho en el móvil, tres columnas en escritorio. */
+.cifras.sin-ventas > .cifra-boton { grid-column: 1 / -1; }
+@media (min-width: 640px) { .cifras.sin-ventas { grid-template-columns: repeat(3, 1fr); } .cifras.sin-ventas > .cifra-boton { grid-column: auto; } }
 dialog.stock-graf { width: min(460px, 94vw); max-height: 90dvh; padding: 0; display: flex; flex-direction: column; background: var(--fondo); }
 dialog.stock-graf:not([open]) { display: none; }
 .sg-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; padding: 1rem 1rem .5rem 1.1rem; border-bottom: 1px solid var(--borde); }

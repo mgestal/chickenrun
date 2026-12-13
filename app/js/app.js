@@ -1423,16 +1423,17 @@ async function vistaInicio(el) {
   const rango = (a, b) => `${deIso(a).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${deIso(b).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
 
   const mesAnt = sumarMeses(inicioMes(h), -1);
+  const vm = estado.admin ? r.ventas_mes : null;   // ventas del mes: solo administradores
 
   el.innerHTML = `
     ${Number(h.slice(8)) <= 7 ? `<button class="tarjeta aviso-resumen" data-accion="resumen" data-mes="${mesAnt.slice(0, 7)}">
       <span>🎁 Ya está el resumen de <b>${nombreMes(mesAnt)}</b></span><span class="btn btn-peq">Ver</span></button>` : ''}
-    <div class="cifras">
+    <div class="cifras${vm ? '' : ' sin-ventas'}">
       <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
-      <div class="tarjeta cifra"><div class="etq">Esta semana</div><div class="val">${fmtNum(r.semana)}</div><div class="det">${docenas(r.semana)}</div></div>
       <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
       <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
         ? `<br><span class="aviso-fresc">⚠️ ${[r.frescura.pronto && `${fmtNum(r.frescura.pronto)} para consumir pronto`, r.frescura.pasados && `${fmtNum(r.frescura.pasados)} ${r.frescura.pasados === 1 ? 'pasado' : 'pasados'}`].filter(Boolean).join(' · ')}</span>` : ''}</span></button>
+      ${vm ? `<a href="#ventas" class="tarjeta cifra cifra-boton cifra-ventas"><span class="etq">💶 Ventas del mes <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${euros(vm.total_cent)}</span><span class="det">${eurosPlano(vm.propios_cent)} propios + ${eurosPlano(vm.recibidos_cent)} recibidos<br>${vm.huevos ? `Vendido: ${docenas(vm.huevos)}` : 'Ninguna venta aún'}</span></a>` : ''}
     </div>
     <div class="acciones${estado.admin ? '' : ' dos'}">
       <button class="btn btn-puesta btn-grande" data-accion="nueva-puesta">+ Puesta</button>
