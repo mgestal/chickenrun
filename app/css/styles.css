@@ -263,7 +263,17 @@ tfoot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--borde
 .balance .grupo { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--tinta-suave); margin-top: .6rem; }
 .balance .grupo:first-child { margin-top: 0; }
 .balance .subtotal { border-top: 1px solid var(--borde); padding-top: .25rem; font-weight: 600; }
-.balance .resultado { font-size: 1.4rem; font-weight: 800; border-top: 2px solid var(--borde); padding-top: .5rem; margin-top: .3rem; }
+.balance .resultado { font-size: 1.15rem; font-weight: 800; border-top: 1px dashed var(--tinta-suave); padding-top: .4rem; margin-top: .3rem; }
+/* Dinero del balance: una caja por cálculo (caja / según consumo); en escritorio, una al lado de la otra. */
+.balance-resumen { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin: -.2rem 0 .8rem; font-variant-numeric: tabular-nums; }
+.balance-resumen b { font-size: 1.1rem; white-space: nowrap; }
+.balance-dinero { display: grid; gap: .75rem; margin-top: .9rem; }
+@media (min-width: 820px) { .balance-dinero { grid-template-columns: 1fr 1fr; } }
+.caja-balance { display: flex; flex-direction: column; gap: .3rem; background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: .75rem .9rem; }
+.caja-balance .caja-tit { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--tinta-suave); }
+.caja-balance .caja-sub { margin: -.2rem 0 .2rem; font-size: .8rem; color: var(--tinta-suave); }
+.caja-balance .detalle { padding-left: .6rem; }
+.caja-balance .resultado { margin-top: auto; }
 .positivo { color: var(--verde); }
 .negativo { color: var(--rojo); }
 

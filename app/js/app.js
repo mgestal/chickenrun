@@ -2157,11 +2157,50 @@ async function vistaInformes(el) {
   const sumaPor = (...l) => ({ propios: l.reduce((a, x) => a + x.propios, 0), recibidos: l.reduce((a, x) => a + x.recibidos, 0) });
   const porOrigen = (p) => (hayRecibidos ? p : null);
 
+  // Dinero: una caja por cálculo (caja y, si hay sacos, según consumo), cada una con su resta completa.
+  const firmado = (c) => (c > 0 ? `+ ${euros(c)}` : c < 0 ? `− ${euros(-c)}` : euros(0));
+  const claseSigno = (c) => (c > 0 ? 'positivo' : c < 0 ? 'negativo' : '');
+  const hayConsumo = !!(bal.reparto_compras_cent || bal.reparto_consumido_cent);
+  const balCaja = bal.balance_cent;
+  const balConsumo = bal.ingresos_cent - bal.coste_cent;
+  const lineaDinero = (txt, c, signo, title = '') =>
+    `<div class="linea"><span${title ? ` title="${esc(title)}"` : ''}>${txt}</span>${c ? `<b class="${signo === '+' ? 'positivo' : 'negativo'}">${signo} ${euros(c)}</b>` : `<b>${euros(0)}</b>`}</div>`;
+  const detalle = (txt, c, title = '') =>
+    `<div class="linea pequeno detalle"><span${title ? ` title="${esc(title)}"` : ''}>· ${txt}</span><span class="suave">${euros(c)}</span></div>`;
+  const lineaIngresos = lineaDinero('Ingresos', bal.ingresos_cent, '+');
+  const resultado = (c, title) =>
+    `<div class="linea resultado"><span${title ? ` title="${esc(title)}"` : ''}>= Balance</span><span class="${claseSigno(c)}">${firmado(c)}</span></div>`;
+  const htmlDinero = `
+        <div class="balance-dinero">
+          <div class="caja-balance">
+            <div class="caja-tit">💶 ${hayConsumo ? 'Caja' : 'Balance'}</div>
+            ${hayConsumo ? '<p class="caja-sub">Los sacos cuentan el día de la compra</p>' : ''}
+            ${lineaIngresos}
+            ${hayRecibidos && bal.ingresos_cent ? detalle('de huevos propios 🥚', bal.ingresos_propios_cent) + detalle('de huevos recibidos 🔵', bal.ingresos_recibidos_cent) : ''}
+            ${lineaDinero('Gastos', bal.gastos_cent, '−')}
+            ${bal.reparto_detalle.filter((c) => c.sin_consumir_cent).map((c) => detalle(`${esc(c.nombre.toLowerCase())} aún sin consumir`, c.sin_consumir_cent, `Comprado en el periodo y aún sin consumir al final (${finStock}): sacos sin abrir o a medias`)).join('')}
+            ${resultado(balCaja, 'Ingresos − gastos')}
+          </div>
+          ${hayConsumo ? `
+          <div class="caja-balance">
+            <div class="caja-tit">📦 Según consumo</div>
+            <p class="caja-sub">Los sacos cuentan según se gastan (como el coste por docena)</p>
+            ${lineaIngresos}
+            ${lineaDinero('Gastos consumidos', bal.coste_cent, '−')}
+            ${bal.reparto_detalle.filter((c) => c.consumido_cent).map((c) => detalle(esc(c.nombre.toLowerCase()), c.consumido_cent)).join('')}
+            ${bal.coste_cent - bal.reparto_consumido_cent ? detalle('resto de gastos (por fecha de compra)', bal.coste_cent - bal.reparto_consumido_cent) : ''}
+            ${resultado(balConsumo, `Ingresos − gastos, con ${bal.reparto_categorias.join(' y ').toLowerCase()} por lo consumido en el periodo`)}
+          </div>` : ''}
+        </div>`;
+
   el.innerHTML = `
     <section class="tarjeta bloque">${htmlFiltroFechas(f)}</section>
 
     <section class="tarjeta bloque">
       <h2>Balance</h2>
+      <div class="balance-resumen">${hayConsumo
+        ? `<span>💶 Caja <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b></span><span>📦 Según consumo <b class="${claseSigno(balConsumo)}">${firmado(balConsumo)}</b></span>`
+        : `<span>💶 Balance <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b></span>`}</div>
       <div class="balance">
         <div class="grupo">Entradas de huevos</div>
         ${lineaHuevos('↑ Puestos', bal.puestos, 'c-puesta')}
@@ -2175,21 +2214,7 @@ async function vistaInformes(el) {
         ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo + bal.descartados, '', 'subtotal', porOrigen(sumaPor(so.vendidos, so.regalados, so.autoconsumo, so.descartados)))}
         ${lineaHuevos(`En stock ${finStock}`, bal.stock_fin, '', '', porOrigen(bal.stock_fin_origen))}
         ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
-        <div class="grupo">Dinero</div>
-        <div class="linea"><span>Ingresos</span><b class="positivo">${euros(bal.ingresos_cent)}</b></div>
-        ${hayRecibidos && bal.ingresos_cent ? `
-        <div class="linea pequeno"><span>· de huevos propios 🥚</span><span class="positivo">${euros(bal.ingresos_propios_cent)}</span></div>
-        <div class="linea pequeno"><span>· de huevos recibidos 🔵</span><span class="positivo">${euros(bal.ingresos_recibidos_cent)}</span></div>` : ''}
-        <div class="linea"><span>Gastos</span><b class="negativo">− ${euros(bal.gastos_cent)}</b></div>
-        ${bal.reparto_detalle.filter((c) => c.sin_consumir_cent).map((c) => `<div class="linea pequeno"><span title="Comprado en el periodo y aún sin consumir al final (${esc(finStock)}): sacos sin abrir o a medias">· de ellos, en ${esc(c.nombre.toLowerCase())} sin consumir 📦</span><span class="suave">${euros(c.sin_consumir_cent)}</span></div>`).join('')}
-        <div class="linea resultado"><span>Balance (caja)</span><span class="${bal.balance_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.balance_cent)}</span></div>
-        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `
-        <div class="grupo">Según consumo</div>
-        <div class="linea"><span>Gastos según consumo</span><b class="negativo">− ${euros(bal.coste_cent)}</b></div>
-        ${bal.reparto_detalle.filter((c) => c.consumido_cent).map((c) => `<div class="linea pequeno"><span>· ${esc(c.nombre.toLowerCase())} consumido 📦</span><span class="suave">${euros(c.consumido_cent)}</span></div>`).join('')}
-        ${bal.coste_cent - bal.reparto_consumido_cent ? `<div class="linea pequeno"><span>· resto de gastos (por fecha de compra)</span><span class="suave">${euros(bal.coste_cent - bal.reparto_consumido_cent)}</span></div>` : ''}
-        <div class="linea resultado"><span title="Ingresos − gastos, con ${esc(bal.reparto_categorias.join(' y ').toLowerCase())} por lo consumido en el periodo">Balance según consumo</span><span class="${bal.ingresos_cent - bal.coste_cent >= 0 ? 'positivo' : 'negativo'}">${euros(bal.ingresos_cent - bal.coste_cent)}</span></div>
-        <p class="pequeno suave">El balance de caja cuenta los sacos el día de la compra; el de consumo, según se gastan (como el coste por docena).</p>` : ''}
+        ${htmlDinero}
       </div>
     </section>
 
