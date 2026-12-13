@@ -171,6 +171,9 @@ function preciosPosibles(incluir = null) {
   return ops.sort((x, y) => x - y);
 }
 const opcionesPrecio = (sel) => preciosPosibles(sel).map((p) => `<option value="${p}" ${p === +sel ? 'selected' : ''}>${euros(p)} / docena</option>`).join('');
+/** Precios de una salida: primero «Gratis (regalo)» (valor 'gratis'), luego los precios por docena. */
+const opcionesPrecioSalida = (sel, gratis) => `<option value="gratis" ${gratis ? 'selected' : ''}>🎁 Gratis (regalo)</option>`
+  + preciosPosibles(sel).map((p) => `<option value="${p}" ${!gratis && p === +sel ? 'selected' : ''}>${euros(p)} / docena</option>`).join('');
 
 // ======================================================================
 // Diálogos genéricos
@@ -835,7 +838,8 @@ function avisoOrigenServidor(form, e) {
 async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null, ini = null) {
   const [, , stockHoy, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=stock'),
     dia ? extrasDia(fecha, modo === 'regalo' || modo === 'descarte' ? modo : 'venta') : null]);
-  // Tipo de salida: la casilla «Gratis» solo aparece en los regalos; una venta nunca es gratis y el autoconsumo, siempre.
+  // Tipo de salida: venta y regalo se distinguen por el precio («🎁 Gratis (regalo)» es la primera opción del desplegable);
+  // el autoconsumo y el descarte son siempre gratis y no muestran precio.
   const tipo = modo ?? (v ? (v.descarte ? 'descarte' : v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta') : 'venta');
   const desc = tipo === 'descarte';
   const comps = estado.compradores;
@@ -878,8 +882,8 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       </div>
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : ini?.huevos ?? 12)}</label>
       ${campoOrigen(origenIni)}
-      <label data-precio>Precio <select name="precio">${opcionesPrecio(precioIni)}</select></label>
-      <label class="check" data-gratis><input type="checkbox" name="gratis" ${tipo === 'regalo' ? 'checked' : ''}> Gratis (regalo)</label>
+      <label data-precio>Precio <select name="precio">${opcionesPrecioSalida(precioIni, tipo === 'regalo')}</select></label>
+      <input type="checkbox" name="gratis" hidden ${tipo === 'regalo' ? 'checked' : ''}>
       <label>Observaciones
         <textarea name="nota" rows="2" maxlength="300" placeholder="${desc ? 'Opcional: qué pasó…' : 'Opcional: para quién, algún huevo roto…'}">${esc(v?.nota ?? '')}</textarea></label>
       ${desc ? '<p class="pequeno suave">Restan del stock, pero no cuentan como venta, regalo ni consumo. Se anota también en el diario.</p>' : ''}
@@ -891,13 +895,10 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       const actualizar = () => {
         const h = leerCantidad(form);
         const auto = !!estado.compradores.find((x) => x.id === Number(form.comprador.value))?.autoconsumo;
-        if (auto || desc) form.gratis.checked = true;
-        else if (tipo !== 'regalo') form.gratis.checked = false;
-        $('[data-gratis]', form).hidden = auto || desc || tipo !== 'regalo';
-        form.gratis.disabled = auto || desc;
+        form.gratis.checked = auto || desc || form.precio.value === 'gratis';
         form.precio.disabled = auto || desc;
         const gratis = form.gratis.checked;
-        $('[data-precio]', form).hidden = gratis;              // regalo y autoconsumo: sin precio por docena
+        $('[data-precio]', form).hidden = auto || desc;        // autoconsumo y descarte: sin precio
         const total = gratis ? 0 : Math.round(h * Number(form.precio.value) / 12);
         $('[data-cant]', form).textContent = h > 0 ? `${huevosTxt(h)} · ${docenas(h)}` : '—';
         $('[data-total]', form).textContent = desc ? 'Descarte' : auto ? 'Autoconsumo' : gratis ? 'Gratis' : euros(total);
@@ -911,7 +912,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         form.nuevo_nombre.required = nuevo;
         if (nuevo) { form.nuevo_nombre.focus(); return; }
         const c = estado.compradores.find((x) => x.id === Number(form.comprador.value));
-        if (c) { form.precio.innerHTML = opcionesPrecio(c.precio_docena_cent); }
+        if (c) { form.precio.innerHTML = opcionesPrecioSalida(c.precio_docena_cent, form.precio.value === 'gratis'); }
         actualizar();
       };
       form.comprador.addEventListener('change', cambioComprador);
@@ -925,12 +926,13 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       const huevos = leerCantidad(form);
       if (huevos <= 0) throw new ErrorApi('Indica una cantidad mayor que cero');
       if (bloqueaOrigen) throw new ErrorApi($('[data-stock]', form).textContent.replace(/^⚠️ /, ''));
-      const precio = Number(form.precio.value);
+      // Gratis: sin precio (el servidor guarda el del comprador); para un comprador nuevo, el precio inicial.
+      const precio = form.precio.value === 'gratis' ? null : Number(form.precio.value);
       let compradorId = form.comprador.value;
       if (compradorId === 'nuevo') {
         const nombre = form.nuevo_nombre.value.trim();
         if (!nombre) throw new ErrorApi('Escribe el nombre del nuevo comprador');
-        const c = await api('compradores.php', { method: 'POST', body: { nombre, precio_docena_cent: precio } });
+        const c = await api('compradores.php', { method: 'POST', body: { nombre, precio_docena_cent: precio ?? precioIni } });
         estado.compradores.push({ ...c, ventas: 0 });
         // Si la venta falla después, el comprador ya queda seleccionado y no se duplica.
         form.comprador.insertAdjacentHTML('afterbegin', `<option value="${c.id}">${esc(c.nombre)}</option>`);
@@ -2169,7 +2171,7 @@ async function vistaInformes(el) {
     `<div class="linea pequeno detalle"><span${title ? ` title="${esc(title)}"` : ''}>· ${txt}</span><span class="suave">${euros(c)}</span></div>`;
   const lineaIngresos = lineaDinero('Ingresos', bal.ingresos_cent, '+');
   const resultado = (c, title) =>
-    `<div class="linea resultado"><span${title ? ` title="${esc(title)}"` : ''}>= Balance</span><span class="${claseSigno(c)}">${firmado(c)}</span></div>`;
+    `<div class="linea resultado"><span${title ? ` title="${esc(title)}"` : ''}>Balance</span><span class="${claseSigno(c)}">${firmado(c)}</span></div>`;
   const htmlDinero = `
         <div class="balance-dinero">
           <div class="caja-balance">

@@ -46,7 +46,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 ### 📦 Salidas: ventas, regalos, autoconsumo y descartes
 - Sección **Salidas** con botones directos **+ Venta**, **+ Regalo** y **+ Autoconsumo** (el formulario se abre ya preparado), gráfica de evolución en docenas (vendidas, regaladas y autoconsumo, una barra de cada) o en importe, y el listado del periodo, con casillas para elegir qué tipos se ven (por defecto, solo las ventas).
 - Ventas por comprador, con cantidad (huevos, medias docenas o docenas) y precio por docena elegido de un rango configurable.
-- Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos.
+- Huevos **regalados** y **autoconsumo** (los que se come la familia), que cuentan como salidas pero no como ingresos. Cualquier venta se puede convertir en regalo eligiendo «🎁 Gratis (regalo)» como precio.
 - Cada salida admite unas **observaciones** opcionales. En los regalos y el autoconsumo no se pide precio.
 - Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.
 - En Inicio, los administradores ven las **ventas del mes**: lo ingresado, desglosado en huevos propios y recibidos, y las docenas vendidas.
