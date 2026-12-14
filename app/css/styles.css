@@ -715,6 +715,10 @@ dialog.stock-graf:not([open]) { display: none; }
 .chip-fr::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--fr); }
 /* Frescura de lo entregado (Informes): el chip del más viejo, alineado a la derecha como su cabecera */
 .celda-chip .chip-fr { margin: 0 0 0 auto; }
+.chip-rango { gap: .25rem; }
+.chip-rango::before { display: none; }
+.chip-rango > span { display: inline-flex; align-items: center; gap: .3rem; }
+.chip-rango > span::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--fr); }
 .th-corto { display: none; }
 @media (max-width: 480px) { .th-largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .th-corto { display: inline; } }
 .linea-lotes { margin: -.2rem 0 .2rem; color: var(--tinta-suave); }

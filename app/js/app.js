@@ -2458,13 +2458,17 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
       <div class="tabla-scroll"><table class="tabla-compacta">
         <thead><tr><th>Para</th><th title="Salidas en el periodo (ventas y regalos)">${thCorto('Entregas', 'Entr.')}</th><th>Huevos</th><th title="Parte de sus huevos que son propios (el resto, recibidos)">Propios</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad media del huevo más reciente y del más antiguo de cada entrega">Rango</th><th>${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
         <tbody>${fr.compradores.map((c) => {
-          const g = FRESCURA.find((x) => c.edad_max <= x.hasta);
+          const grado = (e) => FRESCURA.find((x) => e <= x.hasta).clase;
           const [rMin, rMax] = c.rango ?? [];
-          const rango = rMin == null ? '—' : rMin === rMax ? `${dec(rMin)} d` : `${dec(rMin)}–${dec(rMax)} d`;
+          // Rango: el chip toma el color del extremo más viejo y cada extremo lleva el punto de su grado.
+          const rango = rMin == null ? '—'
+            : rMin === rMax ? `<span class="chip-fr ${grado(rMin)}">${dec(rMin)} d</span>`
+            : `<span class="chip-fr chip-rango ${grado(rMax)}"><span class="${grado(rMin)}">${dec(rMin)}</span>–<span class="${grado(rMax)}">${dec(rMax)} d</span></span>`;
           const pPropios = Math.round(c.propios / c.huevos * 100);
           return `<tr><td>${esc(c.comprador)}</td><td>${fmtNum(c.salidas)}</td><td>${fmtNum(c.huevos)}</td>
-            <td>${pPropios} %</td><td>${dec(c.edad_media)} d</td><td class="rango-fr">${rango}</td>
-            <td class="celda-chip"><span class="chip-fr ${g.clase}">${edadTxt(c.edad_max)}</span></td></tr>`;
+            <td>${pPropios} %</td><td class="celda-chip"><span class="chip-fr ${grado(c.edad_media)}">${dec(c.edad_media)} d</span></td>
+            <td class="celda-chip">${rango}</td>
+            <td class="celda-chip"><span class="chip-fr ${grado(c.edad_max)}">${edadTxt(c.edad_max)}</span></td></tr>`;
         }).join('')}</tbody>
       </table></div>
       <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
