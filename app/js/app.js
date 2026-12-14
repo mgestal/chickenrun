@@ -977,8 +977,30 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
 }
 
 // ---------------------------------------------------------------- Encargos
+/**
+ * Previsión de un encargo de `huevos` con el stock y el ritmo de pedidos.php: los encargos pendientes anteriores
+ * (`antes`, en huevos) van primero. Devuelve el texto (HTML) para la ventana del encargo.
+ */
+function textoPrevision(pd, huevos, antes, nAntes) {
+  if (huevos <= 0) return '';
+  const r = pd.ritmo;
+  const libres = pd.stock - antes;
+  const previos = nAntes ? ` contando ${nAntes === 1 ? 'el encargo anterior' : `los ${nAntes} encargos anteriores`} (${huevosTxt(antes)})` : '';
+  if (libres >= huevos) return `✅ Hay huevos ahora mismo${previos}: hay ${huevosTxt(pd.stock)} en stock.`;
+  const faltan = huevos - libres;                 // lo que tiene que entrar para cubrir los anteriores y este
+  const ritmo = `en las últimas ${r.dias / 7} semanas entraron ${fmtNum(r.entran)} huevos/día y salieron ${fmtNum(r.salen)} sin contar encargos`;
+  if (!(r.neto > 0)) return `⚠️ Faltan ${huevosTxt(faltan)}${previos}, y no se puede prever cuándo: ${ritmo}.`;
+  const dias = Math.max(1, Math.ceil(faltan / r.neto));
+  const f = sumarDias(hoy(), dias);
+  return `📅 Faltan ${huevosTxt(faltan)}${previos}. Habría huevos hacia el <b>${esc(fmtFecha(f))}</b> (${dias === 1 ? 'mañana' : `en ${dias} días`}): ${ritmo}.`;
+}
+
 async function dialogoPedido(p = null) {
-  await Promise.all([cargarAjustes(), cargarCompradores()]);
+  const [, , pd] = await Promise.all([cargarAjustes(), cargarCompradores(), api('pedidos.php')]);
+  // Encargos que van antes que este: todos los pendientes si es nuevo; si se edita, los anteriores en la cola.
+  const cola = pd.pendientes;
+  const previos = p ? cola.slice(0, Math.max(0, cola.findIndex((x) => x.id === p.id))) : cola;
+  const antes = previos.reduce((a, x) => a + x.huevos, 0);
   const comps = estado.compradores.filter((c) => !c.autoconsumo || c.id === p?.comprador_id);
   const sel = p ? p.comprador_id : comps[0]?.id;
   abrirDialogo({
@@ -993,6 +1015,7 @@ async function dialogoPedido(p = null) {
       </label>
       <label data-nuevo hidden>Nombre del nuevo comprador <input name="nuevo_nombre" maxlength="60" autocomplete="off"></label>
       <label>Cantidad ${campoCantidad(p ? p.huevos : 12)}</label>
+      <p class="prevision-encargo pequeno" data-prevision aria-live="polite"></p>
       <label>Nota (opcional) <input name="nota" maxlength="200" autocomplete="off" placeholder="Para el sábado…" value="${esc(p?.nota ?? '')}"></label>
       <label>Encargado el <input type="date" name="fecha" value="${p ? p.fecha : hoy()}" max="${hoy()}" required></label>
       <p class="pequeno suave">Cuando haya huevos suficientes en stock te avisará al entrar en la app y en Inicio. Se entrega desde la lista de encargos con «Entregar», que apunta la venta.</p>`,
@@ -1005,6 +1028,10 @@ async function dialogoPedido(p = null) {
       };
       form.comprador.addEventListener('change', cambio);
       cambio();
+      const prever = () => { $('[data-prevision]', form).innerHTML = textoPrevision(pd, leerCantidad(form), antes, previos.length); };
+      form.cant_n.addEventListener('input', prever);
+      form.cant_u.addEventListener('change', prever);
+      prever();
     },
     async guardar(form) {
       const huevos = leerCantidad(form);
@@ -1044,7 +1071,7 @@ function filaPedido(p) {
         <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span>
       </div>
       <div class="botones-fila">
-        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta">⏳ Faltan ${huevosTxt(p.faltan)}</span>`}
+        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta"${p.prevision ? ' title="Previsión con el ritmo de las últimas semanas"' : ''}>⏳ Faltan ${huevosTxt(p.faltan)}${p.prevision ? ` · hacia el ${esc(fmtFechaCorta(p.prevision))}` : ''}</span>`}
         <button type="button" class="btn btn-peq btn-venta" data-accion="entregar-pedido" data-id="${p.id}">Entregar</button>
       </div>
     </li>`;
@@ -2351,17 +2378,77 @@ function periodoAnterior(desde, hasta) {
     completo: { desde: pDesde, hasta: cHasta, txt: `${corto(pDesde)} – ${corto(cHasta)}` } };
 }
 
+/**
+ * 📈 Acumulado del año (no depende del filtro): ingresos frente a coste según consumo (y gastos de caja, si hay
+ * sacos), sumados día a día desde el 1 de enero; ‹ › cambia de año (estado.acumAnio). Dice desde cuándo los
+ * ingresos cubren el coste o cuánto falta.
+ */
+async function htmlAcumulado() {
+  const anio = estado.acumAnio ??= new Date().getFullYear();
+  const a = await api(`informes.php?tipo=acumulado&anio=${anio}`);
+  const firmado = (c) => (c > 0 ? `+ ${euros(c)}` : c < 0 ? `− ${euros(-c)}` : euros(0));
+  const clase = (c) => (c > 0 ? 'positivo' : c < 0 ? 'negativo' : '');
+  const nav = `<div class="nav-anio">
+      <button class="btn btn-peq" data-accion="acum-anio" data-d="-1" ${anio <= a.primer_anio ? 'disabled' : ''} aria-label="Año anterior">‹</button>
+      <b>${anio}</b>
+      <button class="btn btn-peq" data-accion="acum-anio" data-d="1" ${anio >= a.ultimo_anio ? 'disabled' : ''} aria-label="Año siguiente">›</button></div>`;
+  // Empieza el primer día con ingresos o gastos (el primer año no suele empezar el 1 de enero).
+  const i0 = a.dias.findIndex(([, i, g, c]) => i || g || c);
+  const D = i0 > 0 ? a.dias.slice(Math.max(0, i0 - 1)) : a.dias;
+  const ult = D[D.length - 1];
+  const hay = D.length && (ult[1] || ult[2]);
+  let cuerpo = '<p class="vacio">No hay ingresos ni gastos este año.</p>';
+  if (hay) {
+    const [, ing, gas, coste] = ult;
+    const bal = ing - coste;
+    // Último día en que el coste iba por delante: desde el siguiente, los ingresos lo cubren.
+    let iDef = -1;
+    D.forEach(([, i, , c], k) => { if (i < c) iDef = k; });
+    const hasta = ult[0] === hoy() ? 'hoy' : `el ${fmtFecha(ult[0])}`;
+    const cruce = bal >= 0
+      ? `✅ Los ingresos cubren el coste ${iDef < 0 ? 'desde el principio del año' : `desde el ${fmtFecha(D[iDef + 1][0])}`}.`
+      : `⏳ Faltan <b class="negativo">${euros(-bal)}</b> de ingresos para cubrir el coste (a ${hasta}).`;
+    const puntos = D.map(([f, i, g, c]) => {
+      const d = deIso(f);
+      return {
+        clave: f, largo: fmtFecha(f), valor: i, valor2: c, valor3: g,
+        marca: d.getDate() === 1 ? d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '') : '',
+        extra: `Balance: <span class="${clase(i - c)}">${esc(firmado(i - c))}</span>`,
+      };
+    });
+    cuerpo = `
+      <div class="balance-resumen">
+        <span>Ingresos <b class="positivo">${euros(ing)}</b></span>
+        <span>${a.hay_sacos ? 'Coste según consumo' : 'Gastos'} <b class="negativo">${euros(coste)}</b></span>
+        <span>Balance <b class="${clase(bal)}">${firmado(bal)}</b></span>
+      </div>
+      <p class="pequeno acum-cruce">${cruce}</p>
+      ${htmlGrafico({
+        titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
+        puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
+        colValor: 'Ingresos', serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: 'Gastos (caja)' } : {}),
+      })}
+      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan; los gastos de caja los cuentan el día de la compra (${euros(gas)}).</p>` : ''}`;
+  }
+  return `
+    <section class="tarjeta bloque acumulado">
+      <div class="cabecera-bloque"><h2>📈 Acumulado del año</h2>${nav}</div>
+      ${cuerpo}
+    </section>`;
+}
+
 async function vistaInformes(el) {
   const f = estado.filtroInformes ??= filtroInicial();
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
   const ant = periodoAnterior(f.desde, f.hasta);
   const balDe = (p) => api(`informes.php?tipo=balance&desde=${p.desde}&hasta=${p.hasta}`).catch(() => null);
-  const [comp, gas, bal, balAnt, balCompleto] = await Promise.all([
+  const [comp, gas, bal, balAnt, balCompleto, acum] = await Promise.all([
     api(`informes.php?tipo=compradores&${q}`),
     api(`informes.php?tipo=gastos&${q}`),
     api(`informes.php?tipo=balance&${q}`),
     ant ? balDe(ant) : null,
     ant?.tramo ? balDe(ant.completo) : null,
+    htmlAcumulado(),
   ]);
   // Comparación con el periodo anterior: variación en % (huevos, ingresos, gastos) o en euros (balances, costes por docena).
   // bueno: 1 si subir es bueno (verde), -1 si es malo (rojo), 0 neutro.
@@ -2468,7 +2555,12 @@ async function vistaInformes(el) {
         </div>`;
 
   el.innerHTML = `
-    <section class="tarjeta bloque">${htmlFiltroFechas(f)}</section>
+    <section class="tarjeta bloque">${htmlFiltroFechas(f)}
+      <div class="exportar">
+        <a class="btn btn-peq" href="api/informes.php?tipo=exportar&${q}" download title="Todos los movimientos del periodo, para abrirlos con una hoja de cálculo">⬇️ Movimientos (CSV)</a>
+        <button type="button" class="btn btn-peq" data-accion="imprimir" title="Imprime los informes del periodo o guárdalos como PDF">🖨️ Imprimir / PDF</button>
+      </div>
+    </section>
 
     <section class="tarjeta bloque">
       <h2>Balance</h2>
@@ -2494,6 +2586,8 @@ async function vistaInformes(el) {
         ${htmlDinero}
       </div>
     </section>
+
+    ${acum}
 
     <section class="tarjeta bloque">
       <h2>Coste huevos propios por docena</h2>
@@ -3027,7 +3121,7 @@ function dibujarGrafico(cont, cfg) {
   const y = (v) => m.t + ph - (tope ? (v / tope) * ph : 0);
   const slot = pw / Math.max(1, n);
   const barW = k > 1 ? Math.min(k === 3 ? 11 : 14, (slot - 1.5) / k) : Math.min(24, slot - 2);
-  const linea = barW < (k > 1 ? 1.5 : 3);                     // demasiados puntos para barras → línea con área
+  const linea = cfg.lineas || barW < (k > 1 ? 1.5 : 3);       // demasiados puntos para barras (o cfg.lineas) → línea con área
   const xc = (i) => m.l + slot * i + slot / 2;
   const base = y(0);
 
@@ -3037,7 +3131,12 @@ function dibujarGrafico(cont, cfg) {
     s += `<text class="g-eje" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${esc(cfg.fmtEje(v))}</text>`;
   }
   const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 46))));
-  P.forEach((p, i) => { if (i % cada === 0) s += `<text class="g-eje" x="${xc(i)}" y="${H - 6}" text-anchor="middle">${esc(p.corto)}</text>`; });
+  if (cfg.ejeMarcas) {                          // solo los puntos con marca (p. ej., el día 1 de cada mes), sin solaparse
+    let ultX = -1e9;
+    P.forEach((p, i) => { if (p.marca && xc(i) - ultX >= 30) { ultX = xc(i); s += `<text class="g-eje" x="${xc(i)}" y="${H - 6}" text-anchor="middle">${esc(p.marca)}</text>`; } });
+  } else {
+    P.forEach((p, i) => { if (i % cada === 0) s += `<text class="g-eje" x="${xc(i)}" y="${H - 6}" text-anchor="middle">${esc(p.corto)}</text>`; });
+  }
   s += `<rect class="g-hover" y="${m.t}" height="${ph}" width="${slot}" x="0" visibility="hidden"/>`;
 
   if (linea) {
@@ -3076,7 +3175,7 @@ function dibujarGrafico(cont, cfg) {
     hov.setAttribute('visibility', 'visible');
     if (mk) { mk.setAttribute('cx', xc(i)); mk.setAttribute('cy', y(p.valor)); mk.setAttribute('visibility', 'visible'); }
     tip.innerHTML = dos
-      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}`
+      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}${p.extra && cfg.extraEnVarias ? `<br>${p.extra}` : ''}`
       : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${p.extra ? `<br>${esc(p.extra)}` : ''}`;
     tip.hidden = false;
     const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));
@@ -3371,6 +3470,24 @@ async function accion(btn) {
         return;
       }
       case 'recargar': return refrescar();
+      case 'acum-anio': {
+        const sec = btn.closest('.acumulado');
+        estado.acumAnio += Number(btn.dataset.d);
+        $$('button', sec).forEach((b) => { b.disabled = true; });
+        const tmp = document.createElement('div');
+        try {
+          tmp.innerHTML = await htmlAcumulado();
+        } catch (e) {
+          estado.acumAnio -= Number(btn.dataset.d);
+          $$('button', sec).forEach((b) => { b.disabled = false; });
+          throw e;
+        }
+        const nuevo = tmp.firstElementChild;
+        sec.replaceWith(nuevo);
+        dibujarGraficos(nuevo);
+        return;
+      }
+      case 'imprimir': return window.print();
       case 'ventas-medida': estado.ventasMedida = btn.dataset.medida; return refrescar();
       case 'cal-modo': estado.cal.modo = btn.dataset.modo; return refrescar();
       case 'cal-mover': {

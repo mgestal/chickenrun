@@ -1,5 +1,6 @@
 <?php
 // ?tipo=resumen | stock | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
+//      | acumulado (&anio) | exportar (&desde&hasta: CSV con todos los movimientos)
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
@@ -306,6 +307,94 @@ switch ($_GET['tipo'] ?? '') {
             'frescura' => ['huevos' => $fresHuevos, 'grados' => $fresGrados,
                            'edad_media' => $fresHuevos ? round($fresEdades / $fresHuevos, 1) : null, 'compradores' => $fresComp],
         ]);
+
+    case 'acumulado':
+        // Ingresos, gastos (caja) y coste según consumo acumulados día a día desde el 1 de enero del año
+        // (hasta hoy si es el año en curso). primer_anio: el primer año con algún movimiento, para moverse entre años.
+        $hoy = date('Y-m-d');
+        $anioHoy = (int) date('Y');
+        $primeraFecha = db()->query("SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM puestas UNION ALL SELECT MIN(fecha) FROM ventas
+                                     UNION ALL SELECT MIN(fecha) FROM gastos UNION ALL SELECT MIN(fecha) FROM entradas)")->fetchColumn();
+        $primerAnio = $primeraFecha ? (int) substr((string) $primeraFecha, 0, 4) : $anioHoy;
+        $anio = validar_entero($_GET['anio'] ?? $anioHoy, 'anio', 2000, $anioHoy);
+        $desde = sprintf('%04d-01-01', $anio);
+        $hasta = min(sprintf('%04d-12-31', $anio), $hoy);
+        $porDia = function (string $sql) use ($desde, $hasta): array {
+            $st = db()->prepare($sql);
+            $st->execute([$desde, $hasta]);
+            return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+        };
+        $ing = $porDia('SELECT fecha, SUM(total_cent) FROM ventas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
+        $gas = $porDia('SELECT fecha, SUM(importe_cent) FROM gastos WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
+        $gasDirecto = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                               WHERE c.sacos = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
+        $lineas = [];
+        foreach (categorias_sacos() as $c) $lineas[] = sacos_linea((int) $c['id'], (int) $c['saco_dias']);
+        $dias = [];
+        $aIng = $aGas = $aDir = 0;
+        for ($d = $desde; $d <= $hasta; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+            $aIng += $ing[$d] ?? 0;
+            $aGas += $gas[$d] ?? 0;
+            $aDir += $gasDirecto[$d] ?? 0;
+            $consumido = 0;
+            foreach ($lineas as $l) $consumido += coste_sacos($l, $desde, $d);
+            $dias[] = [$d, $aIng, $aGas, $aDir + $consumido];   // [fecha, ingresos, gastos (caja), coste según consumo]
+        }
+        responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
+                   'hay_sacos' => (bool) $lineas, 'dias' => $dias]);
+
+    case 'exportar':
+        // Todos los movimientos del periodo en CSV (separado por «;», decimales con coma y BOM: se abre bien en Excel/LibreOffice).
+        [$desde, $hasta] = rango();
+        $filas = [];
+        $q = function (string $sql) use ($desde, $hasta): array {
+            $st = db()->prepare($sql);
+            $st->execute([$desde, $hasta]);
+            return $st->fetchAll();
+        };
+        $eur = fn(?int $c): string => $c === null ? '' : number_format($c / 100, 2, ',', '');
+        $autor = 'LEFT JOIN usuarios u ON u.id = t.usuario_id';
+        foreach ($q("SELECT t.fecha, t.huevos, t.nota, u.nombre AS autor FROM puestas t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
+            $filas[] = [$r['fecha'], 'Recogida', '', $r['huevos'], '', '', $r['nota'], $r['autor']];
+        }
+        foreach ($q("SELECT t.fecha, t.huevos, t.origen, u.nombre AS autor FROM entradas t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
+            $filas[] = [$r['fecha'], 'Recibidos', $r['origen'], $r['huevos'], '', '', '', $r['autor']];
+        }
+        foreach ($q("SELECT t.fecha, t.huevos, t.precio_docena_cent, t.total_cent, t.gratis, t.nota, t.motivo, c.nombre AS comprador,
+                            c.autoconsumo, c.descarte, u.nombre AS autor
+                     FROM ventas t JOIN compradores c ON c.id = t.comprador_id $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
+            $tipo = $r['descarte'] ? 'Descarte' : ($r['autoconsumo'] ? 'Autoconsumo' : ($r['gratis'] ? 'Regalo' : 'Venta'));
+            $venta = $tipo === 'Venta';
+            $nota = trim(($r['descarte'] && $r['motivo'] !== '' ? $r['motivo'] . ($r['nota'] !== '' ? ' · ' : '') : '') . $r['nota']);
+            $filas[] = [$r['fecha'], $tipo, $r['descarte'] ? '' : $r['comprador'], $r['huevos'],
+                        $venta ? $eur((int) $r['precio_docena_cent']) : '', $venta ? $eur((int) $r['total_cent']) : '', $nota, $r['autor']];
+        }
+        foreach ($q("SELECT t.fecha, t.importe_cent, t.descripcion, c.nombre AS categoria, u.nombre AS autor
+                     FROM gastos t JOIN categorias c ON c.id = t.categoria_id $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
+            $filas[] = [$r['fecha'], 'Gasto', $r['categoria'], '', '', $eur(-(int) $r['importe_cent']), $r['descripcion'], $r['autor']];
+        }
+        foreach ($q("SELECT t.fecha, t.cantidad, t.motivo, t.descripcion, u.nombre AS autor FROM gallinas t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
+            $n = (int) $r['cantidad'];
+            $filas[] = [$r['fecha'], $n > 0 ? 'Alta de gallinas' : 'Baja de gallinas', $r['motivo'], $n, '', '', $r['descripcion'], $r['autor']];
+        }
+        foreach ($q("SELECT t.fecha, t.texto, u.nombre AS autor FROM diario t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
+            $filas[] = [$r['fecha'], 'Nota del diario', '', '', '', '', $r['texto'], $r['autor']];
+        }
+        usort($filas, fn($a, $b) => $a[0] <=> $b[0]);   // estable: dentro del día, en el orden de arriba
+        $csv = fopen('php://temp', 'w+');
+        fwrite($csv, "\xEF\xBB\xBF");
+        fputcsv($csv, ['Fecha', 'Tipo', 'Quién / categoría', 'Cantidad', 'Precio docena (€)', 'Importe (€)', 'Nota', 'Apuntado por'], ';', '"', '');
+        foreach ($filas as $f) {
+            // Evita que una hoja de cálculo interprete como fórmula un texto que empiece por = + - @.
+            $f = array_map(fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], '=+@') !== false ? "'" . $v : $v, $f);
+            fputcsv($csv, array_map(fn($v) => $v ?? '', $f), ';', '"', '');
+        }
+        rewind($csv);
+        header('Content-Type: text/csv; charset=utf-8');
+        header("Content-Disposition: attachment; filename=\"chicken-run-{$desde}_{$hasta}.csv\"");
+        header('Cache-Control: no-store');
+        echo stream_get_contents($csv);
+        exit;
 
     default:
         error_json('Tipo de informe no válido');

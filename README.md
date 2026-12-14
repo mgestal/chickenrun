@@ -53,7 +53,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **Stock** en tiempo real y fecha del huevo más antiguo que queda. En cada salida se elige qué huevos se lleva: los **más antiguos** (por defecto en ventas y regalos) o los **más recientes** (por defecto en autoconsumo), y si son **propios** o **recibidos**; si no hay bastantes de ese origen, la app avisa y deja completar con el otro. Al pulsar la tarjeta Stock se ve en hueveras, separado por origen: una por docena, las más antiguas arriba, y los sueltos en un cartón de 6 × 2 que se llena por filas. Los recibidos van en hueveras azules más pequeñas, de dos en dos, agrupadas por día de recepción; lo que no completa una docena de ese día va suelto al cartón.
 - **Frescura** de los huevos en stock: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), para consumir pronto (22-28) y pasados (más de 28). Cada huevera lleva el color de su huevo más antiguo, en el cartón cada huevo tiene el suyo, Inicio avisa de los que hay que gastar pronto y, al apuntar una salida con los más recientes, la app sugiere sacar antes los viejos.
 - **Descartes**: huevos que se tiran (pasados, rotos, sucios, para los animales…). Restan stock pero no cuentan como venta ni consumo, y quedan en el diario. Desde las hueveras, un botón propone descartar los pasados, con la cantidad para confirmar.
-- **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta.
+- **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta. Con el ritmo de las últimas semanas prevé cuándo habrá huevos para cada encargo, también al crearlo.
 
 ### 🧾 Gastos y sacos
 - Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
@@ -70,6 +70,8 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **Comparación con el periodo anterior** (el mes anterior, el mismo tramo si el mes está en curso, o los mismos días antes): cada cifra del balance y del coste por docena lleva su variación ▲▼.
 - **Docenas mínimas a vender** al precio medio para no perder, y lo **regalado valorado** a precio de venta.
 - **Frescura de lo entregado**: edad media de los huevos vendidos o regalados al salir, reparto por grados (recién puestos, extrafrescos…) y por comprador. La del autoconsumo va en su tabla.
+- **Acumulado del año**: ingresos frente a coste sumados día a día, con flechas para cambiar de año; indica desde cuándo los ingresos cubren el coste o cuánto falta.
+- **Exportar**: todos los movimientos del periodo en CSV (para una hoja de cálculo) e **imprimir o guardar en PDF** los informes.
 - Gastos por categoría y ventas por comprador, con la última compra, cada cuántos días compra de media y el precio medio por docena. El **autoconsumo** va en su propia tabla, por persona.
 
 ### 🏆 Juego familiar

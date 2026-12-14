@@ -775,3 +775,33 @@ dialog.stock-graf:not([open]) { display: none; }
 .curiosidad { margin: .6rem 0; padding: .6rem .8rem; border-radius: 10px; background: var(--amarillo-claro); border: 1px solid #F2D88A; font-size: .92rem; line-height: 1.4; }
 .curiosidad b { color: var(--primario-osc); }
 .curiosidad.tarjeta { margin: 0 0 1rem; padding: .85rem 1rem; }
+
+/* Informes: acumulado del año */
+.nav-anio { display: flex; align-items: center; gap: .5rem; }
+.nav-anio .btn { min-width: 34px; justify-content: center; }
+.acum-cruce { margin: .4rem 0 .6rem; }
+.grafico.acumulado .g-linea { stroke: var(--c-venta); }
+.grafico.acumulado .g-mk { fill: var(--c-venta); }
+.grafico.acumulado .g-area { fill: var(--c-venta); opacity: .08; }
+.grafico.acumulado .g-linea2 { stroke: var(--c-gasto); stroke-dasharray: none; }
+.grafico.acumulado .g-linea3 { stroke: #A39A8E; stroke-dasharray: 4 4; }
+.grafico.acumulado .g-hover { fill: rgba(63, 143, 74, .08); }
+.g-leyenda.acumulado .m1 { background: var(--c-venta); }
+.g-leyenda.acumulado .m2 { background: var(--c-gasto); }
+.g-leyenda.acumulado .m3 { background: #A39A8E; }
+/* Informes: exportar */
+.exportar { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+a.btn { text-decoration: none; }
+/* Encargos: previsión */
+.prevision-encargo { margin: -.3rem 0 .2rem; color: var(--tinta-suave); }
+.prevision-encargo:empty { display: none; }
+
+/* Imprimir (Informes → Imprimir / PDF): solo el contenido, sin cabecera, menú ni controles */
+@media print {
+  body { background: #fff; }
+  .cabecera, .menu, .suplantando, .presets, .filtro-fechas, .exportar, .nav-anio, .btn, .chips, dialog { display: none !important; }
+  .app { display: block !important; }
+  .vista { padding: 0 !important; max-width: none !important; }
+  .tarjeta { box-shadow: none; break-inside: avoid; }
+  .g-tip { display: none !important; }
+}
