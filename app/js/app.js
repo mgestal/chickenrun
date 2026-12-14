@@ -2453,14 +2453,17 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
       <ul class="leyenda-frescura pequeno">${FRESCURA.map((g, i) => (fr.grados[i] ? `<li class="${g.clase}"><span class="punto"></span>${g.txt} <b>${pct(fr.grados[i])} %</b> <span class="suave">(${fmtNum(fr.grados[i])})</span></li>` : '')).join('')}</ul>
       ${viejos ? `<p class="pequeno aviso-linea">⚠️ ${huevosTxt(viejos)} salieron con 22 días o más.</p>` : ''}
       <div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Para</th><th>Huevos</th><th>Edad media</th><th>Más viejo</th></tr></thead>
+        <thead><tr><th>Para</th><th>Huevos</th><th>Edad media</th><th title="Edad media del huevo más reciente y del más antiguo de cada entrega">Rango</th><th>Más viejo</th></tr></thead>
         <tbody>${fr.compradores.map((c) => {
           const g = FRESCURA.find((x) => c.edad_max <= x.hasta);
+          const [rMin, rMax] = c.rango ?? [];
+          const rango = rMin == null ? '—' : rMin === rMax ? `${dec(rMin)} d` : `${dec(rMin)}–${dec(rMax)} d`;
           return `<tr><td>${esc(c.comprador)}</td><td>${fmtNum(c.huevos)}</td>
-            <td>${dec(c.edad_media)} d</td><td><span class="chip-fr ${g.clase}">${edadTxt(c.edad_max)}</span></td></tr>`;
+            <td>${dec(c.edad_media)} d</td><td class="rango-fr">${rango}</td>
+            <td class="celda-chip"><span class="chip-fr ${g.clase}">${edadTxt(c.edad_max)}</span></td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
+      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
     </section>`;
 }
 

@@ -234,20 +234,27 @@ switch ($_GET['tipo'] ?? '') {
                 $p = (int) $v['precio_docena_cent'] ?: ($precioMedio ?? 0);
                 $regaladoValor += (int) round((int) $v['huevos'] * $p / 12);
             }
-            foreach ($sim['edades'][(int) $v['id']] ?? [] as $e => $q) {
+            $edadesSalida = $sim['edades'][(int) $v['id']] ?? [];
+            if (!$edadesSalida) continue;
+            $fc = &$fresComp[$v['comprador_id']];
+            $fc ??= ['comprador' => $v['comprador'], 'autoconsumo' => (bool) $v['autoconsumo'], 'huevos' => 0, 'edades' => 0,
+                     'edad_max' => 0, 'viejos' => 0, 'salidas' => 0, 'suma_min' => 0, 'suma_max' => 0];
+            foreach ($edadesSalida as $e => $q) {
                 $fresGrados[grado_frescura($e)] += $q;
                 $fresHuevos += $q; $fresEdades += $e * $q;
-                $fc = &$fresComp[$v['comprador_id']];
-                $fc ??= ['comprador' => $v['comprador'], 'autoconsumo' => (bool) $v['autoconsumo'], 'huevos' => 0, 'edades' => 0,
-                         'edad_max' => 0, 'viejos' => 0];
                 $fc['huevos'] += $q; $fc['edades'] += $e * $q; $fc['edad_max'] = max($fc['edad_max'], $e);
                 if ($e >= FRESCURA_PRONTO) $fc['viejos'] += $q;
-                unset($fc);
             }
+            // Rango: edad del huevo más reciente y del más antiguo de cada salida, de media entre sus salidas.
+            $fc['salidas']++;
+            $fc['suma_min'] += min(array_keys($edadesSalida));
+            $fc['suma_max'] += max(array_keys($edadesSalida));
+            unset($fc);
         }
         $fresComp = array_values(array_map(fn($c) => ['comprador' => $c['comprador'], 'autoconsumo' => $c['autoconsumo'],
             'huevos' => $c['huevos'], 'edad_media' => round($c['edades'] / $c['huevos'], 1), 'edad_max' => $c['edad_max'],
-            'viejos' => $c['viejos']], $fresComp));
+            'viejos' => $c['viejos'], 'salidas' => $c['salidas'],
+            'rango' => [round($c['suma_min'] / $c['salidas'], 1), round($c['suma_max'] / $c['salidas'], 1)]], $fresComp));
         usort($fresComp, fn($a, $b) => [$b['edad_media'], $a['comprador']] <=> [$a['edad_media'], $b['comprador']]);
         foreach ($salidasPeriodo as $v) {
             $n = (int) $v['huevos'];
