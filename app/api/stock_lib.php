@@ -26,15 +26,15 @@ function leer_origen(array $d, array $defecto = ['antiguos', 'propios']): array
 
 /**
  * Quita $n huevos de un montón [[fecha, n], …] ordenado por fecha; devuelve los que no ha podido quitar.
- * En $fechas amplía [desde, hasta]: el día del lote más antiguo y del más nuevo de los que ha tomado.
+ * En $lotes suma lo que ha tomado de cada día: [fecha => huevos].
  */
-function stock_tomar(array &$monton, int $n, bool $antiguos, ?array &$fechas = null): int
+function stock_tomar(array &$monton, int $n, bool $antiguos, ?array &$lotes = null): int
 {
     while ($n > 0 && $monton) {
         $i = $antiguos ? array_key_first($monton) : array_key_last($monton);
         $q = min($n, $monton[$i][1]);
         $f = $monton[$i][0];
-        $fechas = $fechas ? [min($fechas[0], $f), max($fechas[1], $f)] : [$f, $f];
+        $lotes[$f] = ($lotes[$f] ?? 0) + $q;
         $monton[$i][1] -= $q;
         $n -= $q;
         if ($monton[$i][1] === 0) unset($monton[$i]);
@@ -43,7 +43,7 @@ function stock_tomar(array &$monton, int $n, bool $antiguos, ?array &$fechas = n
 }
 
 /** Como stock_tomar, pero de los dos orígenes a la vez, por fecha (salidas de origen «cualquiera»). */
-function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomados = [], array &$fechas = []): int
+function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomados = [], array &$lotes = []): int
 {
     while ($n > 0 && ($pool['propios'] || $pool['recibidos'])) {
         $cand = [];
@@ -58,8 +58,8 @@ function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomado
         $o = array_key_first($cand);
         $lote = $pool[$o][$antiguos ? array_key_first($pool[$o]) : array_key_last($pool[$o])][1];
         $q = min($n, $lote);   // un lote es de un solo día: se puede tomar entero antes de volver a comparar
-        $fechas[$o] ??= null;
-        $tomados[$o] = ($tomados[$o] ?? 0) + $q - stock_tomar($pool[$o], $q, $antiguos, $fechas[$o]);
+        $lotes[$o] ??= null;
+        $tomados[$o] = ($tomados[$o] ?? 0) + $q - stock_tomar($pool[$o], $q, $antiguos, $lotes[$o]);
         $n -= $q;
     }
     return $n;
@@ -74,7 +74,8 @@ function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomado
  * salida guardada. Si no había bastantes ni sumando los dos orígenes (stock negativo), lo que falta se
  * apunta a su origen (a 'propios' si es «cualquiera»), para que la suma sea siempre la de la salida;
  * 'fechas' => [id => [origen => [desde, hasta]]]: de qué días eran los huevos que se llevó cada salida
- * (día de puesta o de recepción); solo los orígenes de los que tomó alguno].
+ * (día de puesta o de recepción); solo los orígenes de los que tomó alguno;
+ * 'edades' => [id => [edad en días al salir => huevos]], de todos sus huevos (los que faltaban no cuentan)].
  */
 function stock_simular(?string $hasta = null, ?array $candidata = null): array
 {
@@ -102,6 +103,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
     $corto = 0;
     $salidas = [];
     $fechasSal = [];
+    $edadesSal = [];
     foreach ($dias as $f => $d) {
         if (!empty($d['p'])) $pool['propios'][] = [$f, $d['p']];
         if (!empty($d['r'])) $pool['recibidos'][] = [$f, $d['r']];
@@ -127,12 +129,21 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
             $t[$o] += $resto;   // sin stock en ninguno: cuenta como de su origen
             if (empty($v['candidata'])) {
                 $salidas[$v['id']] = $t;
-                $fechasSal[$v['id']] = array_filter($fe);
+                $fechasSal[$v['id']] = [];
+                $edadesSal[$v['id']] = [];
+                foreach (array_filter($fe) as $o => $lotes) {
+                    ksort($lotes);
+                    $fechasSal[$v['id']][$o] = [array_key_first($lotes), array_key_last($lotes)];
+                    foreach ($lotes as $fl => $q) {
+                        $e = (int) round((strtotime("$f 12:00") - strtotime("$fl 12:00")) / 86400);
+                        $edadesSal[$v['id']][$e] = ($edadesSal[$v['id']][$e] ?? 0) + $q;
+                    }
+                }
             }
         }
     }
     foreach (ORIGENES as $o) $pool[$o] = array_values($pool[$o]);
-    return ['pool' => $pool, 'corto' => $corto, 'salidas' => $salidas, 'fechas' => $fechasSal];
+    return ['pool' => $pool, 'corto' => $corto, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal];
 }
 
 /** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */
@@ -181,6 +192,14 @@ function comprobar_origen(array $salida, bool $completar): void
 // 10-21 frescos, 22-28 consumir pronto, más de 28 pasados. Los grados completos están en app.js (FRESCURA).
 const FRESCURA_PRONTO = 22;
 const FRESCURA_PASADO = 29;
+const FRESCURA_LIMITES = [3, 9, 21, 28];   // último día de cada grado (el quinto, pasados, es el resto)
+
+/** Índice del grado de frescura (0 recién puestos … 4 pasados) de un huevo de $edad días. */
+function grado_frescura(int $edad): int
+{
+    foreach (FRESCURA_LIMITES as $i => $max) if ($edad <= $max) return $i;
+    return count(FRESCURA_LIMITES);
+}
 
 /** Huevos viejos que quedan en stock: por origen (22 días o más) y cuántos «consumir pronto» y «pasados». */
 function stock_viejos(?array $lotes = null): array

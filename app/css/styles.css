@@ -268,6 +268,18 @@ tfoot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--borde
 /* Dinero del balance: una caja por cálculo (caja / según consumo); en escritorio, una al lado de la otra. */
 .balance-resumen { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin: -.2rem 0 .8rem; font-variant-numeric: tabular-nums; }
 .balance-resumen b { font-size: 1.1rem; white-space: nowrap; }
+.con-var { display: inline-flex; align-items: baseline; gap: .45rem; white-space: nowrap; }
+small.var { font-size: .72rem; font-weight: 600; white-space: nowrap; }
+small.var.suave { color: var(--tinta-suave); }
+.comparado { margin: -.5rem 0 .6rem; }
+.cifra .var-linea { margin-top: .25rem; }
+.cifra .min-docenas { margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed var(--borde); }
+.frescura-media { margin: .2rem 0 .5rem; }
+.barra-frescura { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--borde); }
+.barra-frescura span { background: var(--fr); min-width: 3px; }
+.leyenda-frescura { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding: 0; margin: .5rem 0; }
+.leyenda-frescura li { display: inline-flex; align-items: center; gap: .3rem; }
+.leyenda-frescura .punto { width: .65rem; height: .65rem; border-radius: 50%; background: var(--fr); }
 .balance-dinero { display: grid; gap: .75rem; margin-top: .9rem; }
 @media (min-width: 820px) { .balance-dinero { grid-template-columns: 1fr 1fr; } }
 .caja-balance { display: flex; flex-direction: column; gap: .3rem; background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: .75rem .9rem; }
