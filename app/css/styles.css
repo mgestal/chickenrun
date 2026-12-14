@@ -831,3 +831,9 @@ a.btn { text-decoration: none; }
   .tarjeta { box-shadow: none; break-inside: avoid; }
   .g-tip { display: none !important; }
 }
+
+/* Ajustes → Copias: copia externa con token */
+.token-nuevo { background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: .6rem .8rem; margin: .5rem 0; }
+.fila-token { display: flex; gap: .5rem; align-items: center; }
+.fila-token input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: .8rem; }
+.aviso-copia { color: var(--c-gasto); font-weight: 600; }

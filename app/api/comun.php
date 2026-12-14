@@ -24,6 +24,7 @@ const AJUSTES_DEFECTO = [
     'precio_max_cent'   => '400',
     'precio_paso_cent'  => '50',
     'backup_ultima'     => '',
+    'copia_externa_ultima' => '',    // última descarga con token (copia_remota.php), para avisar si se deja de hacer
     'hucha_pct'         => '10',     // % de los ingresos del periodo que se reparte en la hucha del ranking
     'lat'               => '',       // ubicación del gallinero (tiempo y horas de luz en el calendario)
     'lon'               => '',
@@ -45,7 +46,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 7;
+const ESQUEMA_VERSION = 8;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -145,6 +146,14 @@ function crear_esquema(PDO $pdo): void
         CREATE INDEX IF NOT EXISTS idx_entradas_fecha ON entradas(fecha);
         CREATE TABLE IF NOT EXISTS login_fallos (
             ts INTEGER NOT NULL
+        );
+        -- Tokens de servicio para descargar la copia sin sesión (copia_remota.php). Solo se guarda el sha256.
+        CREATE TABLE IF NOT EXISTS tokens (
+            id         INTEGER PRIMARY KEY,
+            nombre     TEXT NOT NULL,
+            hash       TEXT NOT NULL UNIQUE,
+            creado     TEXT NOT NULL,
+            ultimo_uso TEXT
         );
         -- «Adivina los huevos de mañana»: una apuesta por persona y día.
         CREATE TABLE IF NOT EXISTS predicciones (

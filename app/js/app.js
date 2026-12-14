@@ -128,6 +128,7 @@ const estado = {
   emoji: '',
   admin: false,
   real: null,          // administrador real cuando se ha «entrado como» otro usuario
+  tokenNuevo: null,    // token de copia externa recién creado (se enseña una sola vez en Ajustes → Copias)
   avatares: [],
   rankingModo: 'semana',
   rankingDesp: 0,   // periodos hacia atrás en el ranking (0 = el actual; ‹ › en el podio)
@@ -2946,7 +2947,7 @@ function dialogoUsuario(u = null) {
 }
 
 async function ventanaCopias() {
-  const [a, copias] = await Promise.all([cargarAjustes(true), api('copia.php?accion=lista')]);
+  const [a, copias, tokens] = await Promise.all([cargarAjustes(true), api('copia.php?accion=lista'), api('copia.php?accion=tokens')]);
   const fechaCopia = (f) => new Date(f.replace(' ', 'T')).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const ultima = a.backup_ultima ? new Date(a.backup_ultima.replace(' ', 'T')).toLocaleString('es-ES') : 'nunca';
   return `
@@ -2975,6 +2976,8 @@ async function ventanaCopias() {
       <p class="pequeno suave">Cada día, la primera vez que alguien entra, se guarda una copia en el servidor y se borran las que pasen de ese número. Además se guarda lo que había antes de cada restauración (las 3 últimas), por si hay que deshacerla.</p>
     </section>
 
+    ${htmlCopiaExterna(a, tokens, fechaCopia)}
+
     <section class="seccion-ventana">
       <h3>Restaurar desde un fichero</h3>
       <form class="filtro" data-form="restaurar">
@@ -2982,6 +2985,46 @@ async function ventanaCopias() {
         <button class="btn btn-peligro" type="submit">Restaurar</button>
       </form>
       <p class="pequeno suave">⚠️ Restaurar sustituye <b>todos</b> los datos por los de la copia. Antes se comprueba que el fichero es una copia válida de la app y se guarda lo que hay ahora.</p>
+    </section>`;
+}
+
+// Días sin copia externa a partir de los cuales se avisa en Ajustes → Copias.
+const COPIA_EXTERNA_AVISO_DIAS = 2;
+
+/** Copia externa: tokens de servicio para que otro equipo descargue la BD cada noche (api/copia_remota.php). */
+function htmlCopiaExterna(a, tokens, fechaCopia) {
+  const nuevo = estado.tokenNuevo;
+  estado.tokenNuevo = null;                      // el token solo se enseña una vez
+  const ultima = a.copia_externa_ultima;
+  const dias = ultima ? (Date.now() - new Date(ultima.replace(' ', 'T'))) / 86400000 : null;
+  let estadoCopia = '';
+  if (tokens.length) {
+    estadoCopia = !ultima ? '<p class="pequeno aviso-copia">⚠️ Todavía no se ha descargado ninguna copia externa.</p>'
+      : dias > COPIA_EXTERNA_AVISO_DIAS ? `<p class="pequeno aviso-copia">⚠️ La última copia externa es de hace ${Math.floor(dias)} días (${esc(fechaCopia(ultima))}). Revisa el equipo que la descarga.</p>`
+      : `<p class="pequeno suave">✅ Última copia externa: ${esc(fechaCopia(ultima))}.</p>`;
+  }
+  return `
+    <section class="seccion-ventana">
+      <h3>Copia externa automática</h3>
+      <p class="pequeno">Un equipo de fuera (p. ej., un ordenador en casa) puede descargar cada noche una copia con un token propio, sin usuario ni contraseña. El token solo sirve para descargar la copia.</p>
+      ${nuevo ? `<div class="token-nuevo">
+        <p class="pequeno"><b>Token «${esc(nuevo.nombre)}»</b>: cópialo ahora, no se volverá a mostrar.</p>
+        <div class="fila-token"><input readonly value="${esc(nuevo.token)}" aria-label="Token">
+          <button type="button" class="btn btn-peq" data-accion="copiar-token" data-token="${esc(nuevo.token)}">📋 Copiar</button></div>
+      </div>` : ''}
+      ${estadoCopia}
+      ${tokens.length ? `<ul class="lista copias">${tokens.map((t) => `
+        <li class="fila">
+          <div class="princ"><strong>🔑 ${esc(t.nombre)}</strong>
+            <span class="sub">Creado ${esc(fechaCopia(t.creado))} · ${t.ultimo_uso ? `último uso ${esc(fechaCopia(t.ultimo_uso))}` : 'sin usar'}</span></div>
+          <div class="botones-fila">
+            <button type="button" class="btn btn-peq btn-peligro" data-accion="revocar-token" data-id="${t.id}" data-nombre="${esc(t.nombre)}">Revocar</button>
+          </div>
+        </li>`).join('')}</ul>` : ''}
+      <form class="filtro" data-form="token">
+        <label>Nombre del equipo <input name="nombre" maxlength="60" required placeholder="Raspberry" autocomplete="off"></label>
+        <button class="btn btn-primario" type="submit">Crear token</button>
+      </form>
     </section>`;
 }
 
@@ -3169,6 +3212,8 @@ async function enviarAjustes(form) {
   } else if (tipo === 'oro') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { oro_prob: Number(form.oro_prob.value) } });
     aviso('Huevo de oro guardado');
+  } else if (tipo === 'token') {
+    estado.tokenNuevo = await api('copia.php?accion=tokens', { method: 'POST', body: { nombre: form.nombre.value } });
   } else if (tipo === 'restaurar') {
     const f = form.bd.files[0];
     if (!f) throw new ErrorApi('Elige un fichero .db');
@@ -3603,6 +3648,15 @@ async function accion(btn) {
       case 'restaurar-copia':
         if (!confirm(`¿Sustituir TODOS los datos de la app por los de la copia del ${btn.dataset.desc}?\n\nLo que hay ahora se guardará antes como copia en el servidor.`)) return;
         return trasRestaurar(await api('copia.php?accion=restaurar', { method: 'POST', body: { nombre: btn.dataset.nombre } }));
+      case 'copiar-token':
+        try { await navigator.clipboard.writeText(btn.dataset.token); aviso('Token copiado'); }
+        catch { btn.previousElementSibling?.select(); aviso('Selecciona el texto y cópialo a mano', true); }
+        return;
+      case 'revocar-token':
+        if (!confirm(`¿Revocar el token «${btn.dataset.nombre}»? El equipo que lo usa dejará de poder descargar copias.`)) return;
+        await api(`copia.php?accion=tokens&id=${id}`, { method: 'DELETE' });
+        aviso('Token revocado');
+        return refrescar();
       case 'editar-entrada': return dialogoEntrada(estado.cache.entradas.get(id));
       case 'nuevo-comprador': return await dialogoComprador();
       case 'editar-venta': return await dialogoVenta(estado.cache.ventas.get(id));

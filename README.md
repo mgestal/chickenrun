@@ -95,6 +95,7 @@ Organizados en secciones, cada una en su ventana:
 - **Ventas**: rango de precios por docena, compradores y encargos.
 - **Administración**: alta de usuarios, cambio de nombre, avatar y rol, restablecer contraseñas, desactivar o borrar. Los administradores pueden **«entrar como»** otra persona o usar el **modo usuario** para ver la app sin los menús de administración.
 - **Copias de seguridad**: descargar una copia completa, copias automáticas diarias en el servidor (se conservan las N últimas) y **restaurar** desde una de ellas o desde un fichero. Antes de restaurar se comprueba que la copia es válida y se guarda lo que había, para poder deshacerlo.
+- **Copia externa automática**: en Ajustes → Copias se crean tokens de servicio (solo se guarda su hash; se pueden revocar) con los que otro equipo descarga la copia sin usuario ni contraseña, p. ej. cada noche desde un cron: `curl -H "X-Ponedero-Token: <token>" -o copia.db https://tu-servidor/api/copia_remota.php`. La respuesta trae `X-Sha256` para comprobarla. Ajustes muestra cuándo fue la última descarga y avisa si pasan más de 2 días sin ninguna.
 
 ### 👥 Usuarios y roles
 - Cada miembro de la familia tiene su usuario y su avatar.
@@ -257,7 +258,7 @@ app/
 │   ├── informes.php      Resumen, calendario, balance, gastos y compradores
 │   ├── juego.php  juego_lib.php   Ranking, medallas, trofeos, rachas, apuestas y huevo de oro
 │   ├── ajustes.php  usuarios.php
-│   └── copia.php  copias_lib.php  Copias de seguridad y restauración
+│   └── copia.php  copias_lib.php  Copias de seguridad y restauración (copia_remota.php: descarga con token)
 ├── js/app.js             Toda la interfaz (vanilla JS)
 ├── css/styles.css
 ├── icons/  img/          Iconos de la app y banner
