@@ -70,7 +70,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Gastos por categoría y ventas por comprador, con la fecha de la última compra de cada uno.
 
 ### 🏆 Juego familiar
-- **Ranking** por semana, mes, año o desde siempre, con podio y clasificación.
+- **Ranking** por semana, mes, año o desde siempre, con podio y clasificación; con las flechas ‹ › se ven también las semanas, meses y años anteriores.
 - **Trofeos** a los ganadores de cada semana y mes, con una celebración la primera vez que se entra después.
 - **Rachas** de días seguidos recogiendo huevos.
 - **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino, huevo centenario (quien recoge el huevo número 100, 200, 300… del gallinero)… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador).

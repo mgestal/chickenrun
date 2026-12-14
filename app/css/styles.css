@@ -377,6 +377,8 @@ dialog.celebracion { overflow: hidden; text-align: center; padding: 0; max-width
 @keyframes caer { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(520px) rotate(320deg); opacity: .2; } }
 @keyframes rebote { 0% { transform: scale(.2); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
 
+.ranking-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .2rem 0 .3rem; }
+.ranking-nav b { flex: 1; text-align: center; }
 .podio { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: .5rem; margin-top: .6rem; }
 .escalon { display: grid; gap: .3rem; text-align: center; }
 .quienes { display: grid; gap: .4rem; }

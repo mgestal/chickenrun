@@ -1,5 +1,6 @@
 <?php
 // GET                         → ranking, campeones, rachas, medallas, trofeos, hucha y «adivina»
+// GET ?accion=periodo&desde&hasta → clasificación (con hucha) de un periodo, para ver semanas, meses y años anteriores
 // GET ?accion=resumen&mes=AAAA-MM → resumen de un mes (por defecto, el anterior)
 // POST ?accion=adivina {huevos} → apuesta de cuántos huevos habrá el día abierto (adivina_objetivo); una sola, sin cambios
 declare(strict_types=1);
@@ -12,6 +13,12 @@ if (metodo() === 'GET' && $accion === 'resumen') {
     $mes = $_GET['mes'] ?? date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes) || $mes > date('Y-m')) error_json('Mes no válido');
     responder(resumen_mes($mes, $yo));
+}
+if (metodo() === 'GET' && $accion === 'periodo') {
+    $desde = validar_fecha($_GET['desde'] ?? null, 'desde');
+    $hasta = validar_fecha($_GET['hasta'] ?? null, 'hasta');
+    if ($hasta < $desde) error_json('Periodo no válido');
+    responder(periodo(juego_usuarios(), juego_diario(), $desde, $hasta));
 }
 if (metodo() === 'GET') {
     responder(juego_estado($yo['id']));

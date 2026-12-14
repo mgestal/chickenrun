@@ -130,6 +130,7 @@ const estado = {
   real: null,          // administrador real cuando se ha «entrado como» otro usuario
   avatares: [],
   rankingModo: 'semana',
+  rankingDesp: 0,   // periodos hacia atrás en el ranking (0 = el actual; ‹ › en el podio)
   ajustes: null,
   compradores: [],
   categorias: [],
@@ -1814,9 +1815,21 @@ function htmlMiniRanking(j) {
 
 // ---------------------------------------------------------------- Ranking
 async function vistaRanking(el) {
-  const j = await api('juego.php');
   const modo = estado.rankingModo;
-  const per = j[modo];
+  const desp = modo === 'siempre' ? 0 : estado.rankingDesp;
+  // Periodo que se ve: el actual o uno anterior (semana, mes o año completos).
+  const h = hoy();
+  const desde = modo === 'semana' ? sumarDias(lunesDe(h), 7 * desp)
+    : modo === 'mes' ? sumarMeses(inicioMes(h), desp)
+    : `${Number(h.slice(0, 4)) + desp}-01-01`;
+  const hasta = modo === 'semana' ? sumarDias(desde, 6)
+    : modo === 'mes' ? sumarDias(sumarMeses(desde, 1), -1)
+    : `${desde.slice(0, 4)}-12-31`;
+  const [j, pasado] = await Promise.all([
+    api('juego.php'),
+    desp ? api(`juego.php?accion=periodo&desde=${desde}&hasta=${hasta}`) : null,
+  ]);
+  const per = pasado ?? j[modo];
   const clas = per.clasificacion;
   const max = Math.max(1, ...clas.map((f) => f.huevos));
   const personas = new Map(j.personas.map((p) => [p.id, p]));
@@ -1824,6 +1837,16 @@ async function vistaRanking(el) {
   const rango = modo === 'siempre' ? `Desde el ${fmtFecha(per.desde)}` : `${fmtFecha(per.desde)} – ${fmtFecha(per.hasta)}`;
   const PERIODOS = { semana: ['Semana', 'de la semana', 'esta semana'], mes: ['Mes', 'del mes', 'este mes'],
     anio: ['Año', 'del año', 'este año'], siempre: ['Siempre', 'de siempre', 'todavía'] };
+  const cuando = desp ? (modo === 'semana' ? 'esa semana' : modo === 'mes' ? 'ese mes' : 'ese año') : PERIODOS[modo][2];
+  const etiqueta = modo === 'semana' ? (desp === 0 ? 'Esta semana' : desp === -1 ? 'Semana pasada' : `Semana del ${fmtFecha(desde)}`)
+    : modo === 'mes' ? nombreMes(desde).replace(/^./, (c) => c.toUpperCase())
+    : modo === 'anio' ? desde.slice(0, 4) : '';
+  const hayAntes = desde > (j.siempre.desde ?? h);
+  const navPeriodo = modo === 'siempre' ? '' : `<div class="ranking-nav">
+      <button class="btn btn-icono" data-accion="ranking-mover" data-dir="-1" ${hayAntes ? '' : 'disabled'} aria-label="Periodo anterior">‹</button>
+      <b>${esc(etiqueta)}</b>
+      <button class="btn btn-icono" data-accion="ranking-mover" data-dir="1" ${desp < 0 ? '' : 'disabled'} aria-label="Periodo siguiente">›</button>
+    </div>`;
 
   // Podio: puestos 1, 2 y 3 (los empates comparten escalón). Orden visual: 2 · 1 · 3.
   const escalon = (n) => clas.filter((f) => f.puesto === n);
@@ -1857,9 +1880,10 @@ async function vistaRanking(el) {
       `<button class="chip ${modo === k ? 'activo' : ''}" data-accion="ranking-modo" data-modo="${k}">${t}</button>`).join('')}</div>
     <section class="tarjeta bloque">
       <h2>Podio ${PERIODOS[modo][1]}</h2>
+      ${navPeriodo}
       <p class="g-sub">${rango}</p>
       ${hayDatos ? `<div class="podio">${htmlEscalon(2)}${htmlEscalon(1)}${htmlEscalon(3)}</div>`
-        : `<p class="vacio">Nadie ha apuntado huevos ${PERIODOS[modo][2]}. ¡Sé el primero! 🐣</p>`}
+        : `<p class="vacio">Nadie ha apuntado huevos ${cuando}.${desp ? '' : ' ¡Sé el primero! 🐣'}</p>`}
     </section>
     <section class="tarjeta bloque">
       <h2>Clasificación</h2>
@@ -1875,7 +1899,7 @@ async function vistaRanking(el) {
         </li>`).join('')}
       </ul>
       <p class="pequeno suave">🔥 racha de días seguidos · 🏅 semanas ganadas · 🏆 meses ganados · <span class="oro-ico">🥚</span> huevos de oro. Solo cuentan los huevos apuntados por cada uno desde que hay usuarios.</p>
-      ${j.hucha_pct ? `<p class="pequeno suave">💰 <b>Hucha:</b> el ${j.hucha_pct} % de lo vendido ${PERIODOS[modo][2]} se reparte según los huevos que ha recogido cada uno.</p>` : ''}
+      ${j.hucha_pct ? `<p class="pequeno suave">💰 <b>Hucha:</b> el ${j.hucha_pct} % de lo vendido ${cuando} se reparte según los huevos que ha recogido cada uno.</p>` : ''}
     </section>
     ${htmlAdivinos(j.adivina)}
     <section class="tarjeta bloque">
@@ -3053,7 +3077,8 @@ async function accion(btn) {
         await api(`categorias.php?id=${id}`, { method: 'DELETE' });
         aviso('Categoría borrada');
         return refrescar();
-      case 'ranking-modo': estado.rankingModo = btn.dataset.modo; return refrescar();
+      case 'ranking-modo': estado.rankingModo = btn.dataset.modo; estado.rankingDesp = 0; return refrescar();
+      case 'ranking-mover': estado.rankingDesp = Math.min(0, estado.rankingDesp + Number(btn.dataset.dir)); return refrescar();
       case 'avatar': {
         const r = await api('auth.php?accion=avatar', { method: 'POST', body: { emoji: btn.dataset.emoji } });
         estado.emoji = r.emoji;
