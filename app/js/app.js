@@ -1055,10 +1055,10 @@ function htmlEncargos(pd, inicio = false) {
   if (!pd || (inicio && !pd.pendientes.length)) return '';
   const n = pd.pendientes.length, listos = pd.pendientes.filter((p) => p.listo).length;
   return `
-    <section class="tarjeta bloque encargos${listos ? ' con-listos' : ''}">
-      <div class="cabecera-bloque"><h2>📋 Encargos${n ? ` <span class="suave pequeno">${n} ${n === 1 ? 'pendiente' : 'pendientes'}${listos ? ` · ${listos} con huevos` : ''}</span>` : ''}</h2>
+    <section class="tarjeta bloque encargos${listos ? ' con-listos' : ''}${inicio ? '' : ' compacta'}">
+      <div class="cabecera-bloque"><h2>📋 Encargos${n ? ` <span class="suave pequeno">${n} ${n === 1 ? 'pendiente' : 'pendientes'}${listos ? ` · ${listos} con huevos` : ''}</span>` : inicio ? '' : ' <span class="suave pequeno">ninguno pendiente</span>'}</h2>
         ${inicio ? '<a href="#ventas">Ver</a>' : '<button class="btn btn-peq btn-venta" data-accion="nuevo-pedido">+ Encargo</button>'}</div>
-      ${n ? `<ul class="lista">${pd.pendientes.map(filaPedido).join('')}</ul>` : '<p class="vacio">No hay encargos pendientes.</p>'}
+      ${n ? `<ul class="lista">${pd.pendientes.map(filaPedido).join('')}</ul>` : inicio ? '<p class="vacio">No hay encargos pendientes.</p>' : ''}
       ${!inicio && pd.entregados.length ? `<details class="entregados"><summary class="pequeno">Entregados recientemente</summary><ul class="lista">${pd.entregados.map((p) => `
         <li class="fila"><div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
           <span class="sub">Entregado el ${fmtFechaCorta(p.entregado)}${p.nota ? ` · ${esc(p.nota)}` : ''}</span></div></li>`).join('')}</ul></details>` : ''}
@@ -2170,6 +2170,7 @@ async function vistaVentas(el) {
     ${htmlEncargos(pedidos)}
     <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
     ${htmlGraficaVentas(f, ventas)}
+    ${htmlOrigenSalidas(ventas)}
     <section class="tarjeta">
       <div class="cabecera-bloque"><h2>Listado</h2><div class="tipos-salida">${casillas}</div></div>
       ${lista.length ? `${htmlListaPaginada('ventas', firma, lista, filaVenta)}
@@ -3182,6 +3183,39 @@ async function vistaPuestas(el) {
 }
 
 // ---------------------------------------------------------------- Gráfica de ventas
+/** Reparto propios / recibidos (en huevos) de las ventas, los regalos y el autoconsumo del periodo filtrado. */
+function htmlOrigenSalidas(ventas) {
+  const tipos = { venta: ['Ventas', 0, 0], regalo: ['Regalados', 0, 0], autoconsumo: ['Autoconsumo', 0, 0] };
+  for (const v of ventas) {
+    if (v.descarte) continue;
+    const t = tipos[v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta'];
+    t[1] += v.huevos_propios; t[2] += v.huevos_recibidos;
+  }
+  const filas = Object.values(tipos).filter(([, p, r]) => p + r > 0);
+  if (!filas.length) return '';
+  const barra = ([nombre, p, r]) => {
+    const pp = Math.round(p * 100 / (p + r)), pr = 100 - pp;
+    const tit = `${nombre}: ${huevosTxt(p)} propios (${pp} %) y ${huevosTxt(r)} recibidos (${pr} %)`;
+    return `
+      <div class="origen-fila">
+        <div class="origen-etq"><span>${esc(nombre)}</span><span class="suave pequeno">${docenas(p + r)}</span></div>
+        <div class="origen-linea">
+          <b class="c-venta">${pp} %</b>
+          <div class="origen-barra" role="img" aria-label="${esc(tit)}" title="${esc(tit)}">
+            ${pp ? `<span class="o-prop" style="width:${pp}%"></span>` : ''}${pr ? `<span class="o-rec" style="width:${pr}%"></span>` : ''}
+          </div>
+          <b class="c-entrada">${pr} %</b>
+        </div>
+      </div>`;
+  };
+  return `
+    <section class="tarjeta bloque origen-salidas">
+      <div class="cabecera-bloque"><h2>Propios y recibidos</h2>
+        <div class="origen-ley pequeno"><span><i class="o-prop"></i> Propios</span><span><i class="o-rec"></i> Recibidos</span></div></div>
+      ${filas.map(barra).join('')}
+    </section>`;
+}
+
 function htmlGraficaVentas(f, ventas) {
   const [desde, hasta] = periodoEfectivo(f, ventas.map((v) => v.fecha));
   if (!ventas.length || desde > hasta) return '';

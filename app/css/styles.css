@@ -511,6 +511,29 @@ rect[data-accion] { cursor: pointer; }
 .estado.listo { background: #E3F4E6; color: #1F6B32; text-transform: none; }
 .estado.falta { background: #EFE9E1; color: var(--tinta-suave); text-transform: none; }
 .encargos .entregados { margin-top: .6rem; }
+/* Salidas: encargos más bajos */
+.encargos.compacta { padding: .55rem .9rem; }
+.encargos.compacta .cabecera-bloque { margin-bottom: .2rem; }
+.encargos.compacta .cabecera-bloque:last-child { margin-bottom: 0; }
+.encargos.compacta .cabecera-bloque:has(> h2 + .btn) { flex-wrap: nowrap; }
+.encargos.compacta h2 { font-size: 1.02rem; min-width: 0; }
+.encargos.compacta .cabecera-bloque .btn { flex-shrink: 0; }
+.encargos.compacta .cabecera-bloque .btn-peq { min-height: 30px; padding-top: .15rem; padding-bottom: .15rem; }
+.encargos.compacta .fila { padding-top: .35rem; padding-bottom: .35rem; }
+.encargos.compacta .vacio { padding: .2rem .5rem; font-size: .9rem; }
+.encargos.compacta .entregados { margin-top: .2rem; }
+/* Salidas: reparto propios / recibidos */
+.origen-fila { margin-top: .7rem; }
+.origen-etq { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; margin-bottom: .25rem; }
+.origen-barra { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: #EFE9E1; }
+.origen-barra .o-prop { background: var(--c-venta); }
+.origen-barra .o-rec { background: var(--c-entrada); }
+.origen-linea { display: grid; grid-template-columns: 3.6em 1fr 3.6em; white-space: nowrap; align-items: center; gap: .5rem; font-size: .85rem; }
+.origen-linea b:last-child { text-align: right; }
+.origen-ley { display: flex; gap: .8rem; color: var(--tinta-suave); }
+.origen-ley i { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; vertical-align: -1px; }
+.origen-ley .o-prop { background: var(--c-venta); }
+.origen-ley .o-rec { background: var(--c-entrada); }
 .encargos .entregados summary { cursor: pointer; color: var(--tinta-suave); }
 
 /* ---------- Copias de seguridad ---------- */
