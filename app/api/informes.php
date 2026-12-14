@@ -125,20 +125,26 @@ switch ($_GET['tipo'] ?? '') {
         //   frecuencia_dias: media de días entre entregas (días distintos con venta o regalo) en el periodo; null con menos de dos.
         //   precio_medio_cent: precio por docena de lo vendido (sin los regalos); null si no hubo ventas.
         [$desde, $hasta] = rango();
-        $st = db()->prepare('SELECT v.fecha, v.huevos, v.gratis, v.total_cent, c.id AS comprador_id, c.nombre AS comprador,
+        $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.gratis, v.total_cent, c.id AS comprador_id, c.nombre AS comprador,
                                     c.autoconsumo, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji
                              FROM ventas v JOIN compradores c ON c.id = v.comprador_id LEFT JOIN usuarios u ON u.id = v.usuario_id
                              WHERE v.fecha BETWEEN ? AND ? AND c.descarte = 0 ORDER BY v.fecha');
         $st->execute([$desde, $hasta]);
         $comp = []; $auto = [];
+        $edades = stock_simular($hasta)['edades'];   // frescura del autoconsumo: edad de sus huevos al salir
+        $edadesTodas = [];
         foreach ($st->fetchAll() as $v) {
             $n = (int) $v['huevos'];
             if ($v['autoconsumo']) {
                 $k = $v['usuario_id'] ?? 0;
                 $a = &$auto[$k];
                 $a ??= ['usuario_id' => $v['usuario_id'] === null ? null : (int) $v['usuario_id'],
-                        'autor' => $v['autor'], 'autor_emoji' => $v['autor_emoji'], 'veces' => 0, 'huevos' => 0, 'fechas' => []];
+                        'autor' => $v['autor'], 'autor_emoji' => $v['autor_emoji'], 'veces' => 0, 'huevos' => 0, 'fechas' => [], 'edades' => []];
                 $a['veces']++; $a['huevos'] += $n; $a['fechas'][$v['fecha']] = true;
+                foreach ($edades[(int) $v['id']] ?? [] as $e => $q) {
+                    $a['edades'][$e] = ($a['edades'][$e] ?? 0) + $q;
+                    $edadesTodas[$e] = ($edadesTodas[$e] ?? 0) + $q;
+                }
                 unset($a);
                 continue;
             }
@@ -178,7 +184,9 @@ switch ($_GET['tipo'] ?? '') {
             $todas += $a['fechas'];
             $a['ultima'] = array_key_last($a['fechas']);
             $a['frecuencia_dias'] = $frecuencia($a['fechas']);
-            unset($a['fechas']);
+            $a['edad_media'] = edad_media($a['edades']);
+            $a['edad_max'] = $a['edades'] ? max(array_keys($a['edades'])) : null;
+            unset($a['fechas'], $a['edades']);
         }
         unset($a);
         $auto = array_values($auto);
@@ -187,7 +195,9 @@ switch ($_GET['tipo'] ?? '') {
         responder(['desde' => $desde, 'hasta' => $hasta, 'compradores' => $comp, 'totales' => $tot,
                    'autoconsumo' => ['personas' => $auto, 'veces' => array_sum(array_column($auto, 'veces')),
                                      'huevos' => array_sum(array_column($auto, 'huevos')),
-                                     'ultima' => array_key_last($todas), 'frecuencia_dias' => $frecuencia($todas)]]);
+                                     'ultima' => array_key_last($todas), 'frecuencia_dias' => $frecuencia($todas),
+                                     'edad_media' => edad_media($edadesTodas),
+                                     'edad_max' => $edadesTodas ? max(array_keys($edadesTodas)) : null]]);
 
     case 'balance':
         [$desde, $hasta] = rango();
@@ -218,8 +228,8 @@ switch ($_GET['tipo'] ?? '') {
         $fresGrados = array_fill(0, count(FRESCURA_LIMITES) + 1, 0);
         $fresHuevos = 0; $fresEdades = 0; $fresComp = [];
         foreach ($salidasPeriodo as $v) {
-            if ($v['descarte']) continue;
-            if ($v['gratis'] && !$v['autoconsumo']) {
+            if ($v['descarte'] || $v['autoconsumo']) continue;   // el autoconsumo tiene su frescura en tipo=compradores
+            if ($v['gratis']) {
                 $p = (int) $v['precio_docena_cent'] ?: ($precioMedio ?? 0);
                 $regaladoValor += (int) round((int) $v['huevos'] * $p / 12);
             }

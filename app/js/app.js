@@ -2203,18 +2203,24 @@ async function vistaSacos(el) {
 
 // ---------------------------------------------------------------- Informes
 const fechaTabla = (f) => (f ? deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '—');
+/** Celdas «Edad media» y «Más viejo» (con el color de su frescura) de una fila con edad_media y edad_max. */
+const celdasEdad = (x) => {
+  if (x.edad_media === null || x.edad_media === undefined) return '<td>—</td><td>—</td>';
+  const g = FRESCURA.find((f) => x.edad_max <= f.hasta);
+  return `<td>${x.edad_media.toLocaleString('es-ES', { maximumFractionDigits: 1 })} d</td><td><span class="chip-fr ${g.clase}">${edadTxt(x.edad_max)}</span></td>`;
+};
 const cadaDias = (d) => (d === null || d === undefined ? '—' : `${d.toLocaleString('es-ES', { maximumFractionDigits: 1 })} d`);
 
 /** Informes: frescura de lo entregado (ventas, regalos y autoconsumo) por grado y por comprador. */
 function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
-  if (!fr?.huevos) return `<section class="tarjeta bloque"><h2>🥚 Frescura de lo entregado</h2><p class="vacio">Sin entregas en este periodo.</p></section>`;
+  if (!fr?.huevos) return `<section class="tarjeta bloque"><h2>🥚 Frescura de lo entregado</h2><p class="vacio">Sin ventas ni regalos en este periodo.</p></section>`;
   const pct = (n) => Math.round(n / fr.huevos * 100);
   const dec = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
   const viejos = fr.grados[3] + fr.grados[4];
   return `<section class="tarjeta bloque">
       <h2>🥚 Frescura de lo entregado</h2>
       <p class="frescura-media">Edad media al salir: <b>${dec(fr.edad_media)} días</b> ${frAnt?.edad_media != null ? `<small>${cmpMedia(fr.edad_media, frAnt.edad_media, (x) => `${dec(x)} días`)}</small>` : ''}
-        <span class="suave pequeno">· ${huevosTxt(fr.huevos)} vendidos, regalados o para casa</span></p>
+        <span class="suave pequeno">· ${huevosTxt(fr.huevos)} vendidos o regalados</span></p>
       <div class="barra-frescura" role="img" aria-label="${FRESCURA.map((g, i) => `${g.txt}: ${pct(fr.grados[i])} %`).join(', ')}">
         ${FRESCURA.map((g, i) => (fr.grados[i] ? `<span class="${g.clase}" style="flex:${fr.grados[i]}" title="${g.txt}: ${huevosTxt(fr.grados[i])}"></span>` : '')).join('')}
       </div>
@@ -2224,11 +2230,11 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
         <thead><tr><th>Para</th><th>Huevos</th><th>Edad media</th><th>Más viejo</th></tr></thead>
         <tbody>${fr.compradores.map((c) => {
           const g = FRESCURA.find((x) => c.edad_max <= x.hasta);
-          return `<tr><td>${esc(c.comprador)}${c.autoconsumo ? ' <span class="estado auto">Casa</span>' : ''}</td><td>${fmtNum(c.huevos)}</td>
+          return `<tr><td>${esc(c.comprador)}</td><td>${fmtNum(c.huevos)}</td>
             <td>${dec(c.edad_media)} d</td><td><span class="chip-fr ${g.clase}">${edadTxt(c.edad_max)}</span></td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock: los descartes no cuentan.</p>
+      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
     </section>`;
 }
 
@@ -2454,12 +2460,12 @@ async function vistaInformes(el) {
     <section class="tarjeta bloque">
       <h2>🍳 Autoconsumo</h2>
       ${comp.autoconsumo.veces ? `<div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Apuntado por</th><th>Veces</th><th>Docenas</th><th>Último</th><th title="Cada cuántos días se apunta autoconsumo de media">Cada</th></tr></thead>
+        <thead><tr><th>Apuntado por</th><th>Veces</th><th>Docenas</th><th>Último</th><th title="Cada cuántos días se apunta autoconsumo de media">Cada</th><th title="Edad media de los huevos al salir">Edad media</th><th title="El huevo más viejo que salió para casa">Más viejo</th></tr></thead>
         <tbody>${comp.autoconsumo.personas.map((p) => `<tr>
           <td>${p.autor ? `${esc(p.autor_emoji ?? '')} ${esc(p.autor)}` : '<span class="suave">Sin autor</span>'}</td>
-          <td>${p.veces}</td><td>${docenas(p.huevos)}</td><td>${fechaTabla(p.ultima)}</td><td>${cadaDias(p.frecuencia_dias)}</td></tr>`).join('')}
+          <td>${p.veces}</td><td>${docenas(p.huevos)}</td><td>${fechaTabla(p.ultima)}</td><td>${cadaDias(p.frecuencia_dias)}</td>${celdasEdad(p)}</tr>`).join('')}
         </tbody>
-        ${comp.autoconsumo.personas.length > 1 ? `<tfoot><tr><td>Total</td><td>${comp.autoconsumo.veces}</td><td>${docenas(comp.autoconsumo.huevos)}</td><td>${fechaTabla(comp.autoconsumo.ultima)}</td><td>${cadaDias(comp.autoconsumo.frecuencia_dias)}</td></tr></tfoot>` : ''}
+        ${comp.autoconsumo.personas.length > 1 ? `<tfoot><tr><td>Total</td><td>${comp.autoconsumo.veces}</td><td>${docenas(comp.autoconsumo.huevos)}</td><td>${fechaTabla(comp.autoconsumo.ultima)}</td><td>${cadaDias(comp.autoconsumo.frecuencia_dias)}</td>${celdasEdad(comp.autoconsumo)}</tr></tfoot>` : ''}
       </table></div>
       <p class="pequeno suave">${huevosTxt(comp.autoconsumo.huevos)} para casa en el periodo${costeConsumido === null ? '' : costeConsumido > 0 ? ` · cada docena propia os sale a ${euros(costeConsumido)} (costes autoconsumo)` : ' · lo vendido cubre los gastos'}.</p>` : '<p class="vacio">Sin autoconsumo en este periodo.</p>'}
     </section>
