@@ -293,19 +293,19 @@ function adivina_estado(int $uid, array $usuarios): array
 }
 
 // ---------------------------------------------------------------- Apuesta semanal
-// Cuántos huevos recogeremos entre todos de lunes a domingo. Se apuesta el sábado, el domingo y el lunes hasta la
-// hora de cierre de «adivina»; una apuesta por persona y semana, sin cambios. Se resuelve el domingo a la hora del
+// Cuántos huevos recogeremos entre todos de lunes a domingo. Se apuesta el sábado y el domingo anteriores, hasta
+// las SEMANA_CIERRE del domingo; una apuesta por persona y semana, sin cambios. Se resuelve el domingo a la hora del
 // resultado. Puntos según la diferencia (SEMANA_PUNTOS); quien queda más cerca (bot incluido) gana la semana y
 // la medalla 🗓️ (si el más cercano es el bot, nadie de la familia la gana esa semana). La gallina-bot apuesta su
 // estimación diaria (bot_prediccion) × 7.
 const SEMANA_PUNTOS = [0 => 10, 2 => 5, 5 => 2];   // diferencia máxima => puntos (el primer tramo que encaje)
+const SEMANA_CIERRE = '22:00';                     // el domingo, a esta hora, se cierra la apuesta de la semana siguiente
 
-/** Lunes de la semana por la que se puede apostar ahora (null si está cerrado: de lunes tras el cierre a viernes). */
+/** Lunes de la semana por la que se puede apostar ahora (null si está cerrado: del domingo a las 22:00 al viernes). */
 function semana_objetivo(): ?string
 {
     $n = (int) date('N');
-    if ($n >= 6) return date('Y-m-d', strtotime('next monday'));
-    if ($n === 1 && date('H:i') < reglas_juego()['cierre']) return date('Y-m-d');
+    if ($n === 6 || ($n === 7 && date('H:i') < SEMANA_CIERRE)) return date('Y-m-d', strtotime('next monday'));
     return null;
 }
 
@@ -446,7 +446,7 @@ function semana_estado(int $uid, array $usuarios): array
         'actual' => $actual,
         'ultima' => $ultima,
         'puntos' => $puntos,
-        'reglas' => ['puntos' => $puntosTxt, 'cierre' => reglas_juego()['cierre'], 'resultado' => reglas_juego()['resultado']],
+        'reglas' => ['puntos' => $puntosTxt, 'cierre' => SEMANA_CIERRE, 'resultado' => reglas_juego()['resultado']],
     ];
 }
 

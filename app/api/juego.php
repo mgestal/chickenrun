@@ -36,7 +36,7 @@ if (metodo() === 'POST' && $accion === 'adivina') {
 if (metodo() === 'POST' && $accion === 'semana') {
     $huevos = validar_entero(cuerpo_json()['huevos'] ?? null, 'huevos', 0, 10000);
     $lunes = semana_objetivo();
-    if ($lunes === null) error_json('La apuesta semanal se abre el sábado y se cierra el lunes a las ' . reglas_juego()['cierre'], 409);
+    if ($lunes === null) error_json('La apuesta semanal se abre el sábado y se cierra el domingo a las ' . SEMANA_CIERRE, 409);
     $st = db()->prepare('INSERT OR IGNORE INTO predicciones_semana(usuario_id, lunes, huevos, creado) VALUES (?, ?, ?, ?)');
     $st->execute([$yo['id'], $lunes, $huevos, date('Y-m-d H:i:s')]);
     if ($st->rowCount() === 0) error_json('Ya has apostado por esa semana y no se puede cambiar', 409);

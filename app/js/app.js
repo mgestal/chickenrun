@@ -1591,7 +1591,7 @@ function htmlApuestaSemana(s) {
         <label>¿Cuántos huevos recogeremos entre todos ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}? <input type="number" name="huevos" min="0" max="10000" inputmode="numeric" required placeholder="¿?"></label>
         <button class="btn btn-puesta" type="submit">Apostar</button>
       </form>
-      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta el lunes a las ${r.cierre}.</p>`;
+      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta el domingo a las ${r.cierre}.</p>`;
   } else if (s.objetivo) {
     cuerpo = `<p>Tu apuesta para la semana ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}: <b>${huevosTxt(s.mia)}</b>. ¡Suerte! 🍀</p>`;
   }
@@ -1613,7 +1613,7 @@ function htmlApuestaSemana(s) {
       ${s.objetivo && s.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${caras(s.apostado)}</span></p>` : ''}
       ${enCurso}
       ${ultima}
-      <p class="pequeno suave">El total de huevos de lunes a domingo. Se apuesta de sábado a lunes (${r.cierre}). ${textoPuntosSemana(r)}. Quien más se acerque gana la semana y la medalla 🗓️.</p>
+      <p class="pequeno suave">El total de huevos de lunes a domingo. Se apuesta el sábado y el domingo anteriores, hasta las ${r.cierre}. ${textoPuntosSemana(r)}. Quien más se acerque gana la semana y la medalla 🗓️.</p>
     </section>`;
 }
 
@@ -1627,8 +1627,8 @@ function htmlSemanales(s) {
         <li class="fila${p.bot ? ' fila-bot' : ''}"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}${p.bot ? ' <span class="estado bot">bot</span>' : ''}</strong>
           <span class="sub">${p.ganadas} ${p.ganadas === 1 ? 'semana ganada' : 'semanas ganadas'} de ${p.apuestas}${p.exactas ? ` · ${p.exactas} ${p.exactas === 1 ? 'exacta' : 'exactas'} 🎯` : ''}</span></div>
           <div class="der"><span class="importe">${p.puntos} pts</span></div></li>`).join('')}</ul>`
-        : '<p class="vacio">Todavía no se ha resuelto ninguna semana. ¡Apuesta el sábado, el domingo o el lunes!</p>'}
-      <p class="pequeno suave">¿Cuántos huevos recogeremos entre todos de lunes a domingo? Se apuesta de sábado a lunes (hasta las ${s.reglas.cierre}) y se resuelve el domingo a las ${s.reglas.resultado}. ${textoPuntosSemana(s.reglas)}. Quien más se acerque, bot incluido, gana la semana y la medalla 🗓️ Profeta semanal.</p>
+        : '<p class="vacio">Todavía no se ha resuelto ninguna semana. ¡Apuesta el sábado o el domingo!</p>'}
+      <p class="pequeno suave">¿Cuántos huevos recogeremos entre todos de lunes a domingo? Se apuesta el sábado y el domingo anteriores (hasta las ${s.reglas.cierre}) y se resuelve el domingo siguiente a las ${s.reglas.resultado}. ${textoPuntosSemana(s.reglas)}. Quien más se acerque, bot incluido, gana la semana y la medalla 🗓️ Profeta semanal.</p>
     </section>`;
 }
 
