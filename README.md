@@ -70,7 +70,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **Comparación con el periodo anterior** (el mes anterior, el mismo tramo si el mes está en curso, o los mismos días antes): cada cifra del balance y del coste por docena lleva su variación ▲▼.
 - **Docenas mínimas a vender** al precio medio para no perder, y lo **regalado valorado** a precio de venta.
 - **Frescura de lo entregado**: edad media de los huevos vendidos o regalados al salir, reparto por grados (recién puestos, extrafrescos…) y por comprador. La del autoconsumo va en su tabla.
-- **Acumulado del año**: ingresos frente a coste sumados día a día, con flechas para cambiar de año; indica desde cuándo los ingresos cubren el coste o cuánto falta.
+- **Acumulado del año**: ingresos frente a coste sumados día a día, con flechas para cambiar de año; indica desde cuándo los ingresos cubren el coste o cuánto falta, y cuándo se alcanzaría el punto de equilibrio al ritmo actual.
 - **Exportar**: todos los movimientos del periodo en CSV (para una hoja de cálculo) e **imprimir o guardar en PDF** los informes.
 - Gastos por categoría y ventas por comprador, con la última compra, cada cuántos días compra de media y el precio medio por docena. El **autoconsumo** va en su propia tabla, por persona.
 
@@ -78,10 +78,11 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **Ranking** por semana, mes, año o desde siempre, con podio y clasificación; con las flechas ‹ › se ven también las semanas, meses y años anteriores.
 - **Trofeos** a los ganadores de cada semana y mes, con una celebración la primera vez que se entra después.
 - **Rachas** de días seguidos recogiendo huevos.
-- **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino, huevo centenario (quien recoge el huevo número 100, 200, 300… del gallinero)… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador).
+- **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino, huevo centenario (quien recoge el huevo número 100, 200, 300… del gallinero), profeta semanal (quien gana la apuesta de la semana)… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador).
 - **Huevo de oro**: al apuntar la primera recogida del día hay una probabilidad (configurable) de que sea de oro. Es solo suerte, y queda en la vitrina.
 - **¿Cuántos huevos habrá mañana?**: cada persona apuesta una vez al día; quien acierta gana puntos y se anuncia a los ganadores a la hora configurada.
-- **Gallina-bot** (por defecto, «Gallinator»; nombre editable): apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz. Gana puntos como uno más y la app lleva el marcador del mes: familia contra la máquina.
+- **Apuesta de la semana**: de sábado a lunes, cada uno apuesta cuántos huevos se recogerán entre todos de lunes a domingo; el domingo gana quien más se acerque (puntos y medalla 🗓️). Durante la semana se ven las apuestas y lo que llevamos.
+- **Gallina-bot** (por defecto, «Gallinator»; nombre editable): apuesta cada día (y cada semana) con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz. Gana puntos como uno más y la app lleva el marcador del mes: familia contra la máquina.
 - **Hucha**: un porcentaje de lo vendido se reparte, de forma simbólica, según los huevos que recoge cada uno.
 - **¿Sabías que…?**: cada día, una curiosidad sobre gallinas y huevos (la misma para toda la familia), en Inicio y en la ventana de la apuesta.
 - **Resumen del mes** con el total, el mejor día, el podio, la racha más larga, el más madrugador y los huevos de oro.

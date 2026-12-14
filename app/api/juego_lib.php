@@ -16,6 +16,7 @@ const MEDALLAS = [
     'record'       => ['emoji' => '🌟', 'nombre' => 'Récord del gallinero',  'texto' => 'Supera el récord de huevos recogidos por una persona en un día'],
     'adivino'      => ['emoji' => '🎯', 'nombre' => 'Adivino',               'texto' => 'Acierta exactamente cuántos huevos habrá un día'],
     'centenario'   => ['emoji' => '🎖️', 'nombre' => 'Huevo centenario',      'texto' => 'Recoge el huevo número 100, 200, 300… del gallinero (se puede ganar varias veces)'],
+    'profeta'      => ['emoji' => '🗓️', 'nombre' => 'Profeta semanal',       'texto' => 'Gana la apuesta semanal: queda más cerca que nadie (bot incluido) del total de huevos de la semana (se puede ganar varias veces)'],
     // Únicas: solo las tiene quien tiene la mejor marca; pasan a quien la supere (en empate, la conserva quien llegó antes).
     'docena_expres' => ['emoji' => '⚡', 'nombre' => 'Docena exprés',      'texto' => 'Llega a tu primera docena en menos días que nadie', 'unica' => true],
     'racha_larga'   => ['emoji' => '👑', 'nombre' => 'Racha más larga',    'texto' => 'Ten la racha de días seguidos más larga del gallinero', 'unica' => true],
@@ -291,6 +292,164 @@ function adivina_estado(int $uid, array $usuarios): array
     ];
 }
 
+// ---------------------------------------------------------------- Apuesta semanal
+// Cuántos huevos recogeremos entre todos de lunes a domingo. Se apuesta el sábado, el domingo y el lunes hasta la
+// hora de cierre de «adivina»; una apuesta por persona y semana, sin cambios. Se resuelve el domingo a la hora del
+// resultado. Puntos según la diferencia (SEMANA_PUNTOS); quien queda más cerca (bot incluido) gana la semana y
+// la medalla 🗓️ (si el más cercano es el bot, nadie de la familia la gana esa semana). La gallina-bot apuesta su
+// estimación diaria (bot_prediccion) × 7.
+const SEMANA_PUNTOS = [0 => 10, 2 => 5, 5 => 2];   // diferencia máxima => puntos (el primer tramo que encaje)
+
+/** Lunes de la semana por la que se puede apostar ahora (null si está cerrado: de lunes tras el cierre a viernes). */
+function semana_objetivo(): ?string
+{
+    $n = (int) date('N');
+    if ($n >= 6) return date('Y-m-d', strtotime('next monday'));
+    if ($n === 1 && date('H:i') < reglas_juego()['cierre']) return date('Y-m-d');
+    return null;
+}
+
+/** ¿Está resuelta la semana que empieza en $lunes? (desde la hora del resultado de su domingo) */
+function semana_resuelta(string $lunes): bool
+{
+    $dom = date('Y-m-d', strtotime("$lunes +6 days"));
+    $hoy = date('Y-m-d');
+    return $dom < $hoy || ($dom === $hoy && date('H:i') >= reglas_juego()['resultado']);
+}
+
+function puntos_semana(int $apuesta, int $real): int
+{
+    foreach (SEMANA_PUNTOS as $dif => $p) if (abs($apuesta - $real) <= $dif) return $p;
+    return 0;
+}
+
+/** La gallina-bot apuesta por la semana de $lunes si aún no lo ha hecho: su estimación de hoy × 7. */
+function semana_bot_apostar(string $lunes): void
+{
+    if (!bot_activo()) return;
+    $st = db()->prepare('SELECT 1 FROM predicciones_semana WHERE usuario_id = 0 AND lunes = ?');
+    $st->execute([$lunes]);
+    if ($st->fetchColumn()) return;
+    $p = bot_prediccion(date('Y-m-d'));
+    if ($p === null) return;
+    $razon = $p['razon'] + ['semana' => round($p['razon']['estimacion'] * 7, 1)];
+    db()->prepare('INSERT OR IGNORE INTO predicciones_semana(usuario_id, lunes, huevos, razon, creado) VALUES (0, ?, ?, ?, ?)')
+        ->execute([$lunes, max(0, (int) round($p['razon']['estimacion'] * 7)), json_encode($razon), date('Y-m-d H:i:s')]);
+}
+
+/** Apuestas de una semana (la del bot solo si está activo): [uid => huevos] por orden de apuesta. */
+function semana_apuestas(string $lunes): array
+{
+    $st = db()->prepare('SELECT usuario_id, huevos FROM predicciones_semana WHERE lunes = ? AND (usuario_id <> 0 OR ?) ORDER BY creado, id');
+    $st->execute([$lunes, bot_activo() ? 1 : 0]);
+    return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+}
+
+/** Huevos recogidos (todas las recogidas, con o sin autor) de la semana de $lunes hasta hoy. */
+function semana_total(string $lunes): int
+{
+    $st = db()->prepare('SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?');
+    $st->execute([$lunes, date('Y-m-d', strtotime("$lunes +6 days"))]);
+    return (int) $st->fetchColumn();
+}
+
+/**
+ * Semanas resueltas, de la más antigua a la más reciente:
+ * [lunes => ['total', 'apuestas' => [uid => ['huevos', 'puntos', 'dif']], 'ganadores' => [uid, …] (los más cercanos)]].
+ */
+function semanas_resueltas(): array
+{
+    static $cache = null;
+    if ($cache !== null) return $cache;
+    $st = db()->prepare('SELECT usuario_id, lunes, huevos FROM predicciones_semana WHERE usuario_id <> 0 OR ? ORDER BY lunes, creado, id');
+    $st->execute([bot_activo() ? 1 : 0]);
+    $out = [];
+    foreach ($st as $r) {
+        $l = $r['lunes'];
+        if (!semana_resuelta($l)) continue;
+        $out[$l] ??= ['total' => semana_total($l), 'apuestas' => [], 'ganadores' => []];
+        $h = (int) $r['huevos'];
+        $out[$l]['apuestas'][(int) $r['usuario_id']] = ['huevos' => $h, 'puntos' => puntos_semana($h, $out[$l]['total']),
+                                                         'dif' => abs($h - $out[$l]['total'])];
+    }
+    foreach ($out as &$s) {
+        $min = min(array_column($s['apuestas'], 'dif'));
+        $s['ganadores'] = array_keys(array_filter($s['apuestas'], fn($a) => $a['dif'] === $min));
+    }
+    unset($s);
+    return $cache = $out;
+}
+
+/** Semanas ganadas por cada persona de la familia (sin el bot): [uid => n]. */
+function profetas(): array
+{
+    $n = [];
+    foreach (semanas_resueltas() as $s) foreach ($s['ganadores'] as $uid) if ($uid !== BOT_ID) $n[$uid] = ($n[$uid] ?? 0) + 1;
+    return $n;
+}
+
+/**
+ * Estado de la apuesta semanal para una persona:
+ *   objetivo: lunes de la semana por la que se puede apostar (null = cerrado); mia: su apuesta; apostado: quién ha
+ *   apostado ya (sin cifras); actual: la semana en curso con lo que llevamos y, una vez cerradas, las apuestas con
+ *   cifras; ultima: la última semana resuelta; puntos: clasificación (puntos y semanas ganadas); reglas.
+ */
+function semana_estado(int $uid, array $usuarios): array
+{
+    if (bot_activo()) $usuarios[BOT_ID] = bot_persona();
+    $persona = fn(int $id) => $usuarios[$id] ?? ['id' => $id, 'nombre' => '?', 'emoji' => '❔'];
+    $objetivo = semana_objetivo();
+    $paraObjetivo = [];
+    if ($objetivo) {
+        semana_bot_apostar($objetivo);
+        $paraObjetivo = semana_apuestas($objetivo);
+    }
+    $hoy = date('Y-m-d');
+    $lunes = lunes_de($hoy);
+    $actual = null;
+    if ($objetivo !== $lunes && !semana_resuelta($lunes)) {
+        $ap = semana_apuestas($lunes);
+        $actual = ['lunes' => $lunes, 'domingo' => date('Y-m-d', strtotime("$lunes +6 days")), 'llevamos' => semana_total($lunes),
+                   'dia' => (int) date('N'),
+                   'apuestas' => array_map(fn($id, $h) => $persona($id) + ['huevos' => $h], array_keys($ap), $ap)];
+    }
+    $res = semanas_resueltas();
+    $ultima = null;
+    if ($res) {
+        $l = array_key_last($res);
+        $s = $res[$l];
+        $ap = [];
+        foreach ($s['apuestas'] as $id => $a) $ap[] = $persona($id) + $a + ['gana' => in_array($id, $s['ganadores'], true)];
+        usort($ap, fn($a, $b) => [$a['dif'], $a['nombre']] <=> [$b['dif'], $b['nombre']]);
+        $ultima = ['lunes' => $l, 'domingo' => date('Y-m-d', strtotime("$l +6 days")), 'total' => $s['total'], 'apuestas' => $ap];
+    }
+    $puntos = [];
+    foreach ($res as $s) {
+        foreach ($s['apuestas'] as $id => $a) {
+            if (!isset($usuarios[$id])) continue;
+            $puntos[$id] ??= $persona($id) + ['puntos' => 0, 'ganadas' => 0, 'apuestas' => 0, 'exactas' => 0];
+            $puntos[$id]['puntos'] += $a['puntos'];
+            $puntos[$id]['apuestas']++;
+            if ($a['dif'] === 0) $puntos[$id]['exactas']++;
+            if (in_array($id, $s['ganadores'], true)) $puntos[$id]['ganadas']++;
+        }
+    }
+    $puntos = array_values($puntos);
+    usort($puntos, fn($a, $b) => [$b['puntos'], $b['ganadas'], $a['nombre']] <=> [$a['puntos'], $a['ganadas'], $b['nombre']]);
+    $puntosTxt = [];
+    foreach (SEMANA_PUNTOS as $d => $p) $puntosTxt[] = ['dif' => $d, 'puntos' => $p];
+    return [
+        'objetivo' => $objetivo,
+        'objetivo_domingo' => $objetivo ? date('Y-m-d', strtotime("$objetivo +6 days")) : null,
+        'mia' => $paraObjetivo[$uid] ?? null,
+        'apostado' => array_map($persona, array_keys($paraObjetivo)),
+        'actual' => $actual,
+        'ultima' => $ultima,
+        'puntos' => $puntos,
+        'reglas' => ['puntos' => $puntosTxt, 'cierre' => reglas_juego()['cierre'], 'resultado' => reglas_juego()['resultado']],
+    ];
+}
+
 /** Añade a cada fila de una clasificación lo que le toca de la hucha: hucha_pct % de los ingresos del rango, según huevos. */
 function con_hucha(array $clas, string $desde, string $hasta): array
 {
@@ -470,6 +629,7 @@ function medallas(array $diario, ?array $titulos = null): array
 {
     $titulos ??= titulos($diario);
     $centenarios = centenarios()['usuarios'];
+    $profetas = profetas();
     $adivinos = [];
     foreach (adivina_resueltas() as $r) if ($r['huevos'] === $r['total']) $adivinos[$r['usuario_id']] = true;
     $out = [];
@@ -501,9 +661,11 @@ function medallas(array $diario, ?array $titulos = null): array
         if (isset($conRecord[$uid])) $m[] = 'record';
         if (isset($adivinos[$uid])) $m[] = 'adivino';
         if (!empty($centenarios[$uid])) $m[] = 'centenario';
+        if (!empty($profetas[$uid])) $m[] = 'profeta';
         foreach ($titulos as $codigo => $t) if (in_array($uid, $t['uids'], true)) $m[] = $codigo;
         $out[$uid] = $m;
     }
+    foreach ($profetas as $uid => $_) if (!isset($out[$uid])) $out[$uid] = ['profeta'];
     return $out;
 }
 
@@ -542,6 +704,7 @@ function juego_estado(int $yoId = 0): array
     $tro = trofeos($usuarios, $diario);
     $oro = oros();
     $cen = centenarios()['usuarios'];
+    $pro = profetas();
 
     $personas = [];
     foreach ($usuarios as $uid => $u) {
@@ -553,6 +716,7 @@ function juego_estado(int $yoId = 0): array
             'trofeos' => $tro[$uid],
             'oros' => $oro[$uid] ?? 0,
             'centenarios' => $cen[$uid] ?? [],
+            'profeta' => $pro[$uid] ?? 0,   // semanas ganadas en la apuesta semanal
         ];
     }
     return [
@@ -568,6 +732,7 @@ function juego_estado(int $yoId = 0): array
         'titulos' => $tit,
         'hucha_pct' => (int) ajustes()['hucha_pct'],
         'adivina' => adivina_estado($yoId, $usuarios),
+        'semanal' => semana_estado($yoId, $usuarios),
     ];
 }
 

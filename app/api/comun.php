@@ -45,7 +45,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 6;
+const ESQUEMA_VERSION = 7;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -185,6 +185,17 @@ function crear_esquema(PDO $pdo): void
             usuario_id  INTEGER REFERENCES usuarios(id)
         );
         CREATE INDEX IF NOT EXISTS idx_gallinas_fecha ON gallinas(fecha);
+        -- Apuesta semanal: el total de huevos de la semana que empieza el lunes `lunes`. Una por persona y semana;
+        -- usuario_id 0 = la gallina-bot (por eso sin clave ajena), con razon (JSON) de cómo la calculó.
+        CREATE TABLE IF NOT EXISTS predicciones_semana (
+            id         INTEGER PRIMARY KEY,
+            usuario_id INTEGER NOT NULL,
+            lunes      TEXT NOT NULL,
+            huevos     INTEGER NOT NULL CHECK (huevos >= 0),
+            razon      TEXT NOT NULL DEFAULT '',
+            creado     TEXT NOT NULL DEFAULT '',
+            UNIQUE (usuario_id, lunes)
+        );
         -- Apuestas de la gallina-bot (una por día; razon: JSON con cómo la calculó).
         CREATE TABLE IF NOT EXISTS predicciones_bot (
             fecha  TEXT PRIMARY KEY,

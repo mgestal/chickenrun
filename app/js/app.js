@@ -1511,7 +1511,8 @@ async function vistaInicio(el) {
       </ul>
     </section>
     ${htmlMiniRanking(juego)}
-    ${htmlAdivina(juego.adivina)}`;
+    ${htmlAdivina(juego.adivina)}
+    ${htmlApuestaSemana(juego.semanal)}`;
 }
 
 const nombreMes = (f) => deIso(f.length === 7 ? f + '-01' : f).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
@@ -1565,6 +1566,94 @@ function htmlAdivinos(a) {
         : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Inicio cuántos huevos habrá mañana!</p>'}
       <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
     </section>`;
+}
+
+// ---------------------------------------------------------------- Apuesta semanal (juego_lib.php: semana_estado)
+const fdSemana = (l, d) => {
+  const a = deIso(l), b = deIso(d);
+  const mes = (x) => x.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+  return a.getMonth() === b.getMonth() ? `del ${a.getDate()} al ${b.getDate()} de ${mes(b)}` : `del ${a.getDate()} de ${mes(a)} al ${b.getDate()} de ${mes(b)}`;
+};
+/** «Exacto: 10 puntos · a 2 o menos: 5 · a 5 o menos: 2». */
+const textoPuntosSemana = (r) => r.puntos.filter((t) => t.puntos > 0)
+  .map((t) => `${t.dif ? `a ${t.dif} o menos` : 'Exacto'}: ${t.puntos} ${t.puntos === 1 ? 'punto' : 'puntos'}`).join(' · ');
+const ganadoresSemana = (u) => u.apuestas.filter((p) => p.gana);
+
+/** Tarjeta de Inicio: apostar por la semana (sáb.–lun.), la semana en curso con las apuestas y la última resuelta. */
+function htmlApuestaSemana(s) {
+  if (!s) return '';
+  const caras = (ps) => ps.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ');
+  const r = s.reglas;
+  let cuerpo = '';
+  if (s.objetivo && s.mia === null) {
+    cuerpo = `
+      <form class="filtro" data-form="semana">
+        <label>¿Cuántos huevos recogeremos entre todos ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}? <input type="number" name="huevos" min="0" max="10000" inputmode="numeric" required placeholder="¿?"></label>
+        <button class="btn btn-puesta" type="submit">Apostar</button>
+      </form>
+      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta el lunes a las ${r.cierre}.</p>`;
+  } else if (s.objetivo) {
+    cuerpo = `<p>Tu apuesta para la semana ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}: <b>${huevosTxt(s.mia)}</b>. ¡Suerte! 🍀</p>`;
+  }
+  const a = s.actual;
+  const ritmo = a && a.dia ? Math.round(a.llevamos / a.dia * 7) : null;
+  const enCurso = a && a.apuestas.length ? `<p class="pequeno">Semana ${esc(fdSemana(a.lunes, a.domingo))}: llevamos <b class="c-puesta">${huevosTxt(a.llevamos)}</b>${a.dia < 7 && a.llevamos ? ` (a este ritmo, unos ${fmtNum(ritmo)})` : ''}. Apuestas: ${a.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} <b>${p.huevos}</b>`).join(' · ')}. 🏆 Se resuelve el domingo a las ${r.resultado}.</p>` : '';
+  const u = s.ultima;
+  let ultima = '';
+  if (u) {
+    const g = ganadoresSemana(u);
+    ultima = `<p class="ganador-adivina">🏆 Semana ${esc(fdSemana(u.lunes, u.domingo))}: hubo <b>${huevosTxt(u.total)}</b>. ${g.length > 1 ? 'Ganan' : 'Gana'} ${g.map((p) => `${esc(p.emoji)} <b>${esc(p.nombre)}</b>`).join(' y ')} (dijo ${g.map((p) => p.huevos).join(' y ')}${g[0].puntos ? `, +${g[0].puntos}` : ''})</p>
+      <p class="pequeno">${u.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} dijo ${p.huevos}${p.puntos ? ` <b class="positivo">+${p.puntos}</b>` : ''}`).join(' · ')}</p>`;
+  }
+  if (!cuerpo && !enCurso && !ultima) cuerpo = `<p>La apuesta de la próxima semana se abre el sábado. 🗓️</p>`;
+  return `
+    <section class="tarjeta bloque adivina semanal">
+      <div class="cabecera-bloque"><h2>🗓️ Apuesta de la semana</h2><a href="#ranking">Puntos</a></div>
+      ${cuerpo}
+      ${s.objetivo && s.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${caras(s.apostado)}</span></p>` : ''}
+      ${enCurso}
+      ${ultima}
+      <p class="pequeno suave">El total de huevos de lunes a domingo. Se apuesta de sábado a lunes (${r.cierre}). ${textoPuntosSemana(r)}. Quien más se acerque gana la semana y la medalla 🗓️.</p>
+    </section>`;
+}
+
+/** Ranking: clasificación de la apuesta semanal (puntos y semanas ganadas). */
+function htmlSemanales(s) {
+  if (!s) return '';
+  return `
+    <section class="tarjeta bloque">
+      <div class="cabecera-bloque"><h2>🗓️ Apuesta semanal</h2><a href="#inicio">Apostar</a></div>
+      ${s.puntos.length ? `<ul class="lista">${s.puntos.map((p) => `
+        <li class="fila${p.bot ? ' fila-bot' : ''}"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}${p.bot ? ' <span class="estado bot">bot</span>' : ''}</strong>
+          <span class="sub">${p.ganadas} ${p.ganadas === 1 ? 'semana ganada' : 'semanas ganadas'} de ${p.apuestas}${p.exactas ? ` · ${p.exactas} ${p.exactas === 1 ? 'exacta' : 'exactas'} 🎯` : ''}</span></div>
+          <div class="der"><span class="importe">${p.puntos} pts</span></div></li>`).join('')}</ul>`
+        : '<p class="vacio">Todavía no se ha resuelto ninguna semana. ¡Apuesta el sábado, el domingo o el lunes!</p>'}
+      <p class="pequeno suave">¿Cuántos huevos recogeremos entre todos de lunes a domingo? Se apuesta de sábado a lunes (hasta las ${s.reglas.cierre}) y se resuelve el domingo a las ${s.reglas.resultado}. ${textoPuntosSemana(s.reglas)}. Quien más se acerque, bot incluido, gana la semana y la medalla 🗓️ Profeta semanal.</p>
+    </section>`;
+}
+
+/** Al entrar: anuncia una vez el resultado de la última semana resuelta (y la medalla 🗓️ si la ganaste). */
+async function anunciarSemana(j) {
+  const s = j?.semanal, u = s?.ultima;
+  if (!u || !u.apuestas.length || (estado.real && estado.real.id !== estado.id) || $('dialog[open]')) return;
+  const clave = `ponedero-semana-visto-${estado.id}`;
+  if ((localStorage.getItem(clave) ?? '') >= u.lunes) return;
+  localStorage.setItem(clave, u.lunes);
+  const g = ganadoresSemana(u);
+  const yo = u.apuestas.find((p) => p.id === estado.id);
+  const quien = (p) => `${esc(p.emoji)} <b>${esc(p.nombre)}</b>`;
+  const soloBot = g.every((p) => p.bot);
+  await celebracion({
+    emoji: soloBot ? '🤖' : '🗓️',
+    titulo: `¡${g.length > 1 ? 'Ganan' : 'Gana'} ${g.map((p) => esc(p.nombre)).join(' y ')}!`,
+    lineas: [
+      `La semana ${esc(fdSemana(u.lunes, u.domingo))} recogimos <b>${huevosTxt(u.total)}</b>.`,
+      `${g.map((p) => `${quien(p)} dijo ${p.huevos}`).join(' · ')}${g[0].dif ? ` (a ${g[0].dif} de distancia)` : ' ¡exacto! 🎯'}${g[0].puntos ? ` → <b>+${g[0].puntos} puntos</b>` : ''}`,
+      yo ? (yo.gana ? '🗓️ <b>¡Te llevas la medalla Profeta semanal!</b>' : `Tú dijiste ${yo.huevos}${yo.puntos ? `: <b class="positivo">+${yo.puntos} puntos</b>` : ''}. ¡La próxima! 🍀`) : 'Tú no apostaste. ¡El sábado se abre la siguiente! 🗓️',
+    ],
+    boton: '¡Vale!',
+    confeti: ['🗓️', '🥚', '🔮', '✨', '🎉'],
+  });
 }
 
 // ---------------------------------------------------------------- Stock en hueveras
@@ -2017,6 +2106,8 @@ async function vistaRanking(el) {
       p.oros ? `<span class="chip-dato oro" title="Huevos de oro"><span class="oro-ico">🥚</span> ×${p.oros}</span>` : '',
       ...p.medallas.map((m) => m === 'centenario'
         ? `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}: n.º ${p.centenarios.join(', ')}">${j.medallas[m].emoji}${p.centenarios.length > 1 ? ` ×${p.centenarios.length}` : ''}</span>`
+        : m === 'profeta'
+        ? `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}: ${p.profeta} ${p.profeta === 1 ? 'semana ganada' : 'semanas ganadas'}">${j.medallas[m].emoji}${p.profeta > 1 ? ` ×${p.profeta}` : ''}</span>`
         : `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}">${j.medallas[m].emoji}</span>`),
     ].join('');
   };
@@ -2052,6 +2143,7 @@ async function vistaRanking(el) {
       ${j.hucha_pct ? `<p class="pequeno suave">💰 <b>Hucha:</b> el ${j.hucha_pct} % de lo vendido ${cuando} se reparte según los huevos que ha recogido cada uno.</p>` : ''}
     </section>
     ${htmlAdivinos(j.adivina)}
+    ${htmlSemanales(j.semanal)}
     <section class="tarjeta bloque">
       <h2>📅 Resumen mes actual y anterior</h2>
       <div class="botonera">
@@ -2072,6 +2164,9 @@ async function vistaRanking(el) {
           ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
               <span class="sub">${con.flatMap((p) => p.centenarios.map((n) => [n, p])).sort((a, b) => a[0] - b[0])
                 .map(([n, p]) => `n.º ${n}: ${esc(p.nombre)}`).join(' · ')}</span>` : '<span class="suave pequeno">nadie aún</span>')
+          : k === 'profeta'
+          ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
+              <span class="sub">${con.map((p) => `${esc(p.nombre)}${p.profeta > 1 ? ` ×${p.profeta}` : ''}`).join(' · ')}</span>` : '<span class="suave pequeno">nadie aún</span>')
           : m.unica
           ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
               <span class="sub">${con.map((p) => esc(p.nombre)).join(' · ')} · ${esc(t.valor)}</span>` : '<span class="suave pequeno">nadie aún</span>')
@@ -2403,6 +2498,8 @@ function periodoAnterior(desde, hasta) {
  * sacos), sumados día a día desde el 1 de enero; ‹ › cambia de año (estado.acumAnio). Dice desde cuándo los
  * ingresos cubren el coste o cuánto falta.
  */
+const RITMO_EQUILIBRIO = 30;   // días con los que se calcula el ritmo para prever el punto de equilibrio
+
 async function htmlAcumulado() {
   const anio = estado.acumAnio ??= new Date().getFullYear();
   const a = await api(`informes.php?tipo=acumulado&anio=${anio}`);
@@ -2424,10 +2521,28 @@ async function htmlAcumulado() {
     // Último día en que el coste iba por delante: desde el siguiente, los ingresos lo cubren.
     let iDef = -1;
     D.forEach(([, i, , c], k) => { if (i < c) iDef = k; });
-    const hasta = ult[0] === hoy() ? 'hoy' : `el ${fmtFecha(ult[0])}`;
+    // Punto de equilibrio previsto: con el ritmo de los últimos RITMO_EQUILIBRIO días (o los que haya, mínimo 7),
+    // cuándo alcanzarían los ingresos al coste. Solo en el año en curso y si los ingresos crecen más deprisa.
+    const enCurso = ult[0] === hoy();
+    const k = Math.min(RITMO_EQUILIBRIO, D.length - 1);
+    let prevision = '';
+    if (bal < 0 && enCurso && k >= 7) {
+      const ref = D[D.length - 1 - k];
+      const ritmoIng = (ing - ref[1]) / k, ritmoCoste = (coste - ref[3]) / k;
+      const ritmo = `al ritmo de los últimos ${k} días: +${euros(Math.round(ritmoIng))}/día de ingresos y ${euros(Math.round(ritmoCoste))}/día de coste`;
+      if (ritmoIng > ritmoCoste) {
+        const dias = Math.ceil(-bal / (ritmoIng - ritmoCoste));
+        const f = sumarDias(hoy(), dias);
+        prevision = ` · 📈 <b>Punto de equilibrio previsto:</b> hacia el <b>${esc(fmtFecha(f))}</b>${f.slice(0, 4) > String(anio) ? ' (ya el año que viene)' : ''} <span class="suave">(${ritmo})</span>.`;
+      } else {
+        prevision = ` · 📉 <b>Punto de equilibrio previsto:</b> no se alcanza al ritmo actual <span class="suave">(${ritmo})</span>.`;
+      }
+    }
     const cruce = bal >= 0
       ? `✅ Los ingresos cubren el coste ${iDef < 0 ? 'desde el principio del año' : `desde el ${fmtFecha(D[iDef + 1][0])}`}.`
-      : `⏳ Faltan <b class="negativo">${euros(-bal)}</b> de ingresos para cubrir el coste (a ${hasta}).`;
+      : enCurso
+        ? `⏳ Hasta hoy, a los ingresos les faltan <b class="negativo">${euros(-bal)}</b> para cubrir el coste${prevision || '.'}`
+        : `⏳ Al terminar el año, a los ingresos les faltaron <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`;
     const puntos = D.map(([f, i, g, c]) => {
       const d = deIso(f);
       return {
@@ -3024,6 +3139,10 @@ async function enviarAjustes(form) {
     if (!form.reportValidity()) return;
     await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
     aviso('🔮 ¡Apuesta guardada!');
+  } else if (tipo === 'semana') {
+    if (!form.reportValidity()) return;
+    await api('juego.php?accion=semana', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
+    aviso('🗓️ ¡Apuesta de la semana guardada!');
   } else if (tipo === 'categoria') {
     await api('categorias.php', { method: 'POST', body: { nombre: form.nombre.value } });
     aviso('Categoría añadida');
@@ -3696,7 +3815,7 @@ function mostrarApp() {
   if (!location.hash) history.replaceState(null, '', '#inicio');
   const atajo = !!ATAJOS[location.hash.slice(1)];       // entrando por un acceso directo: sin ventanas de bienvenida
   refrescar();
-  if (!atajo) comprobarCampeones().then(async (j) => { await anunciarAdivina(j); await avisarEncargos(); preguntarApuesta(j); });
+  if (!atajo) comprobarCampeones().then(async (j) => { await anunciarAdivina(j); await anunciarSemana(j); await avisarEncargos(); preguntarApuesta(j); });
 }
 
 async function arrancar() {
