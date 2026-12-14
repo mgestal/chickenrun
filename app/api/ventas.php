@@ -85,7 +85,13 @@ switch (metodo()) {
              . ' ORDER BY v.fecha DESC, v.id DESC' . ($rango ? '' : ' LIMIT 20');
         $st = db()->prepare($sql);
         $st->execute($args);
-        responder($st->fetchAll());
+        // De qué origen salieron de verdad los huevos (puede completar con el otro), como en el balance.
+        $sim = stock_simular()['salidas'];
+        responder(array_map(function ($v) use ($sim) {
+            $n = (int) $v['huevos'];
+            $t = $sim[(int) $v['id']] ?? ['propios' => $n, 'recibidos' => 0];
+            return $v + ['huevos_propios' => (int) $t['propios'], 'huevos_recibidos' => (int) $t['recibidos']];
+        }, $st->fetchAll()));
 
     case 'POST':
         $d = cuerpo_json();

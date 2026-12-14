@@ -2040,7 +2040,14 @@ async function vistaVentas(el) {
   const tipos = estado.salidasTipos;
   const tipoSalida = (v) => (v.descarte ? 'descarte' : v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta');
   const lista = ventas.filter((v) => tipos[tipoSalida(v)]);
-  const tot = lista.reduce((a, v) => { a.huevos += v.huevos; a.total += v.total_cent; return a; }, { huevos: 0, total: 0 });
+  // Totales; el importe se reparte entre propios y recibidos según de dónde salió cada huevo (como el balance).
+  const tot = lista.reduce((a, v) => {
+    a.huevos += v.huevos; a.total += v.total_cent;
+    a.hProp += v.huevos_propios; a.hRec += v.huevos_recibidos;
+    if (v.huevos) a.propios += v.total_cent * v.huevos_propios / v.huevos;
+    return a;
+  }, { huevos: 0, total: 0, propios: 0, hProp: 0, hRec: 0 });
+  tot.propios = Math.round(tot.propios);
   const casillas = [['venta', 'Ventas'], ['regalo', 'Regalos'], ['autoconsumo', 'Autoconsumo'], ['descarte', 'Descartes']].map(([k, t]) =>
     `<label class="check"><input type="checkbox" data-tipo-salida="${k}" ${tipos[k] ? 'checked' : ''}> ${t}</label>`).join('');
   const firma = `${f.desde}|${f.hasta}|${f.comprador}|${Object.keys(tipos).filter((k) => tipos[k]).join(',')}`;
@@ -2062,6 +2069,10 @@ async function vistaVentas(el) {
           <span>${lista.length} ${lista.length === 1 ? 'salida' : 'salidas'}</span>
           <span><b>${docenas(tot.huevos)}</b></span>
           <span>Total: <b class="positivo">${euros(tot.total)}</b></span>
+        </div>
+        <div class="totales desglose-origen">
+          <span>Propios: ${docenas(tot.hProp)} · <b class="positivo">${euros(tot.propios)}</b></span>
+          <span>Recibidos: ${docenas(tot.hRec)} · <b class="positivo">${euros(tot.total - tot.propios)}</b></span>
         </div>` : `<p class="vacio">${ventas.length ? 'No hay salidas de los tipos marcados en este periodo.' : 'No hay salidas en este periodo.'}</p>`}
     </section>`;
 }

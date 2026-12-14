@@ -246,6 +246,7 @@ strong.pulsable, b.pulsable { cursor: pointer; text-decoration: underline dotted
 
 .totales { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding-top: .7rem; margin-top: .3rem; border-top: 2px solid var(--borde); font-size: .95rem; }
 .totales b { font-variant-numeric: tabular-nums; }
+.totales.desglose-origen { border-top: 1px dashed var(--borde); padding-top: .4rem; margin-top: .4rem; font-size: .88rem; color: var(--tinta-suave); }
 
 /* Tablas de informes */
 .tabla-scroll { overflow-x: auto; }
