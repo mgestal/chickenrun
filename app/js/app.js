@@ -3185,20 +3185,31 @@ async function vistaPuestas(el) {
 // ---------------------------------------------------------------- Gráfica de ventas
 /** Reparto propios / recibidos (en huevos) de las ventas, los regalos y el autoconsumo del periodo filtrado. */
 function htmlOrigenSalidas(ventas) {
-  const tipos = { venta: ['Ventas', 0, 0], regalo: ['Regalados', 0, 0], autoconsumo: ['Autoconsumo', 0, 0] };
+  // [nombre, propios, recibidos, total como texto, cantidad como texto]
+  const tipos = { euros: ['Ventas (euros)', 0, 0], venta: ['Ventas (huevos)', 0, 0], regalo: ['Regalados', 0, 0], autoconsumo: ['Autoconsumo', 0, 0] };
   for (const v of ventas) {
     if (v.descarte) continue;
-    const t = tipos[v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta'];
+    const tipo = v.autoconsumo ? 'autoconsumo' : v.gratis ? 'regalo' : 'venta';
+    const t = tipos[tipo];
     t[1] += v.huevos_propios; t[2] += v.huevos_recibidos;
+    if (tipo === 'venta' && v.huevos) {           // el importe, repartido por huevos como en el balance
+      const prop = v.total_cent * v.huevos_propios / v.huevos;
+      tipos.euros[1] += prop; tipos.euros[2] += v.total_cent - prop;
+    }
+  }
+  tipos.euros[1] = Math.round(tipos.euros[1]); tipos.euros[2] = Math.round(tipos.euros[2]);
+  for (const [k, t] of Object.entries(tipos)) {
+    t[3] = k === 'euros' ? euros(t[1] + t[2]) : docenas(t[1] + t[2]);
+    t[4] = k === 'euros' ? euros : huevosTxt;
   }
   const filas = Object.values(tipos).filter(([, p, r]) => p + r > 0);
   if (!filas.length) return '';
-  const barra = ([nombre, p, r]) => {
+  const barra = ([nombre, p, r, total, fmt]) => {
     const pp = Math.round(p * 100 / (p + r)), pr = 100 - pp;
-    const tit = `${nombre}: ${huevosTxt(p)} propios (${pp} %) y ${huevosTxt(r)} recibidos (${pr} %)`;
+    const tit = `${nombre}: ${fmt(p)} propios (${pp} %) y ${fmt(r)} recibidos (${pr} %)`;
     return `
       <div class="origen-fila">
-        <div class="origen-etq"><span>${esc(nombre)}</span><span class="suave pequeno">${docenas(p + r)}</span></div>
+        <div class="origen-etq"><span>${esc(nombre)}</span><span class="suave pequeno">${total}</span></div>
         <div class="origen-linea">
           <b class="c-venta">${pp} %</b>
           <div class="origen-barra" role="img" aria-label="${esc(tit)}" title="${esc(tit)}">
