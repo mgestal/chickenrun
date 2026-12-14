@@ -789,9 +789,27 @@ dialog.stock-graf:not([open]) { display: none; }
 .g-leyenda.acumulado .m1 { background: var(--c-venta); }
 .g-leyenda.acumulado .m2 { background: var(--c-gasto); }
 .g-leyenda.acumulado .m3 { background: #A39A8E; }
-/* Informes: exportar */
-.exportar { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+/* Informes: exportar (a la derecha de los atajos de fechas; en el móvil, solo el icono) */
+.presets-fila { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.presets-fila .presets { flex: 1 1 auto; min-width: 0; }
+.presets-acciones { display: flex; gap: .4rem; flex-shrink: 0; }
+.presets-acciones .btn { min-height: 30px; padding-top: .15rem; padding-bottom: .15rem; }
 a.btn { text-decoration: none; }
+@media (max-width: 640px) {
+  .presets-fila { gap: .3rem; }
+  .presets-acciones { gap: .2rem; }
+  .presets-acciones .txt { display: none; }
+  .presets-acciones .btn { min-width: 0; padding-inline: .3rem; font-size: .85rem; }
+}
+@media (max-width: 520px) {
+  .presets-fila .presets { gap: .2rem; }
+  .presets-fila .presets .chip { padding: .2rem .32rem; font-size: .74rem; }
+}
+@media (max-width: 400px) {   /* no caben en una línea: los iconos pasan debajo, a la derecha */
+  .presets-fila { flex-wrap: wrap; justify-content: flex-end; }
+  .presets-fila .presets { flex-basis: 100%; margin-bottom: 0; }
+}
+.impresion { display: none; }
 /* Encargos: previsión */
 .prevision-encargo { margin: -.3rem 0 .2rem; color: var(--tinta-suave); }
 .prevision-encargo:empty { display: none; }
@@ -799,7 +817,13 @@ a.btn { text-decoration: none; }
 /* Imprimir (Informes → Imprimir / PDF): solo el contenido, sin cabecera, menú ni controles */
 @media print {
   body { background: #fff; }
-  .cabecera, .menu, .suplantando, .presets, .filtro-fechas, .exportar, .nav-anio, .btn, .chips, dialog { display: none !important; }
+  .cabecera, .menu, .suplantando, .filtro-informes, .presets, .filtro-fechas, .nav-anio, .btn, .chips, dialog { display: none !important; }
+  body.imprimiendo > :not(.impresion) { display: none !important; }
+  body.imprimiendo .impresion { display: block; }
+  .impresion table { width: 100%; border-collapse: collapse; }
+  .impresion td { padding: 0; vertical-align: top; }
+  .impresion thead img { display: block; width: 100%; height: auto; }
+  .imp-titulo { margin: .3rem 0 .8rem; font-weight: 700; font-size: .95rem; color: var(--tinta-suave); text-align: right; }
   .app { display: block !important; }
   .vista { padding: 0 !important; max-width: none !important; }
   .tarjeta { box-shadow: none; break-inside: avoid; }

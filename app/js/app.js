@@ -2145,10 +2145,11 @@ function rangoPreset(p) {
     default: return [inicioMes(h), finMes(h)];
   }
 }
-function htmlFiltroFechas(f, extra = '') {
+function htmlFiltroFechas(f, extra = '', acciones = '') {
   const presets = [['mes', 'Este mes'], ['mes-ant', 'Mes anterior'], ['anio', 'Este año'], ['todo', 'Todo']];
+  const chips = `<div class="chips presets">${presets.map(([k, t]) => `<button class="chip ${f.preset === k ? 'activo' : ''}" data-accion="preset" data-preset="${k}">${t}</button>`).join('')}</div>`;
   return `
-    <div class="chips presets">${presets.map(([k, t]) => `<button class="chip ${f.preset === k ? 'activo' : ''}" data-accion="preset" data-preset="${k}">${t}</button>`).join('')}</div>
+    ${acciones ? `<div class="presets-fila">${chips}<div class="presets-acciones">${acciones}</div></div>` : chips}
     <form class="filtro filtro-fechas" data-filtro>
       <label class="fecha">Desde <input type="date" name="desde" value="${f.desde}" required></label>
       <label class="fecha">Hasta <input type="date" name="hasta" value="${f.hasta}" required></label>
@@ -2437,6 +2438,24 @@ async function htmlAcumulado() {
     </section>`;
 }
 
+/**
+ * Imprime (o guarda en PDF) la vista actual con el banner y `titulo` en la cabecera de cada página: una copia de la
+ * vista dentro de una tabla cuyo <thead> repiten los navegadores en cada página; se quita al terminar.
+ */
+function imprimirVista(titulo) {
+  $('.impresion')?.remove();
+  const caja = document.createElement('div');
+  caja.className = 'impresion';
+  caja.innerHTML = `<table><thead><tr><td><img src="img/banner-escritorio.jpg" alt="Chicken Run">${titulo ? `<div class="imp-titulo">${esc(titulo)}</div>` : ''}</td></tr></thead><tbody><tr><td></td></tr></tbody></table>`;
+  $('tbody td', caja).append(...[...$('#vista').children].map((n) => n.cloneNode(true)));
+  document.body.append(caja);
+  document.body.classList.add('imprimiendo');
+  const fin = () => { caja.remove(); document.body.classList.remove('imprimiendo'); };
+  window.addEventListener('afterprint', fin, { once: true });
+  const img = $('img', caja);
+  (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = r; })).then(() => window.print());
+}
+
 async function vistaInformes(el) {
   const f = estado.filtroInformes ??= filtroInicial();
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
@@ -2555,11 +2574,9 @@ async function vistaInformes(el) {
         </div>`;
 
   el.innerHTML = `
-    <section class="tarjeta bloque">${htmlFiltroFechas(f)}
-      <div class="exportar">
-        <a class="btn btn-peq" href="api/informes.php?tipo=exportar&${q}" download title="Todos los movimientos del periodo, para abrirlos con una hoja de cálculo">⬇️ Movimientos (CSV)</a>
-        <button type="button" class="btn btn-peq" data-accion="imprimir" title="Imprime los informes del periodo o guárdalos como PDF">🖨️ Imprimir / PDF</button>
-      </div>
+    <section class="tarjeta bloque filtro-informes">${htmlFiltroFechas(f, '', `
+        <a class="btn btn-peq" href="api/informes.php?tipo=exportar&${q}" download title="Movimientos del periodo en CSV, para abrirlos con una hoja de cálculo" aria-label="Movimientos en CSV">⬇️<span class="txt"> Movimientos CSV</span></a>
+        <button type="button" class="btn btn-peq" data-accion="imprimir" data-titulo="${esc(`Informes · ${fmtFecha(f.desde)} – ${fmtFecha(f.hasta)}`)}" title="Imprime los informes del periodo o guárdalos como PDF" aria-label="Imprimir o PDF">🖨️<span class="txt"> Imprimir / PDF</span></button>`)}
     </section>
 
     <section class="tarjeta bloque">
@@ -3487,7 +3504,7 @@ async function accion(btn) {
         dibujarGraficos(nuevo);
         return;
       }
-      case 'imprimir': return window.print();
+      case 'imprimir': return imprimirVista(btn.dataset.titulo ?? '');
       case 'ventas-medida': estado.ventasMedida = btn.dataset.medida; return refrescar();
       case 'cal-modo': estado.cal.modo = btn.dataset.modo; return refrescar();
       case 'cal-mover': {
