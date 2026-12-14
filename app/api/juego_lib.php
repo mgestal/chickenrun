@@ -15,6 +15,7 @@ const MEDALLAS = [
     'racha7'       => ['emoji' => '🔥', 'nombre' => 'Racha de 7 días',       'texto' => 'Recoge huevos 7 días seguidos'],
     'record'       => ['emoji' => '🌟', 'nombre' => 'Récord del gallinero',  'texto' => 'Supera el récord de huevos recogidos por una persona en un día'],
     'adivino'      => ['emoji' => '🎯', 'nombre' => 'Adivino',               'texto' => 'Acierta exactamente cuántos huevos habrá un día'],
+    'centenario'   => ['emoji' => '🎖️', 'nombre' => 'Huevo centenario',      'texto' => 'Recoge el huevo número 100, 200, 300… del gallinero (se puede ganar varias veces)'],
     // Únicas: solo las tiene quien tiene la mejor marca; pasan a quien la supere (en empate, la conserva quien llegó antes).
     'docena_expres' => ['emoji' => '⚡', 'nombre' => 'Docena exprés',      'texto' => 'Llega a tu primera docena en menos días que nadie', 'unica' => true],
     'racha_larga'   => ['emoji' => '👑', 'nombre' => 'Racha más larga',    'texto' => 'Ten la racha de días seguidos más larga del gallinero', 'unica' => true],
@@ -330,6 +331,27 @@ function juego_diario(): array
     return $out;
 }
 
+/**
+ * Huevos centenarios: el huevo número 100, 200, 300… del gallinero, contando todas las recogidas
+ * (también las anteriores a los usuarios) por fecha y hora de apunte. Se lo lleva quien apuntó la
+ * recogida que lo contiene; si no tiene autor, no es de nadie.
+ * ['usuarios' => [uid => [100, 300, …]], 'recogidas' => [puesta_id => [100, …]]].
+ */
+function centenarios(): array
+{
+    $out = ['usuarios' => [], 'recogidas' => []];
+    $acum = 0;
+    foreach (db()->query('SELECT id, usuario_id, huevos FROM puestas ORDER BY fecha, creado, id') as $r) {
+        $antes = $acum;
+        $acum += (int) $r['huevos'];
+        for ($n = intdiv($antes, 100) * 100 + 100; $n <= $acum; $n += 100) {
+            $out['recogidas'][(int) $r['id']][] = $n;
+            if ($r['usuario_id'] !== null) $out['usuarios'][(int) $r['usuario_id']][] = $n;
+        }
+    }
+    return $out;
+}
+
 /** Suma de huevos por persona entre dos fechas (incluidas). */
 function suma_rango(array $diario, int $uid, string $desde, string $hasta): int
 {
@@ -447,6 +469,7 @@ function titulos(array $diario): array
 function medallas(array $diario, ?array $titulos = null): array
 {
     $titulos ??= titulos($diario);
+    $centenarios = centenarios()['usuarios'];
     $adivinos = [];
     foreach (adivina_resueltas() as $r) if ($r['huevos'] === $r['total']) $adivinos[$r['usuario_id']] = true;
     $out = [];
@@ -477,6 +500,7 @@ function medallas(array $diario, ?array $titulos = null): array
         if ($mejorRacha >= 7) $m[] = 'racha7';
         if (isset($conRecord[$uid])) $m[] = 'record';
         if (isset($adivinos[$uid])) $m[] = 'adivino';
+        if (!empty($centenarios[$uid])) $m[] = 'centenario';
         foreach ($titulos as $codigo => $t) if (in_array($uid, $t['uids'], true)) $m[] = $codigo;
         $out[$uid] = $m;
     }
@@ -517,6 +541,7 @@ function juego_estado(int $yoId = 0): array
     $med = medallas($diario, $tit);
     $tro = trofeos($usuarios, $diario);
     $oro = oros();
+    $cen = centenarios()['usuarios'];
 
     $personas = [];
     foreach ($usuarios as $uid => $u) {
@@ -527,6 +552,7 @@ function juego_estado(int $yoId = 0): array
             'medallas' => $med[$uid] ?? [],
             'trofeos' => $tro[$uid],
             'oros' => $oro[$uid] ?? 0,
+            'centenarios' => $cen[$uid] ?? [],
         ];
     }
     return [
@@ -661,7 +687,7 @@ function medallas_de(int $uid): array
 }
 
 /** Reacción tras apuntar una recogida: posición en la semana de esa fecha y medallas nuevas. */
-function juego_reaccion(int $uid, string $fecha, array $medallasAntes): array
+function juego_reaccion(int $uid, string $fecha, array $medallasAntes, int $recogidaId = 0): array
 {
     $usuarios = juego_usuarios();
     $diario = juego_diario();
@@ -687,6 +713,7 @@ function juego_reaccion(int $uid, string $fecha, array $medallasAntes): array
         'delante' => $delante ? ['nombre' => $delante['nombre'], 'emoji' => $delante['emoji'], 'diferencia' => $delante['huevos'] - $yo['huevos']] : null,
         'racha' => $racha,
         'medallas_nuevas' => array_map(fn($k) => ['codigo' => $k] + MEDALLAS[$k], $nuevas),
+        'centenarios' => $recogidaId ? centenarios()['recogidas'][$recogidaId] ?? [] : [],
         'oro' => false,
     ];
 }

@@ -554,6 +554,7 @@ const fmtPuesto = (j) => {
 function celebrarRecogida(huevos, j) {
   const medallas = j?.medallas_nuevas ?? [];
   const oro = !!j?.oro;
+  const cent = j?.centenarios ?? [];
   return celebracion({
     emoji: oro ? '<span class="oro-ico">🥚</span>' : medallas[0]?.emoji ?? estado.emoji ?? '🥚',
     titulo: oro ? '¡HUEVO DE ORO!' : `¡+${huevosTxt(huevos)}!`,
@@ -563,9 +564,10 @@ function celebrarRecogida(huevos, j) {
       j?.esta_semana && j.puesto ? fmtPuesto(j) : '',
       j?.racha >= 2 ? `🔥 Llevas <b>${j.racha}</b> días seguidos recogiendo.` : '',
       ...medallas.map((m) => `<span class="medalla-nueva">${m.emoji} ¡Nueva medalla: <b>${esc(m.nombre)}</b>!</span>`),
+      ...cent.map((n) => `<span class="medalla-nueva">🎖️ ¡Has recogido el huevo número <b>${n}</b> del gallinero!</span>`),
     ],
-    boton: oro ? '¡Qué suerte!' : medallas.length ? '¡Genial!' : '¡Bien!',
-    confeti: oro ? ['✨', '🌟', '💛', '⭐', '🎉'] : medallas.length ? [...medallas.map((m) => m.emoji), '🎉', '✨'] : CONFETI,
+    boton: oro ? '¡Qué suerte!' : medallas.length || cent.length ? '¡Genial!' : '¡Bien!',
+    confeti: oro ? ['✨', '🌟', '💛', '⭐', '🎉'] : medallas.length || cent.length ? [...medallas.map((m) => m.emoji), ...(cent.length ? ['🎖️', '💯'] : []), '🎉', '✨'] : CONFETI,
   });
 }
 
@@ -1840,7 +1842,9 @@ async function vistaRanking(el) {
       t.semanas ? `<span class="chip-dato" title="Semanas ganadas">🏅 ×${t.semanas}</span>` : '',
       t.meses ? `<span class="chip-dato" title="Meses ganados">🏆 ×${t.meses}</span>` : '',
       p.oros ? `<span class="chip-dato oro" title="Huevos de oro"><span class="oro-ico">🥚</span> ×${p.oros}</span>` : '',
-      ...p.medallas.map((m) => `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}">${j.medallas[m].emoji}</span>`),
+      ...p.medallas.map((m) => m === 'centenario'
+        ? `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}: n.º ${p.centenarios.join(', ')}">${j.medallas[m].emoji}${p.centenarios.length > 1 ? ` ×${p.centenarios.length}` : ''}</span>`
+        : `<span class="chip-dato" title="${esc(j.medallas[m].nombre)}">${j.medallas[m].emoji}</span>`),
     ].join('');
   };
 
@@ -1890,7 +1894,11 @@ async function vistaRanking(el) {
       <ul class="lista">${Object.entries(j.medallas).map(([k, m]) => {
         const con = j.personas.filter((p) => p.medallas.includes(k));
         const t = j.titulos?.[k];
-        const der = m.unica
+        const der = k === 'centenario'
+          ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
+              <span class="sub">${con.flatMap((p) => p.centenarios.map((n) => [n, p])).sort((a, b) => a[0] - b[0])
+                .map(([n, p]) => `n.º ${n}: ${esc(p.nombre)}`).join(' · ')}</span>` : '<span class="suave pequeno">nadie aún</span>')
+          : m.unica
           ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
               <span class="sub">${con.map((p) => esc(p.nombre)).join(' · ')} · ${esc(t.valor)}</span>` : '<span class="suave pequeno">nadie aún</span>')
           : `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('') || '<span class="suave pequeno">nadie aún</span>'}</span>`;

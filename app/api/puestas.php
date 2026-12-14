@@ -58,7 +58,7 @@ switch (metodo()) {
         $id = (int) db()->lastInsertId();
         $oro = tirar_huevo_de_oro($yo['id'], $fecha, $id);
         $r = recogida($id);
-        responder(['recogida' => $r, 'juego' => ['oro' => $oro] + juego_reaccion($yo['id'], $fecha, $antes)], 201);
+        responder(['recogida' => $r, 'juego' => ['oro' => $oro] + juego_reaccion($yo['id'], $fecha, $antes, $id)], 201);
 
     case 'PUT':
         $d = cuerpo_json();
