@@ -525,11 +525,12 @@ rect[data-accion] { cursor: pointer; }
 /* Salidas: reparto propios / recibidos */
 .origen-fila { margin-top: .7rem; }
 .origen-etq { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; margin-bottom: .25rem; }
-.origen-barra { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: #EFE9E1; }
-.origen-barra .o-prop { background: var(--c-venta); }
-.origen-barra .o-rec { background: var(--c-entrada); }
-.origen-linea { display: grid; grid-template-columns: 3.6em 1fr 3.6em; white-space: nowrap; align-items: center; gap: .5rem; font-size: .85rem; }
-.origen-linea b:last-child { text-align: right; }
+.origen-barra { flex: 1; display: flex; height: 22px; border-radius: 999px; overflow: hidden; background: #EFE9E1; }
+.origen-barra span { display: flex; align-items: center; color: #fff; font-weight: 700; font-size: .8rem; white-space: nowrap; overflow: hidden; }
+.origen-barra .o-prop { background: var(--c-venta); justify-content: flex-start; padding-left: .6rem; }
+.origen-barra .o-rec { background: var(--c-entrada); justify-content: flex-end; padding-right: .6rem; }
+.origen-barra span:empty { padding: 0; }
+.origen-linea { display: flex; align-items: center; gap: .45rem; font-size: .85rem; white-space: nowrap; }
 .origen-ley { display: flex; gap: .8rem; color: var(--tinta-suave); }
 .origen-ley i { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; vertical-align: -1px; }
 .origen-ley .o-prop { background: var(--c-venta); }
