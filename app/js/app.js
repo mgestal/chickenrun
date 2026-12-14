@@ -1826,9 +1826,20 @@ function colorCalor(t) {
     ? `hsl(212 ${Math.round(k * 80)}% ${Math.round(97 - k * 18)}%)`
     : `hsl(${Math.round(45 - k * 41)} ${Math.round(k * 90)}% ${Math.round(97 - k * 20)}%)`;
 }
-const escalaCalor = () => `linear-gradient(to right, ${[-1, -0.75, -0.5, -0.25, -0.05, 0, 0.05, 0.25, 0.5, 0.75, 1].map((x) => colorCalor(CALOR_CENTRO + x * CALOR_RANGO)).join(', ')})`;
+/**
+ * Color de la franja inferior (temperatura mínima): la misma escala que el fondo, pero lineal (para que 3° y 11° se
+ * distingan) y más intenso, para que se vea en una franja fina sobre el fondo.
+ */
+function colorFranja(t) {
+  const x = Math.max(-1, Math.min(1, (t - CALOR_CENTRO) / CALOR_RANGO));
+  const k = Math.abs(x);
+  return x < 0
+    ? `hsl(212 ${Math.round(10 + k * 80)}% ${Math.round(80 - k * 30)}%)`
+    : `hsl(${Math.round(45 - k * 41)} ${Math.round(10 + k * 80)}% ${Math.round(80 - k * 27)}%)`;
+}
+const escalaCalor = (f = colorCalor) => `linear-gradient(to right, ${[-1, -0.75, -0.5, -0.25, -0.05, 0, 0.05, 0.25, 0.5, 0.75, 1].map((x) => f(CALOR_CENTRO + x * CALOR_RANGO)).join(', ')})`;
 
-/** Calendario: cada día con tiempo se tiñe según su máxima; los datos, en una ventanita al mantener el dedo o el ratón. */
+/** Calendario: cada día con tiempo se tiñe según su máxima, con una franja abajo según su mínima; los datos, en una ventanita al mantener el dedo o el ratón. */
 async function pintarTiempo(el, desde, hasta) {
   const celdas = $$('[data-t]', el);       // antes de esperar: la vista se pinta aparte y luego se mueve a la página
   await cargarTiempo(estado.ubicacion, desde, hasta);
@@ -1837,6 +1848,7 @@ async function pintarTiempo(el, desde, hasta) {
     if (!t) return;
     b.classList.add('calor');
     b.style.setProperty('--calor', colorCalor(t.max));
+    b.style.setProperty('--franja', colorFranja(t.min));
     b.dataset.tiempo = `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)}\n☀️ ${fmtLuz(t.luz)} de luz`;
     b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${textoTiempo(t)}`);
     activarTipTiempo(b);
@@ -2084,9 +2096,12 @@ async function vistaCalendario(el) {
       </div>
     </div>
     <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados, autoconsumo y descartes)${estado.admin ? ' · 📓 notas del <a href="#diario">diario</a>' : ''}. Pulsa un día para ver, anotar o corregir sus movimientos.</p>
-    ${datos.ubicacion ? `<p class="pequeno suave ley-calor">El color de cada día es su temperatura máxima:
-        <span class="escala-calor"><span class="barra" style="background:${escalaCalor()}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span>
-        Mantén el dedo (o deja el ratón) sobre un día para ver la máxima, la mínima y las horas de luz (Open-Meteo).</p>`
+    ${datos.ubicacion ? `<div class="pequeno suave ley-calor">
+        <span class="ley-calor-fila">Fondo: temperatura <b>máxima</b>
+          <span class="escala-calor"><span class="barra" style="background:${escalaCalor()}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
+        <span class="ley-calor-fila">Franja de abajo: <b>mínima</b>
+          <span class="escala-calor"><span class="barra franja" style="background:${escalaCalor(colorFranja)}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
+        <p>Mantén el dedo (o deja el ratón) sobre un día para ver la máxima, la mínima y las horas de luz (Open-Meteo).</p></div>`
       : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
   estado.ubicacion = datos.ubicacion;
   if (datos.ubicacion) pintarTiempo(el, desde, hasta);
