@@ -3214,11 +3214,11 @@ function htmlOrigenSalidas(ventas) {
       <div class="origen-fila">
         <div class="origen-etq"><span>${esc(nombre)}</span><span class="suave pequeno">${total}</span></div>
         <div class="origen-linea">
-          ${pp && pp < ORIGEN_MIN_DENTRO ? `<b class="c-venta">${pp} %</b>` : ''}
+          <b class="c-venta">${pp && pp < ORIGEN_MIN_DENTRO ? `${pp} %` : ''}</b>
           <div class="origen-barra" role="img" aria-label="${esc(tit)}" title="${esc(tit)}">
             ${pp ? `<span class="o-prop" style="width:${pp}%">${pp >= ORIGEN_MIN_DENTRO ? `${pp} %` : ''}</span>` : ''}${pr ? `<span class="o-rec" style="width:${pr}%">${pr >= ORIGEN_MIN_DENTRO ? `${pr} %` : ''}</span>` : ''}
           </div>
-          ${pr && pr < ORIGEN_MIN_DENTRO ? `<b class="c-entrada">${pr} %</b>` : ''}
+          <b class="c-entrada">${pr && pr < ORIGEN_MIN_DENTRO ? `${pr} %` : ''}</b>
         </div>
       </div>`;
   };
