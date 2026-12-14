@@ -194,6 +194,16 @@ const FRESCURA_PRONTO = 22;
 const FRESCURA_PASADO = 29;
 const FRESCURA_LIMITES = [3, 9, 21, 28];   // último día de cada grado (el quinto, pasados, es el resto)
 
+/** Edad media (días, un decimal) de un reparto [edad => huevos]; null si está vacío. */
+function edad_media(array $edades): ?float
+{
+    $n = array_sum($edades);
+    if (!$n) return null;
+    $t = 0;
+    foreach ($edades as $e => $q) $t += $e * $q;
+    return round($t / $n, 1);
+}
+
 /** Índice del grado de frescura (0 recién puestos … 4 pasados) de un huevo de $edad días. */
 function grado_frescura(int $edad): int
 {

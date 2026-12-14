@@ -92,7 +92,8 @@ switch (metodo()) {
             $n = (int) $v['huevos'];
             $t = $sim['salidas'][(int) $v['id']] ?? ['propios' => $n, 'recibidos' => 0];
             return $v + ['huevos_propios' => (int) $t['propios'], 'huevos_recibidos' => (int) $t['recibidos'],
-                         'lotes' => (object) ($sim['fechas'][(int) $v['id']] ?? [])];
+                         'lotes' => (object) ($sim['fechas'][(int) $v['id']] ?? []),
+                         'edad_media' => edad_media($sim['edades'][(int) $v['id']] ?? [])];
         }, $st->fetchAll()));
 
     case 'POST':

@@ -272,6 +272,9 @@ tfoot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--borde
 small.var { font-size: .72rem; font-weight: 600; white-space: nowrap; }
 small.var.suave { color: var(--tinta-suave); }
 .comparado { margin: -.5rem 0 .6rem; }
+.cmp-media { color: var(--tinta-suave); }
+.cmp-media .positivo, .cmp-media .negativo { font-weight: 700; }
+.chip-fr .fr-media { color: var(--tinta-suave); }
 .cifra .var-linea { margin-top: .25rem; }
 .cifra .min-docenas { margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed var(--borde); }
 .frescura-media { margin: .2rem 0 .5rem; }

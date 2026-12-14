@@ -1556,9 +1556,11 @@ const frescuraSalida = (v) => {
   if (v.descarte || !lotes.length) return null;
   const desde = lotes.map((l) => l[0]).sort()[0];
   const edad = edadHuevo(desde, v.fecha);
-  return { desde, edad, ...FRESCURA.find((g) => edad <= g.hasta) };
+  return { desde, edad, media: v.edad_media ?? null, ...FRESCURA.find((g) => edad <= g.hasta) };
 };
-const chipFrescura = (fr, conEdad = true) => (fr ? `<span class="chip-fr ${fr.clase}" title="El huevo más antiguo tenía ${edadTxt(fr.edad)} al salir">${fr.txt}${conEdad ? ` · ${edadTxt(fr.edad)}` : ''}</span>` : '');
+const diasDec = (n) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${n === 1 ? 'día' : 'días'}`;
+const chipFrescura = (fr, conEdad = true) => (fr ? `<span class="chip-fr ${fr.clase}" title="El huevo más antiguo tenía ${edadTxt(fr.edad)} al salir${fr.media !== null ? `; de media, ${diasDec(fr.media)}` : ''}">${fr.txt}${conEdad
+  ? ` · ${edadTxt(fr.edad)}${fr.media !== null && fr.media !== fr.edad ? ` <span class="fr-media">(media ${diasDec(fr.media)})</span>` : ''}` : ''}</span>` : '');
 /** Línea de la ventana de una salida: de qué días eran sus huevos (por origen) y cómo de frescos estaban al salir. */
 const lineaLotesSalida = (v) => {
   const fr = frescuraSalida(v);
@@ -1567,7 +1569,7 @@ const lineaLotesSalida = (v) => {
   const rango = ([a, b]) => (a === b ? `el ${dm(a)}` : `del ${dm(a)} al ${dm(b)}`);
   const partes = [['propios', 'puestos'], ['recibidos', 'recibidos']].filter(([o]) => v.lotes[o])
     .map(([o, t]) => `${t} ${rango(v.lotes[o])}`);
-  return `<p class="pequeno linea-lotes">🥚 Huevos ${partes.join(' y ')} · el más antiguo tenía <b>${edadTxt(fr.edad)}</b> al salir ${chipFrescura(fr, false)}</p>`;
+  return `<p class="pequeno linea-lotes">🥚 Huevos ${partes.join(' y ')} · el más antiguo tenía <b>${edadTxt(fr.edad)}</b> al salir${fr.media !== null && fr.media !== fr.edad ? ` y la media era de <b>${diasDec(fr.media)}</b>` : ''} ${chipFrescura(fr, false)}</p>`;
 };
 
 async function abrirStock() {
@@ -2204,14 +2206,14 @@ const fechaTabla = (f) => (f ? deIso(f).toLocaleDateString('es-ES', { day: 'nume
 const cadaDias = (d) => (d === null || d === undefined ? '—' : `${d.toLocaleString('es-ES', { maximumFractionDigits: 1 })} d`);
 
 /** Informes: frescura de lo entregado (ventas, regalos y autoconsumo) por grado y por comprador. */
-function htmlFrescuraInforme(fr, frAnt, varPct) {
+function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
   if (!fr?.huevos) return `<section class="tarjeta bloque"><h2>🥚 Frescura de lo entregado</h2><p class="vacio">Sin entregas en este periodo.</p></section>`;
   const pct = (n) => Math.round(n / fr.huevos * 100);
   const dec = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
   const viejos = fr.grados[3] + fr.grados[4];
   return `<section class="tarjeta bloque">
       <h2>🥚 Frescura de lo entregado</h2>
-      <p class="frescura-media">Edad media al salir: <b>${dec(fr.edad_media)} días</b> ${frAnt?.edad_media != null ? varPct(fr.edad_media, frAnt.edad_media, -1, (x) => `${dec(x)} días`) : ''}
+      <p class="frescura-media">Edad media al salir: <b>${dec(fr.edad_media)} días</b> ${frAnt?.edad_media != null ? `<small>${cmpMedia(fr.edad_media, frAnt.edad_media, (x) => `${dec(x)} días`)}</small>` : ''}
         <span class="suave pequeno">· ${huevosTxt(fr.huevos)} vendidos, regalados o para casa</span></p>
       <div class="barra-frescura" role="img" aria-label="${FRESCURA.map((g, i) => `${g.txt}: ${pct(fr.grados[i])} %`).join(', ')}">
         ${FRESCURA.map((g, i) => (fr.grados[i] ? `<span class="${g.clase}" style="flex:${fr.grados[i]}" title="${g.txt}: ${huevosTxt(fr.grados[i])}"></span>` : '')).join('')}
@@ -2232,7 +2234,9 @@ function htmlFrescuraInforme(fr, frAnt, varPct) {
 
 /**
  * Periodo con el que comparar un informe: si son meses completos, los mismos meses justo antes; si no, los mismos
- * días justo antes. Si el periodo llega más allá de hoy, se compara el mismo tramo (hasta el mismo día). null si empieza después de hoy.
+ * días justo antes. Si el periodo llega más allá de hoy, los totales se comparan con el mismo tramo (hasta el mismo día)
+ * y las medias (coste por docena, edad media…) con el periodo anterior completo: {desde, hasta, txt, tramo, completo}.
+ * null si empieza después de hoy.
  */
 function periodoAnterior(desde, hasta) {
   const fin = hasta > hoy() ? hoy() : hasta;
@@ -2245,31 +2249,49 @@ function periodoAnterior(desde, hasta) {
     const mesFin = sumarMeses(inicioMes(fin), -n);
     const pHasta = fin === finMes(fin) ? finMes(mesFin)
       : mesFin.slice(0, 8) + String(Math.min(Number(fin.slice(8)), Number(finMes(mesFin).slice(8)))).padStart(2, '0');
-    const txt = pHasta === finMes(pHasta) ? (n === 1 ? nombreMes(pDesde) : `${nombreMes(pDesde)} – ${nombreMes(pHasta)}`) : `${corto(pDesde)} – ${corto(pHasta)}`;
-    return { desde: pDesde, hasta: pHasta, txt, tramo: fin !== hasta };
+    const meses = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? nombreMes(a) : `${nombreMes(a)} – ${nombreMes(b)}`);
+    const txt = pHasta === finMes(pHasta) ? meses(pDesde, pHasta) : `${corto(pDesde)} – ${corto(pHasta)}`;
+    const cHasta = finMes(sumarMeses(inicioMes(hasta), -n));
+    return { desde: pDesde, hasta: pHasta, txt, tramo: fin !== hasta, completo: { desde: pDesde, hasta: cHasta, txt: meses(pDesde, cHasta) } };
   }
   const largo = diasEntre(desde, hasta) + 1;
   const pDesde = sumarDias(desde, -largo);
   const pHasta = sumarDias(fin, -largo);
-  return { desde: pDesde, hasta: pHasta, txt: `${corto(pDesde)} – ${corto(pHasta)}`, tramo: fin !== hasta };
+  const cHasta = sumarDias(hasta, -largo);
+  return { desde: pDesde, hasta: pHasta, txt: `${corto(pDesde)} – ${corto(pHasta)}`, tramo: fin !== hasta,
+    completo: { desde: pDesde, hasta: cHasta, txt: `${corto(pDesde)} – ${corto(cHasta)}` } };
 }
 
 async function vistaInformes(el) {
   const f = estado.filtroInformes ??= filtroInicial();
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
   const ant = periodoAnterior(f.desde, f.hasta);
-  const [comp, gas, bal, balAnt] = await Promise.all([
+  const balDe = (p) => api(`informes.php?tipo=balance&desde=${p.desde}&hasta=${p.hasta}`).catch(() => null);
+  const [comp, gas, bal, balAnt, balCompleto] = await Promise.all([
     api(`informes.php?tipo=compradores&${q}`),
     api(`informes.php?tipo=gastos&${q}`),
     api(`informes.php?tipo=balance&${q}`),
-    ant ? api(`informes.php?tipo=balance&desde=${ant.desde}&hasta=${ant.hasta}`).catch(() => null) : null,
+    ant ? balDe(ant) : null,
+    ant?.tramo ? balDe(ant.completo) : null,
   ]);
   // Comparación con el periodo anterior: variación en % (huevos, ingresos, gastos) o en euros (balances, costes por docena).
   // bueno: 1 si subir es bueno (verde), -1 si es malo (rojo), 0 neutro.
   // Sin ningún movimiento en el periodo anterior (p. ej., antes de empezar a apuntar) no se compara.
-  const A = balAnt && (balAnt.puestos || balAnt.recibidos || balAnt.vendidos || balAnt.regalados || balAnt.autoconsumo
-    || balAnt.descartados || balAnt.gastos_cent || balAnt.coste_cent) ? balAnt : null;
-  const antTxt = ant ? `${ant.txt}${ant.tramo ? ' (mismo tramo)' : ''}` : '';
+  // A: para los totales (mismo tramo si el periodo está en curso). B: para las medias (el periodo anterior completo).
+  const conDatos = (b) => (b && (b.puestos || b.recibidos || b.vendidos || b.regalados || b.autoconsumo
+    || b.descartados || b.gastos_cent || b.coste_cent) ? b : null);
+  const A = conDatos(balAnt);
+  const B = ant?.tramo ? conDatos(balCompleto) : A;
+  const antTxt = ant ? ant.txt : '';
+  const bTxt = ant ? (ant.tramo ? ant.completo.txt : ant.txt) : '';
+  const mayus = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  // Medias: la cifra del periodo anterior completo y si ahora es mejor o peor (menos es mejor).
+  const cmpMedia = (act, prev, fmtPrev) => {
+    if (!B || prev === null || prev === undefined) return '';
+    const juicio = act === null || act === undefined ? ''
+      : act < prev ? ' · <span class="positivo">mejor</span>' : act > prev ? ' · <span class="negativo">peor</span>' : ' · igual';
+    return `<span class="cmp-media">${esc(mayus(bTxt))}: ${fmtPrev(prev)}${juicio}</span>`;
+  };
   const claseVar = (d, bueno) => (!d || !bueno ? 'suave' : (d > 0) === (bueno > 0) ? 'positivo' : 'negativo');
   const flecha = (d) => (d > 0 ? '▲' : d < 0 ? '▼' : '=');
   const varPct = (act, prev, bueno = 0, fmt = fmtNum) => {
@@ -2304,8 +2326,13 @@ async function vistaInformes(el) {
   const minDoc = pm ? Math.ceil(bal.coste_cent / pm) : null;
   const dec = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
   const vendDoc = so.vendidos.propios / 12;
-  const varCard = (act, prev) => (A && act !== null && prev !== null && prev !== undefined
-    ? `<div class="det var-linea">${varEur(act, prev, -1)} <span class="suave">vs anterior</span></div>` : '');
+  const varCard = (act, prev, fmtPrev = euros) => {
+    const c = cmpMedia(act, prev, fmtPrev);
+    return c ? `<div class="det var-linea">${c}</div>` : '';
+  };
+  const perdidaTxt = (c) => (c > 0 ? `pérdida de ${euros(c)}` : c < 0 ? `beneficio de ${euros(-c)}` : euros(0));
+  const autoTxt = (c) => (c > 0 ? euros(c) : 'gratis');
+  const costeAutoB = B ? costeAuto(B) : null;
   const lineaHuevos = (txt, n, cls = '', extra = '', por = null, v = '') =>
     `<div class="linea ${extra}"><span>${txt}${por && n ? ` <small class="suave">${desglose(por)}</small>` : ''}</span>${conVar(`<b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b>`, v)}</div>`;
   // Desglose por origen (solo si en el periodo hay algo recibido).
@@ -2359,7 +2386,8 @@ async function vistaInformes(el) {
       <div class="balance-resumen">${hayConsumo
         ? `<span>💶 Caja <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, A?.balance_cent, 1)}</span><span>📦 Según consumo <b class="${claseSigno(balConsumo)}">${firmado(balConsumo)}</b> ${varEur(balConsumo, balConsumoAnt, 1)}</span>`
         : `<span>💶 Balance <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, A?.balance_cent, 1)}</span>`}</div>
-      ${A ? `<p class="pequeno suave comparado">▲▼ Comparado con <b>${esc(antTxt)}</b>. Pasa el dedo o el ratón por encima para ver la cifra de entonces.</p>` : ''}
+      ${A || B ? `<p class="pequeno suave comparado">${A ? `▲▼ Totales comparados con <b>${esc(antTxt)}</b>${ant.tramo ? ' (el mismo tramo, porque el periodo está en curso)' : ''}; pasa el dedo o el ratón por encima para ver la cifra de entonces.` : ''}
+        ${B ? ` Los costes por docena y las medias, con <b>${esc(bTxt)}</b>${ant.tramo ? ' completo' : ''}.` : ''}</p>` : ''}
       <div class="balance">
         <div class="grupo">Entradas de huevos</div>
         ${lineaHuevos('↑ Puestos', bal.puestos, 'c-puesta', '', null, varPct(bal.puestos, A?.puestos, 1))}
@@ -2385,17 +2413,17 @@ async function vistaInformes(el) {
         <div class="tarjeta cifra"><div class="etq">Costes producción</div>
           <div class="val negativo">${bal.coste_docena_cent === null ? '—' : euros(bal.coste_docena_cent)}</div>
           <div class="det">${euros(bal.coste_cent)} ÷ ${dz} puestas · venta mínima sin pérdidas</div>
-          ${varCard(bal.coste_docena_cent, A?.coste_docena_cent)}</div>
+          ${varCard(bal.coste_docena_cent, B?.coste_docena_cent)}</div>
         <div class="tarjeta cifra"><div class="etq">${bal.coste_neto_docena_cent === null || bal.coste_neto_docena_cent > 0 ? 'Pérdida por docena' : 'Beneficio por docena'}</div>
           <div class="val ${bal.coste_neto_docena_cent > 0 ? 'negativo' : 'positivo'}">${bal.coste_neto_docena_cent === null ? '—' : euros(Math.abs(bal.coste_neto_docena_cent))}</div>
           <div class="det">(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div>
-          ${varCard(bal.coste_neto_docena_cent, A?.coste_neto_docena_cent)}
+          ${varCard(bal.coste_neto_docena_cent, B?.coste_neto_docena_cent, perdidaTxt)}
           <div class="det min-docenas">${minDoc === null ? 'Sin ventas en el periodo: no hay precio medio para calcular cuánto vender.'
             : `Para no perder: <b>${fmtNum(minDoc)} doc.</b> a ${euros(pm)} (precio medio). Vendidas: ${dec(vendDoc)} doc.${minDoc > bal.puestos / 12 ? ` ⚠️ Son más de las puestas (${dz})` : ''}`}</div></div>
         <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
           <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
-          ${A ? varCard(costeConsumido, costeAuto(A)) : ''}</div>
+          ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}</div>
       </div>
       <ul class="explica pequeno">
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(bal.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
@@ -2405,7 +2433,7 @@ async function vistaInformes(el) {
       </ul>`}
     </section>
 
-    ${htmlFrescuraInforme(bal.frescura, A?.frescura, varPct)}
+    ${htmlFrescuraInforme(bal.frescura, B?.frescura, cmpMedia)}
 
     <section class="tarjeta bloque">
       <h2>Por comprador</h2>
