@@ -657,6 +657,11 @@ dialog.stock-graf:not([open]) { display: none; }
 .fr-fresco { --fr: #A39A2E; }
 .fr-pronto { --fr: #E8890C; }
 .fr-pasado { --fr: #C0392B; }
+.chip-fr { display: flex; align-items: center; gap: .3rem; width: fit-content; margin-top: .2rem; padding: .05rem .5rem .05rem .35rem;
+  border-radius: 999px; font-size: .78rem; line-height: 1.5; background: color-mix(in srgb, var(--fr) 12%, white); color: var(--tinta); white-space: nowrap; }
+.chip-fr::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--fr); }
+.linea-lotes { margin: -.2rem 0 .2rem; color: var(--tinta-suave); }
+.linea-lotes .chip-fr { display: inline-flex; margin: 0 0 0 .2rem; }
 .huevera-tapa .fr-franja { position: absolute; left: 10px; right: 10px; bottom: -1px; height: 5px; border-radius: 0 0 6px 6px; background: var(--fr); z-index: 2; }
 .sg-bloque.recibidos .huevera-tapa .fr-franja { left: 6px; right: 6px; height: 4px; }
 .sg-fresc { font-size: .74rem; font-weight: 700; color: var(--fr); padding: 0 .3rem; font-variant-numeric: tabular-nums; }

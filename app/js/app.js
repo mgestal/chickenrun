@@ -885,6 +885,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
       </div>
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : ini?.huevos ?? 12)}</label>
       ${campoOrigen(origenIni)}
+      ${v ? lineaLotesSalida(v) : ''}
       <label data-precio>Precio <select name="precio">${opcionesPrecioSalida(precioIni, tipo === 'regalo')}</select></label>
       <input type="checkbox" name="gratis" hidden ${tipo === 'regalo' ? 'checked' : ''}>
       <label>Observaciones
@@ -1378,6 +1379,7 @@ function filaVenta(v) {
       <div class="princ">
         <strong>${v.descarte ? `🗑️ Descarte · ${esc(motivoDescarte(v.motivo))}` : esc(v.comprador)}</strong>
         <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${v.origen === 'recibidos' ? ' · 🔵 recibidos' : ''}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
+        ${chipFrescura(frescuraSalida(v))}
       </div>
       <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>
     </li>`;
@@ -1545,6 +1547,28 @@ const FRESCURA = [
 const edadHuevo = (f, ref = hoy()) => Math.max(0, Math.round((deIso(ref) - deIso(f)) / 864e5));
 const gradoFrescura = (f, ref) => { const e = edadHuevo(f, ref); return FRESCURA.find((g) => e <= g.hasta); };
 const edadTxt = (e) => (e === 0 ? 'de hoy' : e === 1 ? '1 día' : `${e} días`);
+/**
+ * Frescura de una salida el día que salió, según el huevo más antiguo que se llevó (v.lotes: {origen: [desde, hasta]},
+ * reconstruido por el servidor con la simulación del stock). null en descartes o si no hay datos.
+ */
+const frescuraSalida = (v) => {
+  const lotes = Object.values(v.lotes ?? {});
+  if (v.descarte || !lotes.length) return null;
+  const desde = lotes.map((l) => l[0]).sort()[0];
+  const edad = edadHuevo(desde, v.fecha);
+  return { desde, edad, ...FRESCURA.find((g) => edad <= g.hasta) };
+};
+const chipFrescura = (fr, conEdad = true) => (fr ? `<span class="chip-fr ${fr.clase}" title="El huevo más antiguo tenía ${edadTxt(fr.edad)} al salir">${fr.txt}${conEdad ? ` · ${edadTxt(fr.edad)}` : ''}</span>` : '');
+/** Línea de la ventana de una salida: de qué días eran sus huevos (por origen) y cómo de frescos estaban al salir. */
+const lineaLotesSalida = (v) => {
+  const fr = frescuraSalida(v);
+  if (!fr) return '';
+  const dm = (f) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const rango = ([a, b]) => (a === b ? `el ${dm(a)}` : `del ${dm(a)} al ${dm(b)}`);
+  const partes = [['propios', 'puestos'], ['recibidos', 'recibidos']].filter(([o]) => v.lotes[o])
+    .map(([o, t]) => `${t} ${rango(v.lotes[o])}`);
+  return `<p class="pequeno linea-lotes">🥚 Huevos ${partes.join(' y ')} · el más antiguo tenía <b>${edadTxt(fr.edad)}</b> al salir ${chipFrescura(fr, false)}</p>`;
+};
 
 async function abrirStock() {
   const r = await api('informes.php?tipo=stock');
