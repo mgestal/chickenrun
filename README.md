@@ -40,7 +40,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 ### 📅 Calendario
 - Vista mensual o semanal con, para cada día, los huevos puestos (↑), recibidos (→) y salidos (←).
 - Mapa de calor de la puesta, de toda la familia o de una persona.
-- Si se indica la ubicación del gallinero, muestra la temperatura y las horas de luz de cada día (datos de [Open-Meteo](https://open-meteo.com/)).
+- Si se indica la ubicación del gallinero, cada día se colorea como un mapa de calor según su temperatura máxima, y al mantener el dedo (o el ratón) sobre él se ven la máxima, la mínima y las horas de luz (datos de [Open-Meteo](https://open-meteo.com/)).
 - Al pulsar un día se ve todo lo anotado y se puede añadir o corregir.
 
 ### 📦 Salidas: ventas, regalos, autoconsumo y descartes

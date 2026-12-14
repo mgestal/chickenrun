@@ -484,6 +484,15 @@ rect[data-accion] { cursor: pointer; }
 #mapa-calor select { width: auto; min-height: 36px; padding: .2rem .5rem; }
 
 /* ---------- Tiempo en el calendario ---------- */
+.dia.calor { background: var(--calor); border-color: color-mix(in srgb, var(--calor) 75%, #8a7a66); }
+.cal .dia { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.tip-tiempo { position: fixed; z-index: 1000; display: grid; gap: .1rem; max-width: 260px; padding: .45rem .65rem; border-radius: 8px;
+  background: var(--tinta); color: #fff; font-size: .82rem; line-height: 1.35; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); pointer-events: none; }
+.tip-tiempo b { font-weight: 700; }
+.ley-calor { line-height: 1.6; }
+.escala-calor { display: inline-grid; vertical-align: middle; width: 9rem; margin: 0 .3rem; }
+.escala-calor .barra { height: 10px; border-radius: 5px; border: 1px solid var(--borde); }
+.escala-calor .marcas { display: flex; justify-content: space-between; font-size: .68rem; line-height: 1.1; }
 .dia .t { font-size: .56rem; color: var(--tinta-suave); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dia .t:empty { display: none; }
 .cal.mes .dia .t { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; line-height: 1.05; }
