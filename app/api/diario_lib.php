@@ -3,11 +3,67 @@
 // calculan al leer a partir de sus datos (así siempre cuadran si se corrigen):
 //   - altas y bajas de gallinas (tabla gallinas);
 //   - apertura de sacos de las categorías que se reparten (gastos.apertura): pienso, saneamiento…
-//   - descartes de huevos (ventas al comprador interno de descartes).
+//   - descartes de huevos (ventas al comprador interno de descartes);
+//   - cierre de cada mes terminado, el último día: huevos recogidos (en total y por persona), docenas vendidas e
+//     ingresos (propios + recibidos) y gastos (según consumo y totales de caja).
 declare(strict_types=1);
 require_once __DIR__ . '/gallinas_lib.php';
+require_once __DIR__ . '/sacos_lib.php';
+require_once __DIR__ . '/stock_lib.php';
 
-/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | saco | descarte. */
+/**
+ * Cierres de los meses terminados (antes de hoy) cuyo último día cae en [desde, hasta] y que tienen algún movimiento:
+ * [{tipo: 'mes', fecha (último día), mes (AAAA-MM), huevos, personas: [{nombre, emoji, huevos}] (null = sin autor),
+ *   vendidos: {propios, recibidos}, ingresos_cent: {propios, recibidos}, gastos_cent (caja), coste_cent (según consumo)}].
+ */
+function diario_cierres(string $desde, string $hasta): array
+{
+    $hoy = date('Y-m-d');
+    $meses = [];
+    for ($m = substr($desde, 0, 7) . '-01'; $m <= $hasta; $m = date('Y-m-01', strtotime("$m +1 month"))) {
+        $fin = date('Y-m-t', strtotime($m));
+        if ($fin >= $desde && $fin <= $hasta && $fin < $hoy) $meses[] = [$m, $fin];
+    }
+    if (!$meses) return [];
+    $q = function (string $sql, array $args): array {
+        $st = db()->prepare($sql);
+        $st->execute($args);
+        return $st->fetchAll();
+    };
+    $sim = null;
+    $out = [];
+    foreach ($meses as [$ini, $fin]) {
+        $personas = $q('SELECT u.nombre, u.emoji, SUM(p.huevos) AS huevos FROM puestas p LEFT JOIN usuarios u ON u.id = p.usuario_id
+                        WHERE p.fecha BETWEEN ? AND ? GROUP BY p.usuario_id ORDER BY huevos DESC, u.nombre IS NULL, u.nombre', [$ini, $fin]);
+        $ventas = $q('SELECT v.id, v.huevos, v.total_cent FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                      WHERE c.autoconsumo = 0 AND c.descarte = 0 AND v.gratis = 0 AND v.fecha BETWEEN ? AND ?', [$ini, $fin]);
+        $gastos = (int) ($q('SELECT COALESCE(SUM(importe_cent), 0) AS t FROM gastos WHERE fecha BETWEEN ? AND ?', [$ini, $fin])[0]['t']);
+        if (!$personas && !$ventas && !$gastos) continue;
+        $sim ??= stock_simular(end($meses)[1]);   // de qué origen salió cada venta (una simulación para todos los meses)
+        $vend = ['propios' => 0, 'recibidos' => 0];
+        $ingF = ['propios' => 0.0, 'recibidos' => 0.0];
+        foreach ($ventas as $v) {
+            $n = (int) $v['huevos'];
+            $t = $sim['salidas'][(int) $v['id']] ?? ['propios' => $n, 'recibidos' => 0];
+            foreach ($t as $o => $h) {
+                $vend[$o] += $h;
+                if ($n) $ingF[$o] += (int) $v['total_cent'] * $h / $n;
+            }
+        }
+        $ingP = (int) round($ingF['propios']);
+        $ingT = (int) array_sum(array_column($ventas, 'total_cent'));
+        $comprasSacos = (int) ($q('SELECT COALESCE(SUM(g.importe_cent), 0) AS t FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                                   WHERE c.sacos = 1 AND g.fecha BETWEEN ? AND ?', [$ini, $fin])[0]['t']);
+        $out[] = ['tipo' => 'mes', 'orden' => 3, 'clave' => 0, 'fecha' => $fin, 'mes' => substr($ini, 0, 7),
+                  'huevos' => (int) array_sum(array_column($personas, 'huevos')),
+                  'personas' => array_map(fn($x) => ['nombre' => $x['nombre'], 'emoji' => $x['emoji'], 'huevos' => (int) $x['huevos']], $personas),
+                  'vendidos' => $vend, 'ingresos_cent' => ['propios' => $ingP, 'recibidos' => $ingT - $ingP],
+                  'gastos_cent' => $gastos, 'coste_cent' => $gastos - $comprasSacos + coste_repartido($ini, $fin)];
+    }
+    return $out;
+}
+
+/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | saco | descarte | mes. */
 function diario_entradas(string $desde, string $hasta): array
 {
     $out = [];
@@ -35,6 +91,7 @@ function diario_entradas(string $desde, string $hasta): array
         $out[] = ['tipo' => 'descarte', 'orden' => 1, 'clave' => (int) $v['id'], 'fecha' => $v['fecha'],
                   'motivo_txt' => MOTIVOS_DESCARTE[$v['motivo']] ?? $v['motivo'], 'venta' => $v];
     }
+    array_push($out, ...diario_cierres($desde, $hasta));
     usort($out, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: ($a['orden'] <=> $b['orden']) ?: ($a['clave'] <=> $b['clave']));
     return $out;
 }

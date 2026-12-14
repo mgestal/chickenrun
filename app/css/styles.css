@@ -753,6 +753,8 @@ dialog.stock-graf:not([open]) { display: none; }
 .l-fecha { padding: 0 .55rem 0 .4rem; text-align: right; font-size: .8rem; font-weight: 700; color: #B0413E; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .l-texto { padding: 0 .8rem 0 .7rem; color: #1F3A68; overflow-wrap: anywhere; }
 .lin.gallinas .l-texto, .lin.saco .l-texto { color: #4E5D73; font-style: italic; }
+.lin.mes .l-texto { color: #1F3A68; font-weight: 600; }
+.lin.mes.sigue .l-texto { font-weight: 400; padding-left: 1.4rem; }
 .l-autor { font-size: .8rem; font-style: normal; }
 @media (max-width: 420px) { .libreta { --margen: 3.9rem; } .l-fecha { font-size: .72rem; padding-right: .4rem; } .l-texto { font-size: .95rem; } }
 

@@ -1289,8 +1289,23 @@ function htmlGallinas(g) {
 
 // ---------------------------------------------------------------- Diario del gallinero (solo administradores)
 /** Texto de una entrada del diario: nota a mano o automática (gallinas, sacos abiertos). */
+/** Las líneas del cierre de mes en el diario (la primera es también su texto corto, p. ej. en el calendario). */
+function lineasCierre(e) {
+  const mes = nombreMes(e.mes + '-01').split(' ')[0];
+  const doc = (h) => `${docenas(h)}`;
+  const v = e.vendidos, i = e.ingresos_cent;
+  const personas = e.personas.map((p) => `${p.nombre ? `${p.emoji} ${p.nombre}` : 'sin autor'} ${fmtNum(p.huevos)}`).join(' · ');
+  return [
+    `📊 Cierre de ${mes}: ${huevosTxt(e.huevos)} recogidos${e.huevos >= 12 ? ` (${doc(e.huevos)})` : ''}`,
+    ...(personas ? [`👥 ${personas}`] : []),
+    `💶 Vendidas ${doc(v.propios + v.recibidos)} (${doc(v.propios)} propias + ${doc(v.recibidos)} recibidas) · ingresado ${euros(i.propios + i.recibidos)} (${euros(i.propios)} propios + ${euros(i.recibidos)} recibidos)`,
+    `🧾 Gastos: ${euros(e.coste_cent)} según consumo · ${euros(e.gastos_cent)} en total`,
+  ];
+}
+
 function textoDiario(e) {
   if (e.tipo === 'nota') return e.texto;
+  if (e.tipo === 'mes') return lineasCierre(e)[0];
   if (e.tipo === 'gallinas') {
     const m = e.mov;
     const n = Math.abs(m.cantidad);
@@ -1313,6 +1328,7 @@ function abrirEntradaDiario(e) {
   if (e.tipo === 'nota') return dialogoNota(e);
   if (e.tipo === 'gallinas') return dialogoGallinas(e.mov);
   if (e.tipo === 'descarte') return dialogoVenta(e.venta);
+  if (e.tipo === 'mes') return abrirResumen(e.mes);
   return dialogoGasto(e.gasto);
 }
 
@@ -1353,20 +1369,23 @@ async function vistaDiario(el) {
   estado.cache.diario = r.entradas;
   const titulo = nombreMes(mes);
   let anterior = null;
-  const lineas = r.entradas.map((e, i) => {
-    const fecha = e.fecha !== anterior ? deIso(e.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }) : '';
-    anterior = e.fecha;
-    return `
-      <li class="lin pulsable ${e.tipo}" data-accion="diario-entrada" data-id="${i}" tabindex="0" role="button">
+  const lineas = r.entradas.flatMap((e, i) => {
+    const textos = e.tipo === 'mes' ? lineasCierre(e) : [textoDiario(e)];
+    return textos.map((t, k) => {
+      const fecha = e.fecha !== anterior ? deIso(e.fecha).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }) : '';
+      anterior = e.fecha;
+      return `
+      <li class="lin pulsable ${e.tipo}${k ? ' sigue' : ''}" data-accion="diario-entrada" data-id="${i}" tabindex="${k ? -1 : 0}" role="button">
         <span class="l-fecha">${esc(fecha)}</span>
-        <span class="l-texto">${esc(textoDiario(e))}${e.tipo === 'nota' && e.autor ? ` <small class="l-autor">${esc(e.autor_emoji)}</small>` : ''}</span>
+        <span class="l-texto">${esc(t)}${e.tipo === 'nota' && e.autor ? ` <small class="l-autor">${esc(e.autor_emoji)}</small>` : ''}</span>
       </li>`;
+    });
   });
   if (!lineas.length) lineas.push('<li class="lin"><span class="l-fecha"></span><span class="l-texto suave">Nada apuntado este mes.</span></li>');
   const vacias = Math.max(3, 16 - lineas.length);
   el.innerHTML = `
     <div class="cabecera-bloque">
-      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren y los huevos descartados se apuntan solos.</p>
+      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren, los huevos descartados y el cierre de cada mes se apuntan solos.</p>
       <button class="btn btn-primario" data-accion="nueva-nota">+ Anotar</button>
     </div>
     <article class="libreta">
@@ -1377,7 +1396,7 @@ async function vistaDiario(el) {
       </header>
       <ol class="libreta-hoja">${lineas.join('')}${'<li class="lin vacia" aria-hidden="true"></li>'.repeat(vacias)}</ol>
     </article>
-    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja, el saco o el descarte). También se anota desde el calendario.</p>`;
+    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja, el saco o el descarte); el cierre del mes abre su resumen. También se anota desde el calendario.</p>`;
 }
 
 // ======================================================================

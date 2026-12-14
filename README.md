@@ -61,7 +61,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
-- Se apuntan solas las altas y bajas de gallinas, los descartes de huevos y la apertura de sacos (pienso, saneamiento del gallinero).
+- Se apuntan solas las altas y bajas de gallinas, los descartes de huevos, la apertura de sacos (pienso, saneamiento del gallinero) y, al terminar cada mes, su cierre: huevos recogidos (en total y por persona), docenas vendidas y dinero ingresado (propios + recibidos) y gastos (según consumo y totales).
 
 ### 📊 Informes (administradores)
 - **Balance** del periodo: huevos que entran y salen, ingresos, gastos y resultado.
