@@ -985,15 +985,34 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
 function textoPrevision(pd, huevos, antes, nAntes) {
   if (huevos <= 0) return '';
   const r = pd.ritmo;
-  const libres = pd.stock - antes;
-  const previos = nAntes ? ` contando ${nAntes === 1 ? 'el encargo anterior' : `los ${nAntes} encargos anteriores`} (${huevosTxt(antes)})` : '';
-  if (libres >= huevos) return `✅ Hay huevos ahora mismo${previos}: hay ${huevosTxt(pd.stock)} en stock.`;
-  const faltan = huevos - libres;                 // lo que tiene que entrar para cubrir los anteriores y este
-  const ritmo = `en las últimas ${r.dias / 7} semanas entraron ${fmtNum(r.entran)} huevos/día y salieron ${fmtNum(r.salen)} sin contar encargos`;
-  if (!(r.neto > 0)) return `⚠️ Faltan ${huevosTxt(faltan)}${previos}, y no se puede prever cuándo: ${ritmo}.`;
-  const dias = Math.max(1, Math.ceil(faltan / r.neto));
-  const f = sumarDias(hoy(), dias);
-  return `📅 Faltan ${huevosTxt(faltan)}${previos}. Habría huevos hacia el <b>${esc(fmtFecha(f))}</b> (${dias === 1 ? 'mañana' : `en ${dias} días`}): ${ritmo}.`;
+  const stock = Math.max(0, pd.stock);
+  const solo = huevos - stock;                    // lo que falta para este encargo, sin contar los anteriores
+  const total = huevos + antes - stock;           // lo que falta para los anteriores y este
+  const previos = nAntes ? `${nAntes === 1 ? 'el encargo anterior' : `los ${nAntes} encargos anteriores`} (${huevosTxt(antes)})` : '';
+  if (total <= 0) return `✅ Hay huevos ahora mismo${previos ? `, contando ${previos}` : ''}: hay ${huevosTxt(pd.stock)} en stock.`;
+  const semanas = r.dias % 7 ? `los últimos ${r.dias} días` : `las últimas ${r.dias / 7} semanas`;
+  const dias = (falta, ritmo) => Math.max(1, Math.ceil(falta / ritmo));
+  const enDias = (d) => d === 1 ? 'mañana' : `en ${d} días`;
+  const hacia = (d) => esc(fmtFecha(sumarDias(hoy(), d)));
+  if (!(r.puestas > 0)) {
+    return `⚠️ Faltan ${huevosTxt(solo > 0 ? solo : total)}${solo > 0 || !previos ? '' : ` contando ${previos}`}, y no se puede prever cuándo: en ${semanas} no hubo puestas.`;
+  }
+  const ritmo = `las puestas de ${semanas} (${fmtNum(r.puestas)} huevos/día)`;
+  let txt;
+  if (solo > 0) {
+    const d = dias(solo, r.puestas);
+    txt = `📅 Faltan ${huevosTxt(solo)}. Con ${ritmo} estaría <b>${enDias(d)}</b>, hacia el <b>${hacia(d)}</b>`;
+    if (previos) { const dt = dias(total, r.puestas); txt += `; contando ${previos}, <b>${enDias(dt)}</b>, hacia el <b>${hacia(dt)}</b>`; }
+  } else {
+    const dt = dias(total, r.puestas);
+    txt = `📅 Para este solo hay huevos ahora mismo (${huevosTxt(pd.stock)} en stock); contando ${previos}, faltan ${huevosTxt(total)}: con ${ritmo}, <b>${enDias(dt)}</b>, hacia el <b>${hacia(dt)}</b>`;
+  }
+  const salen = `Descontando las salidas que no son encargos (${fmtNum(r.salen)} huevos/día)`;
+  if (!(r.neto > 0)) return `${txt}. ${salen}, no se llegaría: salen tantos como se ponen o más.`;
+  const fn = (d) => `${d} ${d === 1 ? 'día' : 'días'} (${esc(fmtFecha(sumarDias(hoy(), d)))})`;
+  const neta = solo > 0 && previos ? `${fn(dias(solo, r.neto))} solo este y ${fn(dias(total, r.neto))} con los anteriores`
+    : `${fn(dias(solo > 0 ? solo : total, r.neto))}${solo > 0 ? '' : ' con los anteriores'}`;
+  return `${txt}. ${salen}, tardaría ${neta}.`;
 }
 
 async function dialogoPedido(p = null) {
@@ -1072,7 +1091,7 @@ function filaPedido(p) {
         <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span>
       </div>
       <div class="botones-fila">
-        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta"${p.prevision ? ' title="Previsión con el ritmo de las últimas semanas"' : ''}>⏳ Faltan ${huevosTxt(p.faltan)}${p.prevision ? ` · hacia el ${esc(fmtFechaCorta(p.prevision))}` : ''}</span>`}
+        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta"${p.prevision ? ` title="Previsión con el ritmo de puestas de las últimas semanas (contando los encargos anteriores)${p.prevision_neta ? `; descontando las salidas, hacia el ${esc(fmtFechaCorta(p.prevision_neta))}` : ''}"` : ''}>⏳ Faltan ${huevosTxt(p.faltan)}${p.prevision ? ` · hacia el ${esc(fmtFechaCorta(p.prevision))}` : ''}</span>`}
         <button type="button" class="btn btn-peq btn-venta" data-accion="entregar-pedido" data-id="${p.id}">Entregar</button>
       </div>
     </li>`;
