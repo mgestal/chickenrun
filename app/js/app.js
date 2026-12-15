@@ -2512,10 +2512,10 @@ function htmlAutoconsumoInforme(a) {
     <td>${fechaTabla(x.fecha)}</td>
     <td>${fmtNum(x.huevos)}</td><td class="celda-chip">${chipEdad(x.edad_media)}</td>
     <td class="celda-chip">${chipRango(x.edad_min, x.edad_max)}</td>
-    <td class="celda-chip">${chipEdad(x.edad_max)}</td></tr>${x.nota
+    <td></td></tr>${x.nota
       ? `<tr class="fila-nota"><td colspan="5">📝 ${esc(x.nota)}</td></tr>` : ''}`;
   const tabla = (filas) => `<div class="tabla-scroll"><table class="tabla-compacta tabla-autoconsumo">
-    <thead><tr><th>Fecha</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th><th>${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
+    <thead><tr><th>Fecha</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th><th title="El huevo más viejo del periodo (en la línea de total; en cada salida es el extremo derecho del rango)">${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
     <tbody>${filas}</tbody>
     <tfoot><tr><td>${thCorto(`Total: ${a.veces} ${a.veces === 1 ? 'autoconsumo' : 'autoconsumos'}`, `${a.veces} ${a.veces === 1 ? 'vez' : 'veces'}`)}</td><td title="${huevosTxt(a.huevos)}">${docenas(a.huevos)}</td>
       <td class="celda-chip">${chipEdad(a.edad_media)}</td>
