@@ -854,3 +854,8 @@ a.btn { text-decoration: none; }
 .tabla-autoconsumo tr.fila-nota td { padding-top: 0; font-size: .82rem; color: var(--tinta-suave); white-space: normal; text-align: left; }
 .tabla-autoconsumo tfoot td { font-weight: 700; }
 @media (max-width: 480px) { .tabla-autoconsumo .chip-fr { padding: .05rem .35rem .05rem .25rem; gap: .2rem; } }
+
+/* Gallinas: cuatro cifras (hoy, tasa, por gallina, docena cada) sin desbordar */
+.gallinas .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .gallinas .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.gallinas .cifra .val { overflow-wrap: anywhere; }

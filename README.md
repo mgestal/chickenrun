@@ -35,7 +35,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Cada recogida guarda quién la apuntó, a qué hora y unas **observaciones** opcionales («uno con la cáscara blanda», «gallina clueca»…).
 - Accesos directos al mantener pulsado el icono de la app en Android: **«Apuntar huevos»** abre directamente el contador de la recogida y **«Añadir autoconsumo»** apunta los huevos que se quedan en casa (lo puede hacer cualquier usuario).
 - Gráficas de evolución por día, semana o mes según el rango elegido.
-- **Gallinas**: censo con altas (compra, nacimiento, regalo…) y bajas con motivo (muerte, depredador, venta…) y una descripción. Con él, la app calcula la **tasa de puesta** (huevos por gallina y día) y los huevos por gallina del periodo. Una compra puede llevar su importe, que se apunta como gasto en la categoría «Gallinas».
+- **Gallinas**: censo con altas (compra, nacimiento, regalo…) y bajas con motivo (muerte, depredador, venta…) y una descripción. Con él, la app calcula la **tasa de puesta** (huevos por gallina y día) , los huevos por gallina y cada cuánto se junta una docena en el periodo. Una compra puede llevar su importe, que se apunta como gasto en la categoría «Gallinas».
 
 ### 📅 Calendario
 - Vista mensual o semanal con, para cada día, los huevos puestos (↑), recibidos (→) y salidos (←).

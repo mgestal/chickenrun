@@ -1331,18 +1331,23 @@ function htmlGallinas(g) {
   const t = g.tasa;
   const pct = t && t.gallina_dias ? t.puestos / t.gallina_dias : null;
   const dec = (x, n = 1) => x.toLocaleString('es-ES', { maximumFractionDigits: n });
+  // Tiempo medio en juntar una docena con las puestas del periodo (días ÷ docenas puestas); en horas si es menos de un día.
+  const docena = t && t.puestos ? t.dias * 12 / t.puestos : null;
+  const docenaTxt = docena === null ? '—' : docena < 1 ? `${Math.round(docena * 24)} h` : `${dec(docena)} ${docena === 1 ? 'día' : 'días'}`;
   return `
     <section class="tarjeta bloque gallinas">
       <div class="cabecera-bloque"><h2>🐔 Gallinas</h2>${estado.admin ? `<span class="botonera">
         <button class="btn btn-peq btn-puesta" data-accion="gallinas-alta">+ Alta</button>
         <button class="btn btn-peq btn-gasto" data-accion="gallinas-baja">− Baja</button></span>` : ''}</div>
       ${g.movimientos.length ? `
-      <div class="cifras tres">
+      <div class="cifras">
         <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(g.hoy)}</div><div class="det">${g.hoy === 1 ? 'gallina' : 'gallinas'}</div></div>
         <div class="tarjeta cifra"><div class="etq">Tasa de puesta</div><div class="val">${pct === null ? '—' : `${dec(pct * 100, 0)} %`}</div>
           <div class="det">${pct === null ? 'sin gallinas en el periodo' : `${dec(pct, 2)} huevos por gallina y día`}</div></div>
         <div class="tarjeta cifra"><div class="etq">Por gallina</div><div class="val">${t && t.media_gallinas ? dec(t.puestos / t.media_gallinas) : '—'}</div>
           <div class="det">${t && t.media_gallinas ? `huevos en ${fmtDias(t.dias)} (media de ${dec(t.media_gallinas)} gallinas)` : ''}</div></div>
+        <div class="tarjeta cifra" title="Días del periodo ÷ docenas puestas (sin los recibidos)"><div class="etq">🥚 Docena cada</div><div class="val">${docenaTxt}</div>
+          <div class="det">${docena === null ? 'sin puestas en el periodo' : `${docenas(t.puestos)} en ${fmtDias(t.dias)}`}</div></div>
       </div>
       <details class="gallinas-hist">
         <summary>Altas y bajas (${g.movimientos.length})</summary>
