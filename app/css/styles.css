@@ -850,8 +850,8 @@ a.btn { text-decoration: none; }
 .encargos .ver-todos { margin: .5rem 0 0; }
 
 /* Informes: autoconsumo, una fila por salida */
-.tabla-autoconsumo tr.con-nota td { border-bottom: 0; padding-bottom: .1rem; }
-.tabla-autoconsumo tr.fila-nota td { padding-top: 0; font-size: .82rem; color: var(--tinta-suave); white-space: normal; text-align: left; }
+.tabla-autoconsumo .celda-nota { text-align: left; width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tinta-suave); }
+.tabla-autoconsumo th.celda-nota { color: inherit; }
 .tabla-autoconsumo tfoot td { font-weight: 700; }
 @media (max-width: 480px) { .tabla-autoconsumo .chip-fr { padding: .05rem .35rem .05rem .25rem; gap: .2rem; } }
 
@@ -859,3 +859,5 @@ a.btn { text-decoration: none; }
 .gallinas .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 640px) { .gallinas .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .gallinas .cifra .val { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .tabla-autoconsumo .celda-nota { min-width: 4.2rem; } }
+.tabla-autoconsumo td.celda-nota[data-accion] { cursor: pointer; }

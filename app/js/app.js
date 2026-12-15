@@ -2508,16 +2508,15 @@ const thCorto = (largo, corto) => `<span class="th-largo">${largo}</span><span c
 function htmlAutoconsumoInforme(a) {
   const conEdad = a.salidas.filter((x) => x.edad_media != null);
   const media = (k) => (conEdad.length ? conEdad.reduce((t, x) => t + x[k], 0) / conEdad.length : null);
-  const fila = (x) => `<tr${x.nota ? ' class="con-nota"' : ''}>
-    <td>${fechaTabla(x.fecha)}</td>
+  const fila = (x) => `<tr>
+    <td>${fechaTabla(x.fecha)}</td><td class="celda-nota"${x.nota ? ` title="${esc(x.nota)}" data-accion="ver-nota" data-nota="${esc(x.nota)}"` : ''}>${x.nota ? esc(x.nota) : ''}</td>
     <td>${fmtNum(x.huevos)}</td><td class="celda-chip">${chipEdad(x.edad_media)}</td>
     <td class="celda-chip">${chipRango(x.edad_min, x.edad_max)}</td>
-    <td></td></tr>${x.nota
-      ? `<tr class="fila-nota"><td colspan="5">📝 ${esc(x.nota)}</td></tr>` : ''}`;
+    <td></td></tr>`;
   const tabla = (filas) => `<div class="tabla-scroll"><table class="tabla-compacta tabla-autoconsumo">
-    <thead><tr><th>Fecha</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th><th title="El huevo más viejo del periodo (en la línea de total; en cada salida es el extremo derecho del rango)">${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
+    <thead><tr><th>Fecha</th><th class="celda-nota">${thCorto('Observaciones', 'Obs.')}</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th><th title="El huevo más viejo del periodo (en la línea de total; en cada salida es el extremo derecho del rango)">${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
     <tbody>${filas}</tbody>
-    <tfoot><tr><td>${thCorto(`Total: ${a.veces} ${a.veces === 1 ? 'autoconsumo' : 'autoconsumos'}`, `${a.veces} ${a.veces === 1 ? 'vez' : 'veces'}`)}</td><td title="${huevosTxt(a.huevos)}">${docenas(a.huevos)}</td>
+    <tfoot><tr><td colspan="2">${thCorto(`Total: ${a.veces} ${a.veces === 1 ? 'autoconsumo' : 'autoconsumos'}`, `${a.veces} ${a.veces === 1 ? 'vez' : 'veces'}`)}</td><td title="${huevosTxt(a.huevos)}">${docenas(a.huevos)}</td>
       <td class="celda-chip">${chipEdad(a.edad_media)}</td>
       <td class="celda-chip" title="De media: edad del huevo más reciente y del más antiguo de cada salida">${chipRango(media('edad_min') == null ? null : Math.round(media('edad_min') * 10) / 10, media('edad_max') == null ? null : Math.round(media('edad_max') * 10) / 10)}</td>
       <td class="celda-chip">${chipEdad(a.edad_max)}</td></tr></tfoot>
@@ -3758,6 +3757,7 @@ async function accion(btn) {
       case 'editar-comprador': return await dialogoComprador(estado.compradores.find((c) => c.id === id));
       case 'dia': return await abrirDia(btn.dataset.fecha);
       case 'ver-mas': return verMas(btn.dataset.lista);
+      case 'ver-nota': return aviso(`📝 ${btn.dataset.nota}`);
       case 'resumen': return await abrirResumen(btn.dataset.mes);
       case 'ver-stock': return await abrirStock();
       case 'usar-ubicacion': {
