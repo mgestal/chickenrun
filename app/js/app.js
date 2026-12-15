@@ -2511,19 +2511,18 @@ function htmlAutoconsumoInforme(a) {
   const fila = (x) => `<tr>
     <td>${fechaTabla(x.fecha)}</td><td class="celda-nota"${x.nota ? ` title="${esc(x.nota)}" data-accion="ver-nota" data-nota="${esc(x.nota)}"` : ''}>${x.nota ? esc(x.nota) : ''}</td>
     <td>${fmtNum(x.huevos)}</td><td class="celda-chip">${chipEdad(x.edad_media)}</td>
-    <td class="celda-chip">${chipRango(x.edad_min, x.edad_max)}</td>
-    <td></td></tr>`;
+    <td class="celda-chip">${chipRango(x.edad_min, x.edad_max)}</td></tr>`;
   const tabla = (filas) => `<div class="tabla-scroll"><table class="tabla-compacta tabla-autoconsumo">
-    <thead><tr><th>Fecha</th><th class="celda-nota">${thCorto('Observaciones', 'Obs.')}</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th><th title="El huevo más viejo del periodo (en la línea de total; en cada salida es el extremo derecho del rango)">${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
+    <thead><tr><th>Fecha</th><th class="celda-nota">${thCorto('Observaciones', 'Obs.')}</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th></tr></thead>
     <tbody>${filas}</tbody>
     <tfoot><tr><td colspan="2">${thCorto(`Total: ${a.veces} ${a.veces === 1 ? 'autoconsumo' : 'autoconsumos'}`, `${a.veces} ${a.veces === 1 ? 'vez' : 'veces'}`)}</td><td title="${huevosTxt(a.huevos)}">${docenas(a.huevos)}</td>
       <td class="celda-chip">${chipEdad(a.edad_media)}</td>
-      <td class="celda-chip" title="De media: edad del huevo más reciente y del más antiguo de cada salida">${chipRango(media('edad_min') == null ? null : Math.round(media('edad_min') * 10) / 10, media('edad_max') == null ? null : Math.round(media('edad_max') * 10) / 10)}</td>
-      <td class="celda-chip">${chipEdad(a.edad_max)}</td></tr></tfoot>
+      <td class="celda-chip" title="De media: edad del huevo más reciente y del más antiguo de cada salida">${chipRango(media('edad_min') == null ? null : Math.round(media('edad_min') * 10) / 10, media('edad_max') == null ? null : Math.round(media('edad_max') * 10) / 10)}</td></tr></tfoot>
   </table></div>`;
   return `${htmlListaPaginada('autoconsumo-informe', `${a.veces}:${a.salidas[0]?.id}:${a.huevos}`, a.salidas, fila, tabla)}
+    ${a.edad_max != null ? `<p class="pequeno mas-viejo">Huevo más viejo del periodo: ${chipEdad(a.edad_max)}</p>` : ''}
     ${a.frecuencia_dias != null ? `<p class="pequeno">Se apunta autoconsumo cada <b>${cadaDias(a.frecuencia_dias)}</b> de media.</p>` : ''}
-    <p class="pequeno suave">Edad de los huevos el día que salieron para casa. <b>Rango</b>: edad del huevo más reciente y del más antiguo de esa salida (en el total, de media). En la línea de total: autoconsumos y docenas del periodo, edad media de todos sus huevos, rango medio y el huevo más viejo.</p>`;
+    <p class="pequeno suave">Edad de los huevos el día que salieron para casa. <b>Rango</b>: edad del huevo más reciente y del más antiguo de esa salida (en el total, de media). En la línea de total: autoconsumos y docenas del periodo, edad media de todos sus huevos y rango medio.</p>`;
 }
 
 /** Chips de frescura (color por grado) para las tablas de Informes. */

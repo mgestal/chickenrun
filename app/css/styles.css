@@ -859,5 +859,6 @@ a.btn { text-decoration: none; }
 .gallinas .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 640px) { .gallinas .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .gallinas .cifra .val { overflow-wrap: anywhere; }
-@media (max-width: 480px) { .tabla-autoconsumo .celda-nota { min-width: 4.2rem; } }
+@media (max-width: 480px) { .tabla-autoconsumo .celda-nota { min-width: 2.4rem; } }
 .tabla-autoconsumo td.celda-nota[data-accion] { cursor: pointer; }
+.mas-viejo .chip-fr{display:inline-flex;margin:0 0 0 .2rem;vertical-align:middle}
