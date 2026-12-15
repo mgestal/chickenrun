@@ -6,6 +6,8 @@
 //   los siguientes más pequeños pueden estar listos igualmente. faltan: huevos que faltan (0 si está listo).
 //   prevision: fecha estimada en que habrá huevos para él y los anteriores, con el ritmo de puestas propias;
 //   prevision_neta: lo mismo descontando las salidas que no son encargos (ritmo: {dias, puestas, salen, neto} por día).
+//   n_entregados: cuántos encargos entregados hay en total.
+// GET ?accion=todos → [todos los encargos]: primero los pendientes (por orden de encargo), luego los entregados (más recientes primero).
 // POST {fecha?, comprador_id, huevos, nota?}   PUT {id, fecha, comprador_id, huevos, nota?}   DELETE ?id
 // Se entregan desde ventas.php (POST con pedido_id).
 declare(strict_types=1);
@@ -39,6 +41,12 @@ function pendiente(int $id): void
 
 switch (metodo()) {
     case 'GET':
+        if (($_GET['accion'] ?? '') === 'todos') {
+            $todos = db()->query(SQL_PEDIDO . ' ORDER BY p.entregado IS NOT NULL, p.entregado DESC, p.fecha, p.id')->fetchAll();
+            foreach ($todos as &$p) $p['huevos'] = (int) $p['huevos'];
+            unset($p);
+            responder($todos);
+        }
         $h = date('Y-m-d');
         $st = db()->prepare('SELECT COALESCE((SELECT SUM(huevos) FROM puestas WHERE fecha <= ?), 0)
                                   + COALESCE((SELECT SUM(huevos) FROM entradas WHERE fecha <= ?), 0)
@@ -81,7 +89,8 @@ switch (metodo()) {
         $ritmo = ['dias' => RITMO_DIAS, 'puestas' => round($porDia, 2), 'salen' => round($salen / RITMO_DIAS, 2),
                   'neto' => round($neto, 2)];
         $entr = db()->query(SQL_PEDIDO . ' WHERE p.entregado IS NOT NULL ORDER BY p.entregado DESC, p.id DESC LIMIT ' . max(0, (int) ajustes()['encargos_entregados']))->fetchAll();
-        responder(['stock' => $stock, 'pendientes' => $pend, 'entregados' => $entr, 'ritmo' => $ritmo]);
+        $nEntr = (int) db()->query('SELECT COUNT(*) FROM pedidos WHERE entregado IS NOT NULL')->fetchColumn();
+        responder(['stock' => $stock, 'pendientes' => $pend, 'entregados' => $entr, 'n_entregados' => $nEntr, 'ritmo' => $ritmo]);
 
     case 'POST':
         $p = leer_pedido(cuerpo_json());

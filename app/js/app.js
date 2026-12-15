@@ -1106,10 +1106,54 @@ function htmlEncargos(pd, inicio = false) {
       <div class="cabecera-bloque"><h2>📋 Encargos${n ? ` <span class="suave pequeno">${n} ${n === 1 ? 'pendiente' : 'pendientes'}${listos ? ` · ${listos} con huevos` : ''}</span>` : inicio ? '' : ' <span class="suave pequeno">ninguno pendiente</span>'}</h2>
         ${inicio ? '<a href="#ventas">Ver</a>' : '<button class="btn btn-peq btn-venta" data-accion="nuevo-pedido">+ Encargo</button>'}</div>
       ${n ? `<ul class="lista">${pd.pendientes.map(filaPedido).join('')}</ul>` : inicio ? '<p class="vacio">No hay encargos pendientes.</p>' : ''}
-      ${!inicio && pd.entregados.length ? `<details class="entregados"><summary class="pequeno">Entregados recientemente</summary><ul class="lista">${pd.entregados.map((p) => `
-        <li class="fila"><div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
-          <span class="sub">Entregado el ${fmtFechaCorta(p.entregado)}${p.nota ? ` · ${esc(p.nota)}` : ''}</span></div></li>`).join('')}</ul></details>` : ''}
+      ${!inicio && (pd.n_entregados || pd.pendientes.length) ? `<details class="entregados"><summary class="pequeno">Entregados recientemente</summary>${pd.entregados.length ? `<ul class="lista">${pd.entregados.map(filaEntregado).join('')}</ul>` : ''}
+        <p class="ver-todos"><button type="button" class="btn btn-peq" data-accion="todos-pedidos">📋 Ver todos los encargos</button></p></details>` : ''}
     </section>`;
+}
+
+function filaEntregado(p) {
+  return `
+    <li class="fila"><div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
+      <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)} · entregado el ${fmtFechaCorta(p.entregado)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span></div>
+      <div class="der"><span class="estado listo">✅ Entregado</span></div></li>`;
+}
+
+/** Ventana con todos los encargos (pendientes y entregados), paginada. */
+async function abrirTodosPedidos() {
+  const todos = await api('pedidos.php?accion=todos');
+  const pend = todos.filter((p) => !p.entregado).length;
+  const fila = (p) => p.entregado ? filaEntregado(p) : `
+    <li class="fila pulsable" data-accion="editar-pedido" data-id="${p.id}" tabindex="0" role="button">
+      <div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
+        <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span></div>
+      <div class="der"><span class="estado falta">⏳ Pendiente</span></div></li>`;
+  todos.filter((p) => !p.entregado).forEach((p) => estado.cache.pedidos.set(p.id, p));
+  const dlg = document.createElement('dialog');
+  dlg.className = 'ventana-ajustes';
+  dlg.innerHTML = `
+    <div class="ventana-cab"><h2>📋 Todos los encargos</h2>
+      <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button></div>
+    <div class="ventana-cuerpo">
+      <p class="pequeno suave">${todos.length} ${todos.length === 1 ? 'encargo' : 'encargos'}: ${pend} ${pend === 1 ? 'pendiente' : 'pendientes'} y ${todos.length - pend} ${todos.length - pend === 1 ? 'entregado' : 'entregados'}. Primero los pendientes; luego los entregados, del más reciente al más antiguo.</p>
+      ${todos.length ? htmlListaPaginada('todos-pedidos', todos.length + ':' + (todos[0]?.id ?? ''), todos, fila) : '<p class="vacio">Todavía no hay encargos.</p>'}
+    </div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  // La delegación general solo escucha en #vista: aquí se atienden «Ver más» y abrir un pendiente.
+  const pulsar = (b) => {
+    if (b.dataset.accion === 'ver-mas') return verMas(b.dataset.lista);
+    dlg.close();
+    dialogoPedido(estado.cache.pedidos.get(Number(b.dataset.id))).catch((e) => { if (e.status !== 401) aviso(e.message, true); });
+  };
+  dlg.addEventListener('click', (ev) => {
+    if (ev.target === dlg || ev.target.closest('[data-s="cerrar"]')) return dlg.close();
+    const b = ev.target.closest('[data-accion]');
+    if (b) pulsar(b);
+  });
+  dlg.addEventListener('keydown', (ev) => {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('li[data-accion]')) { ev.preventDefault(); pulsar(ev.target); }
+  });
+  dlg.showModal();
 }
 
 /** Al entrar (administradores): avisa una vez por encargo de los que ya se pueden entregar con el stock actual. */
@@ -3674,6 +3718,7 @@ async function accion(btn) {
       case 'ajustes-cerrar': return btn.closest('dialog').close();
       case 'nuevo-pedido': return await dialogoPedido();
       case 'editar-pedido': return await dialogoPedido(estado.cache.pedidos.get(id));
+      case 'todos-pedidos': return await abrirTodosPedidos();
       case 'entregar-pedido': return await dialogoVenta(null, null, false, estado.cache.pedidos.get(id));
       case 'restaurar-copia':
         if (!confirm(`¿Sustituir TODOS los datos de la app por los de la copia del ${btn.dataset.desc}?\n\nLo que hay ahora se guardará antes como copia en el servidor.`)) return;

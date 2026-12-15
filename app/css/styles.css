@@ -845,3 +845,6 @@ a.btn { text-decoration: none; }
 .fila-token { display: flex; gap: .5rem; align-items: center; }
 .fila-token input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: .8rem; }
 .aviso-copia { color: var(--c-gasto); font-weight: 600; }
+
+/* Encargos: «Ver todos» */
+.encargos .ver-todos { margin: .5rem 0 0; }
