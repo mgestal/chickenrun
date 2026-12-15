@@ -5,7 +5,7 @@
 //   listo: el stock actual alcanza para el encargo. Se reparte por orden de encargo; si uno no cabe,
 //   los siguientes más pequeños pueden estar listos igualmente. faltan: huevos que faltan (0 si está listo).
 //   prevision: fecha estimada en que habrá huevos para él y los anteriores, con el ritmo de puestas propias;
-//   prevision_neta: lo mismo descontando las salidas que no son encargos (ritmo: {dias, puestas, salen, neto} por día).
+//   prevision_neta: lo mismo descontando el autoconsumo (ritmo: {dias, puestas, salen, neto} por día; salen = autoconsumo).
 //   n_entregados: cuántos encargos entregados hay en total.
 // GET ?accion=todos → [todos los encargos]: primero los pendientes (por orden de encargo), luego los entregados (más recientes primero).
 // POST {fecha?, comprador_id, huevos, nota?}   PUT {id, fecha, comprador_id, huevos, nota?}   DELETE ?id
@@ -62,9 +62,10 @@ switch (metodo()) {
             if ($p['listo']) $queda -= $p['huevos'];
         }
         unset($p);
-        // Ritmo de los últimos RITMO_DIAS días (sin hoy): puestas propias (sin recibidos) y, aparte, lo que sale sin ser
-        // un encargo (ventas sueltas, regalos, autoconsumo, descartes), por día. Con él se prevé cuándo habrá huevos para
-        // cada encargo pendiente, por orden de encargo: solo con las puestas y descontando también las salidas.
+        // Ritmo de los últimos RITMO_DIAS días (sin hoy): puestas propias (sin recibidos) y, aparte, el autoconsumo, por
+        // día. Con él se prevé cuándo habrá huevos para cada encargo pendiente, por orden de encargo: solo con las puestas
+        // y descontando también el autoconsumo. Las ventas sueltas y los regalos no se restan: esperan a los encargos;
+        // los descartes tampoco (si faltan huevos, no se llegan a pasar).
         $ini = date('Y-m-d', strtotime('-' . RITMO_DIAS . ' days'));
         $ayer = date('Y-m-d', strtotime('-1 day'));
         $suma = function (string $sql) use ($ini, $ayer): int {
@@ -73,8 +74,9 @@ switch (metodo()) {
             return (int) $st->fetchColumn();
         };
         $puestas = $suma('SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?');
-        $salen = $suma('SELECT COALESCE(SUM(huevos), 0) FROM ventas WHERE fecha BETWEEN ? AND ?
-                        AND id NOT IN (SELECT venta_id FROM pedidos WHERE venta_id IS NOT NULL)');
+        $salen = $suma('SELECT COALESCE(SUM(v.huevos), 0) FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                        WHERE v.fecha BETWEEN ? AND ? AND c.autoconsumo = 1
+                        AND v.id NOT IN (SELECT venta_id FROM pedidos WHERE venta_id IS NOT NULL)');
         $porDia = $puestas / RITMO_DIAS;
         $neto = ($puestas - $salen) / RITMO_DIAS;
         $fecha = fn (int $falta, float $r): ?string => $r > 0 ? date('Y-m-d', strtotime('+' . max(1, (int) ceil($falta / $r)) . ' days')) : null;

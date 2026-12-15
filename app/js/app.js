@@ -1007,8 +1007,8 @@ function textoPrevision(pd, huevos, antes, nAntes) {
     const dt = dias(total, r.puestas);
     txt = `📅 Para este solo hay huevos ahora mismo (${huevosTxt(pd.stock)} en stock); contando ${previos}, faltan ${huevosTxt(total)}: con ${ritmo}, <b>${enDias(dt)}</b>, hacia el <b>${hacia(dt)}</b>`;
   }
-  const salen = `Descontando las salidas que no son encargos (${fmtNum(r.salen)} huevos/día)`;
-  if (!(r.neto > 0)) return `${txt}. ${salen}, no se llegaría: salen tantos como se ponen o más.`;
+  const salen = `Descontando el autoconsumo (${fmtNum(r.salen)} huevos/día)`;
+  if (!(r.neto > 0)) return `${txt}. ${salen}, no se llegaría: en casa se gastan tantos como se ponen o más.`;
   const fn = (d) => `${d} ${d === 1 ? 'día' : 'días'} (${esc(fmtFecha(sumarDias(hoy(), d)))})`;
   const neta = solo > 0 && previos ? `${fn(dias(solo, r.neto))} solo este y ${fn(dias(total, r.neto))} con los anteriores`
     : `${fn(dias(solo > 0 ? solo : total, r.neto))}${solo > 0 ? '' : ' con los anteriores'}`;
@@ -1091,7 +1091,7 @@ function filaPedido(p) {
         <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span>
       </div>
       <div class="botones-fila">
-        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta"${p.prevision ? ` title="Previsión con el ritmo de puestas de las últimas semanas (contando los encargos anteriores)${p.prevision_neta ? `; descontando las salidas, hacia el ${esc(fmtFechaCorta(p.prevision_neta))}` : ''}"` : ''}>⏳ Faltan ${huevosTxt(p.faltan)}${p.prevision ? ` · hacia el ${esc(fmtFechaCorta(p.prevision))}` : ''}</span>`}
+        ${p.listo ? '<span class="estado listo">✅ Hay huevos</span>' : `<span class="estado falta"${p.prevision ? ` title="Previsión con el ritmo de puestas de las últimas semanas (contando los encargos anteriores)${p.prevision_neta ? `; descontando el autoconsumo, hacia el ${esc(fmtFechaCorta(p.prevision_neta))}` : ''}"` : ''}>⏳ Faltan ${huevosTxt(p.faltan)}${p.prevision ? ` · hacia el ${esc(fmtFechaCorta(p.prevision))}` : ''}</span>`}
         <button type="button" class="btn btn-peq btn-venta" data-accion="entregar-pedido" data-id="${p.id}">Entregar</button>
       </div>
     </li>`;
