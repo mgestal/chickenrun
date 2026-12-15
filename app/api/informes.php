@@ -122,16 +122,17 @@ switch ($_GET['tipo'] ?? '') {
         ]);
 
     case 'compradores':
-        // Compradores (ventas y regalos) y, aparte, el autoconsumo por persona que lo apuntó.
+        // Compradores (ventas y regalos) y, aparte, el autoconsumo: por persona que lo apuntó y cada salida
+        //   (autoconsumo.salidas: [{id, fecha, huevos, nota, edad_media, edad_min, edad_max}], la más reciente primero).
         //   frecuencia_dias: media de días entre entregas (días distintos con venta o regalo) en el periodo; null con menos de dos.
         //   precio_medio_cent: precio por docena de lo vendido (sin los regalos); null si no hubo ventas.
         [$desde, $hasta] = rango();
-        $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.gratis, v.total_cent, c.id AS comprador_id, c.nombre AS comprador,
+        $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.gratis, v.total_cent, v.nota, c.id AS comprador_id, c.nombre AS comprador,
                                     c.autoconsumo, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji
                              FROM ventas v JOIN compradores c ON c.id = v.comprador_id LEFT JOIN usuarios u ON u.id = v.usuario_id
                              WHERE v.fecha BETWEEN ? AND ? AND c.descarte = 0 ORDER BY v.fecha');
         $st->execute([$desde, $hasta]);
-        $comp = []; $auto = [];
+        $comp = []; $auto = []; $salidasAuto = [];
         $edades = stock_simular($hasta)['edades'];   // frescura del autoconsumo: edad de sus huevos al salir
         $edadesTodas = [];
         foreach ($st->fetchAll() as $v) {
@@ -147,6 +148,10 @@ switch ($_GET['tipo'] ?? '') {
                     $edadesTodas[$e] = ($edadesTodas[$e] ?? 0) + $q;
                 }
                 unset($a);
+                $ed = $edades[(int) $v['id']] ?? [];
+                $salidasAuto[] = ['id' => (int) $v['id'], 'fecha' => $v['fecha'], 'huevos' => $n, 'nota' => (string) $v['nota'],
+                                  'edad_media' => edad_media($ed), 'edad_min' => $ed ? min(array_keys($ed)) : null,
+                                  'edad_max' => $ed ? max(array_keys($ed)) : null];
                 continue;
             }
             $c = &$comp[$v['comprador_id']];
@@ -194,7 +199,7 @@ switch ($_GET['tipo'] ?? '') {
         usort($auto, fn($a, $b) => [$b['huevos'], (string) $a['autor']] <=> [$a['huevos'], (string) $b['autor']]);
         ksort($todas);
         responder(['desde' => $desde, 'hasta' => $hasta, 'compradores' => $comp, 'totales' => $tot,
-                   'autoconsumo' => ['personas' => $auto, 'veces' => array_sum(array_column($auto, 'veces')),
+                   'autoconsumo' => ['personas' => $auto, 'salidas' => array_reverse($salidasAuto), 'veces' => array_sum(array_column($auto, 'veces')),
                                      'huevos' => array_sum(array_column($auto, 'huevos')),
                                      'ultima' => array_key_last($todas), 'frecuencia_dias' => $frecuencia($todas),
                                      'edad_media' => edad_media($edadesTodas),

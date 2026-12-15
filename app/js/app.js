@@ -265,16 +265,17 @@ const autorTxt = (x) => (x?.autor ? ` · ${esc(x.autor_emoji)} ${esc(x.autor)}` 
 /** Elementos por página de las listas (Ajustes → Administración; llega con la sesión). */
 const porPagina = () => estado.porPagina || 30;
 /** Lista que muestra los porPagina() primeros elementos y «Ver más» añade otros tantos. Vuelve al principio si cambia la firma (el filtro). */
-function htmlListaPaginada(clave, firma, items, fila) {
+/** Lista paginada con «Ver más»; `envolver` recibe el HTML de las filas (por defecto, una <ul class="lista">). */
+function htmlListaPaginada(clave, firma, items, fila, envolver = (h) => `<ul class="lista">${h}</ul>`) {
   const prev = estado.listas[clave];
   const n = prev && prev.firma === firma ? prev.n : porPagina();
-  estado.listas[clave] = { firma, n, items, fila };
+  estado.listas[clave] = { firma, n, items, fila, envolver };
   return htmlLista(clave);
 }
 function htmlLista(clave) {
-  const { n, items, fila } = estado.listas[clave];
+  const { n, items, fila, envolver } = estado.listas[clave];
   const quedan = items.length - n;
-  return `<div data-lista="${clave}"><ul class="lista">${items.slice(0, n).map(fila).join('')}</ul>${quedan > 0
+  return `<div data-lista="${clave}">${envolver(items.slice(0, n).map(fila).join(''))}${quedan > 0
     ? `<div class="ver-mas"><button type="button" class="btn" data-accion="ver-mas" data-lista="${clave}">Ver más</button>
         <span class="pequeno suave">${n} de ${items.length}</span></div>` : ''}</div>`;
 }
@@ -2492,17 +2493,43 @@ async function vistaSacos(el) {
 
 // ---------------------------------------------------------------- Informes
 const fechaTabla = (f) => (f ? deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '—');
-/** Celdas «Edad media» y «Más viejo» (con el color de su frescura) de una fila con edad_media y edad_max. */
-const celdasEdad = (x) => {
-  if (x.edad_media === null || x.edad_media === undefined) return '<td>—</td><td>—</td>';
-  const g = FRESCURA.find((f) => x.edad_max <= f.hasta);
-  return `<td>${x.edad_media.toLocaleString('es-ES', { maximumFractionDigits: 1 })} d</td><td><span class="chip-fr ${g.clase}">${edadTxt(x.edad_max)}</span></td>`;
-};
 const cadaDias = (d) => (d === null || d === undefined ? '—' : `${d.toLocaleString('es-ES', { maximumFractionDigits: 1 })} d`);
 
 /** Informes: frescura de lo entregado (ventas, regalos y autoconsumo) por grado y por comprador. */
 /** Cabecera de tabla con versión abreviada para pantallas estrechas (≤ 480 px). */
 const thCorto = (largo, corto) => `<span class="th-largo">${largo}</span><span class="th-corto" aria-hidden="true">${corto}</span>`;
+
+/** Informes: una fila por cada salida de autoconsumo del periodo (paginada), con su frescura al salir. */
+function htmlAutoconsumoInforme(a) {
+  const conEdad = a.salidas.filter((x) => x.edad_media != null);
+  const media = (k) => (conEdad.length ? conEdad.reduce((t, x) => t + x[k], 0) / conEdad.length : null);
+  const fila = (x) => `<tr${x.nota ? ' class="con-nota"' : ''}>
+    <td>${fechaTabla(x.fecha)}</td>
+    <td>${fmtNum(x.huevos)}</td><td class="celda-chip">${chipEdad(x.edad_media)}</td>
+    <td class="celda-chip">${chipRango(x.edad_min, x.edad_max)}</td>
+    <td class="celda-chip">${chipEdad(x.edad_max)}</td></tr>${x.nota
+      ? `<tr class="fila-nota"><td colspan="5">📝 ${esc(x.nota)}</td></tr>` : ''}`;
+  const tabla = (filas) => `<div class="tabla-scroll"><table class="tabla-compacta tabla-autoconsumo">
+    <thead><tr><th>Fecha</th><th>${thCorto('Huevos', 'Huev.')}</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad del huevo más reciente y del más antiguo de la salida">Rango</th><th>${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
+    <tbody>${filas}</tbody>
+    <tfoot><tr><td>${thCorto(`Total: ${a.veces} ${a.veces === 1 ? 'autoconsumo' : 'autoconsumos'}`, `${a.veces} ${a.veces === 1 ? 'vez' : 'veces'}`)}</td><td title="${huevosTxt(a.huevos)}">${docenas(a.huevos)}</td>
+      <td class="celda-chip">${chipEdad(a.edad_media)}</td>
+      <td class="celda-chip" title="De media: edad del huevo más reciente y del más antiguo de cada salida">${chipRango(media('edad_min') == null ? null : Math.round(media('edad_min') * 10) / 10, media('edad_max') == null ? null : Math.round(media('edad_max') * 10) / 10)}</td>
+      <td class="celda-chip">${chipEdad(a.edad_max)}</td></tr></tfoot>
+  </table></div>`;
+  return `${htmlListaPaginada('autoconsumo-informe', `${a.veces}:${a.salidas[0]?.id}:${a.huevos}`, a.salidas, fila, tabla)}
+    ${a.frecuencia_dias != null ? `<p class="pequeno">Se apunta autoconsumo cada <b>${cadaDias(a.frecuencia_dias)}</b> de media.</p>` : ''}
+    <p class="pequeno suave">Edad de los huevos el día que salieron para casa. <b>Rango</b>: edad del huevo más reciente y del más antiguo de esa salida (en el total, de media). En la línea de total: autoconsumos y docenas del periodo, edad media de todos sus huevos, rango medio y el huevo más viejo.</p>`;
+}
+
+/** Chips de frescura (color por grado) para las tablas de Informes. */
+const claseGrado = (e) => FRESCURA.find((x) => e <= x.hasta).clase;
+const decEdad = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+const chipEdad = (e, txt = `${decEdad(e)} d`) => (e == null ? '—' : `<span class="chip-fr ${claseGrado(e)}">${txt}</span>`);
+/** Rango [más reciente, más antiguo]: el chip toma el color del extremo más viejo y cada extremo lleva el punto de su grado. */
+const chipRango = (rMin, rMax) => (rMin == null ? '—'
+  : rMin === rMax ? chipEdad(rMin)
+  : `<span class="chip-fr chip-rango ${claseGrado(rMax)}"><span class="${claseGrado(rMin)}">${decEdad(rMin)}</span>–<span class="${claseGrado(rMax)}">${decEdad(rMax)} d</span></span>`);
 
 function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
   if (!fr?.huevos) return `<section class="tarjeta bloque"><h2>🥚 Frescura de lo entregado</h2><p class="vacio">Sin ventas ni regalos en este periodo.</p></section>`;
@@ -2521,17 +2548,11 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
       <div class="tabla-scroll"><table class="tabla-compacta">
         <thead><tr><th>Para</th><th title="Salidas en el periodo (ventas y regalos)">${thCorto('Entregas', 'Entr.')}</th><th>Huevos</th><th title="Parte de sus huevos que son propios (el resto, recibidos)">Propios</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad media del huevo más reciente y del más antiguo de cada entrega">Rango</th><th>${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
         <tbody>${fr.compradores.map((c) => {
-          const grado = (e) => FRESCURA.find((x) => e <= x.hasta).clase;
-          const [rMin, rMax] = c.rango ?? [];
-          // Rango: el chip toma el color del extremo más viejo y cada extremo lleva el punto de su grado.
-          const rango = rMin == null ? '—'
-            : rMin === rMax ? `<span class="chip-fr ${grado(rMin)}">${dec(rMin)} d</span>`
-            : `<span class="chip-fr chip-rango ${grado(rMax)}"><span class="${grado(rMin)}">${dec(rMin)}</span>–<span class="${grado(rMax)}">${dec(rMax)} d</span></span>`;
           const pPropios = Math.round(c.propios / c.huevos * 100);
           return `<tr><td>${esc(c.comprador)}</td><td>${fmtNum(c.salidas)}</td><td>${fmtNum(c.huevos)}</td>
-            <td>${pPropios} %</td><td class="celda-chip"><span class="chip-fr ${grado(c.edad_media)}">${dec(c.edad_media)} d</span></td>
-            <td class="celda-chip">${rango}</td>
-            <td class="celda-chip"><span class="chip-fr ${grado(c.edad_max)}">${edadTxt(c.edad_max)}</span></td></tr>`;
+            <td>${pPropios} %</td><td class="celda-chip">${chipEdad(c.edad_media)}</td>
+            <td class="celda-chip">${chipRango(...(c.rango ?? []))}</td>
+            <td class="celda-chip">${chipEdad(c.edad_max, edadTxt(c.edad_max))}</td></tr>`;
         }).join('')}</tbody>
       </table></div>
       <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
@@ -2862,14 +2883,7 @@ async function vistaInformes(el) {
 
     <section class="tarjeta bloque">
       <h2>🍳 Autoconsumo</h2>
-      ${comp.autoconsumo.veces ? `<div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Apuntado por</th><th>Veces</th><th>Docenas</th><th>Último</th><th title="Cada cuántos días se apunta autoconsumo de media">Cada</th><th title="Edad media de los huevos al salir">Edad media</th><th title="El huevo más viejo que salió para casa">Más viejo</th></tr></thead>
-        <tbody>${comp.autoconsumo.personas.map((p) => `<tr>
-          <td>${p.autor ? `${esc(p.autor_emoji ?? '')} ${esc(p.autor)}` : '<span class="suave">Sin autor</span>'}</td>
-          <td>${p.veces}</td><td>${docenas(p.huevos)}</td><td>${fechaTabla(p.ultima)}</td><td>${cadaDias(p.frecuencia_dias)}</td>${celdasEdad(p)}</tr>`).join('')}
-        </tbody>
-        ${comp.autoconsumo.personas.length > 1 ? `<tfoot><tr><td>Total</td><td>${comp.autoconsumo.veces}</td><td>${docenas(comp.autoconsumo.huevos)}</td><td>${fechaTabla(comp.autoconsumo.ultima)}</td><td>${cadaDias(comp.autoconsumo.frecuencia_dias)}</td>${celdasEdad(comp.autoconsumo)}</tr></tfoot>` : ''}
-      </table></div>
+      ${comp.autoconsumo.veces ? htmlAutoconsumoInforme(comp.autoconsumo) : ''}${comp.autoconsumo.veces ? `
       <p class="pequeno suave">${huevosTxt(comp.autoconsumo.huevos)} para casa en el periodo${costeConsumido === null ? '' : costeConsumido > 0 ? ` · cada docena propia os sale a ${euros(costeConsumido)} (costes autoconsumo)` : ' · lo vendido cubre los gastos'}.</p>` : '<p class="vacio">Sin autoconsumo en este periodo.</p>'}
     </section>
 
