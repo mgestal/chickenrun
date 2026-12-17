@@ -142,6 +142,7 @@ const estado = {
   filtroInformes: null,
   filtroPuestas: null,
   ventasMedida: 'docenas',
+  acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
@@ -2601,6 +2602,22 @@ function periodoAnterior(desde, hasta) {
  */
 const RITMO_EQUILIBRIO = 30;   // días con los que se calcula el ritmo para prever el punto de equilibrio
 
+/** Repinta solo la tarjeta del acumulado (al cambiar de año o el interruptor); si falla, deshacer() y error. */
+async function repintarAcumulado(sec, deshacer) {
+  $$('button, input', sec).forEach((b) => { b.disabled = true; });
+  const tmp = document.createElement('div');
+  try {
+    tmp.innerHTML = await htmlAcumulado();
+  } catch (e) {
+    deshacer();
+    $$('button, input', sec).forEach((b) => { b.disabled = false; });
+    throw e;
+  }
+  const nuevo = tmp.firstElementChild;
+  sec.replaceWith(nuevo);
+  dibujarGraficos(nuevo);
+}
+
 async function htmlAcumulado() {
   const anio = estado.acumAnio ??= new Date().getFullYear();
   const a = await api(`informes.php?tipo=acumulado&anio=${anio}`);
@@ -2610,9 +2627,16 @@ async function htmlAcumulado() {
       <button class="btn btn-peq" data-accion="acum-anio" data-d="-1" ${anio <= a.primer_anio ? 'disabled' : ''} aria-label="Año anterior">‹</button>
       <b>${anio}</b>
       <button class="btn btn-peq" data-accion="acum-anio" data-d="1" ${anio >= a.ultimo_anio ? 'disabled' : ''} aria-label="Año siguiente">›</button></div>`;
+  // Solo huevos propios: los ingresos pasan a ser los de los huevos propios (los gastos son los mismos).
+  const solo = estado.acumSoloPropios;
+  const dias = solo ? a.dias.map(([f, , g, c, p]) => [f, p, g, c]) : a.dias;
+  const hayRec = a.dias.some(([, i, , , p]) => i !== p);
+  const interruptor = hayRec || solo ? `<label class="interruptor" title="Cuenta solo lo cobrado por los huevos de vuestras gallinas, sin lo de vender huevos recibidos">
+      <input type="checkbox" role="switch" data-acum-propios ${solo ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Solo huevos propios</label>` : '';
+  const ingTxt = solo ? 'Ingresos propios' : 'Ingresos';
   // Empieza el primer día con ingresos o gastos (el primer año no suele empezar el 1 de enero).
-  const i0 = a.dias.findIndex(([, i, g, c]) => i || g || c);
-  const D = i0 > 0 ? a.dias.slice(Math.max(0, i0 - 1)) : a.dias;
+  const i0 = dias.findIndex(([, i, g, c]) => i || g || c);
+  const D = i0 > 0 ? dias.slice(Math.max(0, i0 - 1)) : dias;
   const ult = D[D.length - 1];
   const hay = D.length && (ult[1] || ult[2]);
   let cuerpo = '<p class="vacio">No hay ingresos ni gastos este año.</p>';
@@ -2654,7 +2678,7 @@ async function htmlAcumulado() {
     });
     cuerpo = `
       <div class="balance-resumen">
-        <span>Ingresos <b class="positivo">${euros(ing)}</b></span>
+        <span>${ingTxt} <b class="positivo">${euros(ing)}</b></span>
         <span>${a.hay_sacos ? 'Coste según consumo' : 'Gastos'} <b class="negativo">${euros(coste)}</b></span>
         <span>Balance <b class="${clase(bal)}">${firmado(bal)}</b></span>
       </div>
@@ -2662,13 +2686,15 @@ async function htmlAcumulado() {
       ${htmlGrafico({
         titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
-        colValor: 'Ingresos', serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: 'Gastos (caja)' } : {}),
+        colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: 'Gastos (caja)' } : {}),
       })}
       ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan; los gastos de caja los cuentan el día de la compra (${euros(gas)}).</p>` : ''}`;
   }
   return `
     <section class="tarjeta bloque acumulado">
       <div class="cabecera-bloque"><h2>📈 Acumulado del año</h2>${nav}</div>
+      ${interruptor ? `<div class="acum-propios">${interruptor}</div>` : ''}
+      ${solo ? '<p class="pequeno suave">🥚 Solo huevos propios: los ingresos no incluyen lo cobrado por vender huevos recibidos. Los gastos son los mismos.</p>' : ''}
       ${cuerpo}
     </section>`;
 }
@@ -3841,21 +3867,9 @@ async function accion(btn) {
       }
       case 'recargar': return refrescar();
       case 'acum-anio': {
-        const sec = btn.closest('.acumulado');
-        estado.acumAnio += Number(btn.dataset.d);
-        $$('button', sec).forEach((b) => { b.disabled = true; });
-        const tmp = document.createElement('div');
-        try {
-          tmp.innerHTML = await htmlAcumulado();
-        } catch (e) {
-          estado.acumAnio -= Number(btn.dataset.d);
-          $$('button', sec).forEach((b) => { b.disabled = false; });
-          throw e;
-        }
-        const nuevo = tmp.firstElementChild;
-        sec.replaceWith(nuevo);
-        dibujarGraficos(nuevo);
-        return;
+        const d = Number(btn.dataset.d);
+        estado.acumAnio += d;
+        return await repintarAcumulado(btn.closest('.acumulado'), () => { estado.acumAnio -= d; });
       }
       case 'imprimir': return imprimirVista(btn.dataset.titulo ?? '');
       case 'ventas-medida': estado.ventasMedida = btn.dataset.medida; return refrescar();
@@ -3944,6 +3958,13 @@ function instalarEventos() {
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {
     if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }
+    if (ev.target.matches('[data-acum-propios]')) {
+      const antes = estado.acumSoloPropios;
+      estado.acumSoloPropios = ev.target.checked;
+      localStorage.setItem('ponedero-acum-propios', ev.target.checked ? '1' : '0');
+      repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSoloPropios = antes; }).catch((e) => aviso(e.message, true));
+      return;
+    }
     if (ev.target.matches('[data-balance-propios]')) {
       estado.balanceSoloPropios = ev.target.checked;
       localStorage.setItem('ponedero-balance-propios', ev.target.checked ? '1' : '0');

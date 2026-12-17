@@ -347,17 +347,29 @@ switch ($_GET['tipo'] ?? '') {
         $gas = $porDia('SELECT fecha, SUM(importe_cent) FROM gastos WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
         $gasDirecto = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
                                WHERE c.sacos = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
+        // Ingresos de huevos propios por día: el importe de cada venta repartido según el origen real de sus huevos (como el balance).
+        $sim = stock_simular($hasta);
+        $ingProp = [];
+        $st = db()->prepare('SELECT id, fecha, huevos, total_cent FROM ventas WHERE total_cent > 0 AND fecha BETWEEN ? AND ?');
+        $st->execute([$desde, $hasta]);
+        foreach ($st->fetchAll() as $v) {
+            $n = (int) $v['huevos'];
+            $prop = $sim['salidas'][(int) $v['id']]['propios'] ?? $n;
+            if ($n > 0) $ingProp[$v['fecha']] = ($ingProp[$v['fecha']] ?? 0) + (int) $v['total_cent'] * $prop / $n;
+        }
         $lineas = [];
         foreach (categorias_sacos() as $c) $lineas[] = sacos_linea((int) $c['id'], (int) $c['saco_dias']);
         $dias = [];
         $aIng = $aGas = $aDir = 0;
+        $aProp = 0.0;
         for ($d = $desde; $d <= $hasta; $d = date('Y-m-d', strtotime("$d +1 day"))) {
             $aIng += $ing[$d] ?? 0;
+            $aProp += $ingProp[$d] ?? 0;
             $aGas += $gas[$d] ?? 0;
             $aDir += $gasDirecto[$d] ?? 0;
             $consumido = 0;
             foreach ($lineas as $l) $consumido += coste_sacos($l, $desde, $d);
-            $dias[] = [$d, $aIng, $aGas, $aDir + $consumido];   // [fecha, ingresos, gastos (caja), coste según consumo]
+            $dias[] = [$d, $aIng, $aGas, $aDir + $consumido, (int) round($aProp)];   // [fecha, ingresos, gastos (caja), coste según consumo, ingresos propios]
         }
         responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
                    'hay_sacos' => (bool) $lineas, 'dias' => $dias]);
