@@ -791,6 +791,9 @@ dialog.stock-graf:not([open]) { display: none; }
 .nav-anio { display: flex; align-items: center; gap: .5rem; }
 .nav-anio .btn { min-width: 34px; justify-content: center; }
 .acum-cruce { margin: .4rem 0 .6rem; }
+.acum-prev-tit { margin: 0 0 .2rem; }
+.acum-prev { margin: 0 0 .6rem; padding-left: 1.2rem; list-style: none; }
+.acum-prev li { margin: .15rem 0; }
 .grafico.acumulado .g-linea { stroke: var(--c-venta); }
 .grafico.acumulado .g-mk { fill: var(--c-venta); }
 .grafico.acumulado .g-area { fill: var(--c-venta); opacity: .08; }

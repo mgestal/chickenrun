@@ -2909,27 +2909,35 @@ async function htmlAcumulado() {
     // Último día en que el coste iba por delante: desde el siguiente, los ingresos lo cubren.
     let iDef = -1;
     D.forEach(([, i, , c], k) => { if (i < c) iDef = k; });
-    // Punto de equilibrio previsto: con el ritmo de los últimos RITMO_EQUILIBRIO días (o los que haya, mínimo 7),
-    // cuándo alcanzarían los ingresos al coste. Solo en el año en curso y si los ingresos crecen más deprisa.
+    // Punto de equilibrio previsto: cuándo alcanzarían los ingresos al coste, con dos ritmos (mínimo 7 días cada uno):
+    // el de los últimos RITMO_EQUILIBRIO días (o los que haya) y, del día 7 al 20, el del mes en curso. Solo en el año en curso.
     const enCurso = ult[0] === hoy();
-    const k = Math.min(RITMO_EQUILIBRIO, D.length - 1);
-    let prevision = '';
-    if (bal < 0 && enCurso && k >= 7) {
-      const ref = D[D.length - 1 - k];
+    const prevision = (k, nombre) => {
+      if (k < 7) return '';
+      const ref = D[D.length - 1 - k] ?? [null, 0, 0, 0];   // antes del 1 de enero, todo a cero
       const ritmoIng = (ing - ref[1]) / k, ritmoCoste = (coste - ref[3]) / k;
-      const ritmo = `al ritmo de los últimos ${k} días: +${euros(Math.round(ritmoIng))}/día de ingresos y ${euros(Math.round(ritmoCoste))}/día de coste`;
+      const ritmo = `+${euros(Math.round(ritmoIng))}/día de ingresos y ${euros(Math.round(ritmoCoste))}/día de coste`;
+      let r = 'no se alcanza';
       if (ritmoIng > ritmoCoste) {
-        const dias = Math.ceil(-bal / (ritmoIng - ritmoCoste));
-        const f = sumarDias(hoy(), dias);
-        prevision = ` · 📈 <b>Punto de equilibrio previsto:</b> hacia el <b>${esc(fmtFecha(f))}</b>${f.slice(0, 4) > String(anio) ? ' (ya el año que viene)' : ''} <span class="suave">(${ritmo})</span>.`;
-      } else {
-        prevision = ` · 📉 <b>Punto de equilibrio previsto:</b> no se alcanza al ritmo actual <span class="suave">(${ritmo})</span>.`;
+        const f = sumarDias(hoy(), Math.ceil(-bal / (ritmoIng - ritmoCoste)));
+        r = `hacia el <b>${esc(fmtFecha(f))}</b>${f.slice(0, 4) > String(anio) ? ' (ya el año que viene)' : ''}`;
       }
+      return `<li>${ritmoIng > ritmoCoste ? '📈' : '📉'} ${nombre}: ${r} <span class="suave">(${ritmo})</span></li>`;
+    };
+    let previsiones = '';
+    if (bal < 0 && enCurso) {
+      const diaMesHoy = deIso(hoy()).getDate();
+      const mes = deIso(hoy()).toLocaleDateString('es-ES', { month: 'long' });
+      const k30 = Math.min(RITMO_EQUILIBRIO, D.length - 1);
+      const items = prevision(k30, `Con el ritmo de los últimos ${k30} días`)
+        // Del día 21 en adelante, el mes ya se parece a los últimos 30 días: solo esa medida.
+        + (diaMesHoy <= 20 ? prevision(diaMesHoy, `Con el ritmo de lo que va de ${mes} (${diaMesHoy} días)`) : '');
+      if (items) previsiones = `<p class="pequeno acum-prev-tit"><b>Punto de equilibrio previsto</b></p><ul class="pequeno acum-prev">${items}</ul>`;
     }
     const cruce = bal >= 0
       ? `✅ Los ingresos cubren el coste ${iDef < 0 ? 'desde el principio del año' : `desde el ${fmtFecha(D[iDef + 1][0])}`}.`
       : enCurso
-        ? `⏳ Hasta hoy, a los ingresos les faltan <b class="negativo">${euros(-bal)}</b> para cubrir el coste${prevision || '.'}`
+        ? `⏳ Hasta hoy, a los ingresos les faltan <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`
         : `⏳ Al terminar el año, a los ingresos les faltaron <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`;
     const puntos = D.map(([f, i, g, c]) => {
       const d = deIso(f);
@@ -2945,7 +2953,7 @@ async function htmlAcumulado() {
         <span>${a.hay_sacos ? 'Coste según consumo' : 'Gastos'} <b class="negativo">${euros(coste)}</b></span>
         <span>Balance <b class="${clase(bal)}">${firmado(bal)}</b></span>
       </div>
-      <p class="pequeno acum-cruce">${cruce}</p>
+      <p class="pequeno acum-cruce">${cruce}</p>${previsiones}
       ${htmlGrafico({
         titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
