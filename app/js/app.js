@@ -2737,7 +2737,7 @@ async function vistaInformes(el) {
   const conVar = (valor, v) => (v ? `<span class="con-var">${valor}${v}</span>` : valor);
   const maxCat = Math.max(1, ...gas.categorias.map((c) => c.total_cent));
   const t = comp.totales;
-  const dz = `${(bal.puestos / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;  // docenas puestas, con decimal
+  const dz = `${(bal.puestos / 12).toLocaleString('es-ES', { maximumFractionDigits: 2 })} doc.`;  // docenas puestas, con dos decimales para que la fórmula cuadre
   // Costes autoconsumo: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas propias que os
   // quedáis (autoconsumo y las que siguen en stock al final del periodo) o dais. Los recibidos no cuentan: no costaron.
   const so = bal.salidas_origen;
@@ -2751,7 +2751,8 @@ async function vistaInformes(el) {
   const costeConsumido = costeAuto(bal);
   // Mínimo de docenas a vender, al precio medio de venta del periodo, para cubrir el coste (según consumo).
   const pm = bal.precio_medio_cent;
-  const minDoc = pm ? Math.ceil(bal.coste_cent / pm) : null;
+  const minDoc = pm ? bal.coste_cent / pm : null;  // sin redondear: se compara con las puestas tal cual
+  const dec1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dec = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
   const vendDoc = so.vendidos.propios / 12;
   const varCard = (act, prev, fmtPrev = euros) => {
@@ -2852,7 +2853,9 @@ async function vistaInformes(el) {
           <div class="det">(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div>
           ${varCard(bal.coste_neto_docena_cent, B?.coste_neto_docena_cent, perdidaTxt)}
           <div class="det min-docenas">${minDoc === null ? 'Sin ventas en el periodo: no hay precio medio para calcular cuánto vender.'
-            : `Para no perder: <b>${fmtNum(minDoc)} doc.</b> a ${euros(pm)} (precio medio). Vendidas: ${dec(vendDoc)} doc.${minDoc > bal.puestos / 12 ? ` ⚠️ Son más de las puestas (${dz})` : ''}`}</div></div>
+            : `${bal.coste_neto_docena_cent !== null && bal.coste_neto_docena_cent <= 0
+              ? `✅ Costes cubiertos: bastaba con <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).`
+              : `Para no perder: <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).${minDoc > bal.puestos / 12 ? ` ⚠️ ${minDoc > bal.puestos / 6 ? 'Es más del doble de' : 'Son más que'} las puestas (${dz}).` : ''}`}<br>Vendidas: ${dec(vendDoc)} doc.`}</div></div>
         <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
           <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
@@ -2861,7 +2864,7 @@ async function vistaInformes(el) {
       <ul class="explica pequeno">
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(bal.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
-        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas. Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
+        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
         <li><b>Costes autoconsumo:</b> (gastos − <b>todos</b> los ingresos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
       </ul>`}
     </section>

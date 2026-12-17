@@ -73,7 +73,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - **Autoconsumo**: cada salida para casa del periodo (paginadas), con su fecha, huevos, observaciones y la frescura de sus huevos (edad media y rango), un total con las veces, las docenas y la frescura media, y debajo el huevo más viejo del periodo.
 - **Acumulado del año**: ingresos frente a coste sumados día a día, con flechas para cambiar de año; indica desde cuándo los ingresos cubren el coste o cuánto falta, y cuándo se alcanzaría el punto de equilibrio al ritmo actual.
 - **Exportar**: todos los movimientos del periodo en CSV (para una hoja de cálculo) e **imprimir o guardar en PDF** los informes.
-- Gastos por categoría y ventas por comprador, con la última compra, cada cuántos días compra de media y el precio medio por docena. El **autoconsumo** va en su propia tabla, por persona.
+- Gastos por categoría y ventas por comprador, con la última compra, cada cuántos días compra de media y el precio medio por docena. El **autoconsumo** va en su propia tabla, con una fila por salida.
 
 ### 🏆 Juego familiar
 - **Ranking** por semana, mes, año o desde siempre, con podio y clasificación; con las flechas ‹ › se ven también las semanas, meses y años anteriores.
