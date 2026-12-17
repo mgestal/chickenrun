@@ -862,3 +862,14 @@ a.btn { text-decoration: none; }
 @media (max-width: 480px) { .tabla-autoconsumo .celda-nota { min-width: 2.4rem; } }
 .tabla-autoconsumo td.celda-nota[data-accion] { cursor: pointer; }
 .mas-viejo .chip-fr{display:inline-flex;margin:0 0 0 .2rem;vertical-align:middle}
+/* Informes → Balance: interruptor «Solo huevos propios» */
+.balance-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
+.balance-cab h2 { margin-bottom: 0; }
+.interruptor { display: inline-flex; align-items: center; gap: .5rem; font-size: .9rem; cursor: pointer; user-select: none; }
+.interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.interruptor .pista { position: relative; width: 2.4rem; height: 1.35rem; border-radius: 1rem; background: #cfc6b8; transition: background .15s; flex: none; }
+.interruptor .pista::after { content: ""; position: absolute; top: .15rem; left: .15rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+.interruptor input:checked + .pista { background: var(--c-puesta); }
+.interruptor input:checked + .pista::after { transform: translateX(1.05rem); }
+.interruptor input:focus-visible + .pista { outline: 2px solid var(--c-puesta); outline-offset: 2px; }
+@media print { .interruptor { display: none; } }

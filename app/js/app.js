@@ -141,6 +141,7 @@ const estado = {
   filtroInformes: null,
   filtroPuestas: null,
   ventasMedida: 'docenas',
+  balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
@@ -2762,10 +2763,28 @@ async function vistaInformes(el) {
   const perdidaTxt = (c) => (c > 0 ? `pérdida de ${euros(c)}` : c < 0 ? `beneficio de ${euros(-c)}` : euros(0));
   const autoTxt = (c) => (c > 0 ? euros(c) : 'gratis');
   const costeAutoB = B ? costeAuto(B) : null;
+  // Balance con solo los huevos propios (interruptor): fuera los recibidos, sus salidas, su stock y sus ingresos.
+  const soloProp = estado.balanceSoloPropios;
+  const soloPropios = (b) => {
+    const o = b.salidas_origen;
+    const prop = (x) => ({ propios: x.propios, recibidos: 0 });
+    const regTot = o.regalados.propios + o.regalados.recibidos;
+    return { ...b, recibidos: 0,
+      vendidos: o.vendidos.propios, regalados: o.regalados.propios, autoconsumo: o.autoconsumo.propios, descartados: o.descartados.propios,
+      salidas_origen: { vendidos: prop(o.vendidos), regalados: prop(o.regalados), autoconsumo: prop(o.autoconsumo), descartados: prop(o.descartados) },
+      stock_fin: b.stock_fin_origen.propios, stock_fin_origen: prop(b.stock_fin_origen),
+      ingresos_cent: b.ingresos_propios_cent, ingresos_recibidos_cent: 0,
+      balance_cent: b.ingresos_propios_cent - b.gastos_cent,
+      regalados_valor_cent: regTot ? Math.round(b.regalados_valor_cent * o.regalados.propios / regTot) : 0 };
+  };
+  const bb = soloProp ? soloPropios(bal) : bal;
+  const Ab = A && soloProp ? soloPropios(A) : A;
+  const sb = bb.salidas_origen;
+  const hayRecibidosReal = bal.recibidos > 0 || bal.ingresos_recibidos_cent > 0 || Object.values(so).some((x) => x.recibidos > 0) || bal.stock_fin_origen.recibidos > 0;
   const lineaHuevos = (txt, n, cls = '', extra = '', por = null, v = '') =>
     `<div class="linea ${extra}"><span>${txt}${por && n ? ` <small class="suave">${desglose(por)}</small>` : ''}</span>${conVar(`<b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b>`, v)}</div>`;
   // Desglose por origen (solo si en el periodo hay algo recibido).
-  const hayRecibidos = bal.recibidos > 0 || bal.stock_fin_origen.recibidos > 0 || Object.values(so).some((x) => x.recibidos > 0);
+  const hayRecibidos = bb.recibidos > 0 || bb.stock_fin_origen.recibidos > 0 || Object.values(sb).some((x) => x.recibidos > 0);
   const desglose = (p) => `🥚 ${fmtNum(p.propios)} · 🔵 ${fmtNum(p.recibidos)}`;
   const sumaPor = (...l) => ({ propios: l.reduce((a, x) => a + x.propios, 0), recibidos: l.reduce((a, x) => a + x.recibidos, 0) });
   const porOrigen = (p) => (hayRecibidos ? p : null);
@@ -2773,37 +2792,37 @@ async function vistaInformes(el) {
   // Dinero: una caja por cálculo (caja y, si hay sacos, según consumo), cada una con su resta completa.
   const firmado = (c) => (c > 0 ? `+ ${euros(c)}` : c < 0 ? `− ${euros(-c)}` : euros(0));
   const claseSigno = (c) => (c > 0 ? 'positivo' : c < 0 ? 'negativo' : '');
-  const hayConsumo = !!(bal.reparto_compras_cent || bal.reparto_consumido_cent);
-  const balCaja = bal.balance_cent;
-  const balConsumo = bal.ingresos_cent - bal.coste_cent;
+  const hayConsumo = !!(bb.reparto_compras_cent || bb.reparto_consumido_cent);
+  const balCaja = bb.balance_cent;
+  const balConsumo = bb.ingresos_cent - bb.coste_cent;
   const lineaDinero = (txt, c, signo, title = '', v = '') =>
     `<div class="linea"><span${title ? ` title="${esc(title)}"` : ''}>${txt}</span>${conVar(c ? `<b class="${signo === '+' ? 'positivo' : 'negativo'}">${signo} ${euros(c)}</b>` : `<b>${euros(0)}</b>`, v)}</div>`;
   const detalle = (txt, c, title = '') =>
     `<div class="linea pequeno detalle"><span${title ? ` title="${esc(title)}"` : ''}>· ${txt}</span><span class="suave">${euros(c)}</span></div>`;
-  const lineaIngresos = lineaDinero('Ingresos', bal.ingresos_cent, '+', '', varPct(bal.ingresos_cent, A?.ingresos_cent, 1, euros));
+  const lineaIngresos = lineaDinero('Ingresos', bb.ingresos_cent, '+', '', varPct(bb.ingresos_cent, Ab?.ingresos_cent, 1, euros));
   const resultado = (c, title, prev) =>
     `<div class="linea resultado"><span${title ? ` title="${esc(title)}"` : ''}>Balance</span>${conVar(`<span class="${claseSigno(c)}">${firmado(c)}</span>`, varEur(c, prev, 1))}</div>`;
-  const balConsumoAnt = A ? A.ingresos_cent - A.coste_cent : null;
+  const balConsumoAnt = Ab ? Ab.ingresos_cent - Ab.coste_cent : null;
   const htmlDinero = `
         <div class="balance-dinero">
           <div class="caja-balance">
             <div class="caja-tit">💶 ${hayConsumo ? 'Caja' : 'Balance'}</div>
             ${hayConsumo ? '<p class="caja-sub">Los sacos cuentan el día de la compra</p>' : ''}
             ${lineaIngresos}
-            ${hayRecibidos && bal.ingresos_cent ? detalle('de huevos propios 🥚', bal.ingresos_propios_cent) + detalle('de huevos recibidos 🔵', bal.ingresos_recibidos_cent) : ''}
-            ${lineaDinero('Gastos', bal.gastos_cent, '−', '', varPct(bal.gastos_cent, A?.gastos_cent, -1, euros))}
-            ${bal.reparto_detalle.filter((c) => c.sin_consumir_cent).map((c) => detalle(`${esc(c.nombre.toLowerCase())} aún sin consumir`, c.sin_consumir_cent, `Comprado en el periodo y aún sin consumir al final (${finStock}): sacos sin abrir o a medias`)).join('')}
-            ${resultado(balCaja, 'Ingresos − gastos', A?.balance_cent)}
+            ${hayRecibidos && bb.ingresos_cent ? detalle('de huevos propios 🥚', bb.ingresos_propios_cent) + detalle('de huevos recibidos 🔵', bb.ingresos_recibidos_cent) : ''}
+            ${lineaDinero('Gastos', bb.gastos_cent, '−', '', varPct(bb.gastos_cent, Ab?.gastos_cent, -1, euros))}
+            ${bb.reparto_detalle.filter((c) => c.sin_consumir_cent).map((c) => detalle(`${esc(c.nombre.toLowerCase())} aún sin consumir`, c.sin_consumir_cent, `Comprado en el periodo y aún sin consumir al final (${finStock}): sacos sin abrir o a medias`)).join('')}
+            ${resultado(balCaja, 'Ingresos − gastos', Ab?.balance_cent)}
           </div>
           ${hayConsumo ? `
           <div class="caja-balance">
             <div class="caja-tit">📦 Según consumo</div>
             <p class="caja-sub">Los sacos cuentan según se gastan (como el coste por docena)</p>
             ${lineaIngresos}
-            ${lineaDinero('Gastos consumidos', bal.coste_cent, '−', '', varPct(bal.coste_cent, A?.coste_cent, -1, euros))}
-            ${bal.reparto_detalle.filter((c) => c.consumido_cent).map((c) => detalle(esc(c.nombre.toLowerCase()), c.consumido_cent)).join('')}
-            ${bal.coste_cent - bal.reparto_consumido_cent ? detalle('resto de gastos (por fecha de compra)', bal.coste_cent - bal.reparto_consumido_cent) : ''}
-            ${resultado(balConsumo, `Ingresos − gastos, con ${bal.reparto_categorias.join(' y ').toLowerCase()} por lo consumido en el periodo`, balConsumoAnt)}
+            ${lineaDinero('Gastos consumidos', bb.coste_cent, '−', '', varPct(bb.coste_cent, Ab?.coste_cent, -1, euros))}
+            ${bb.reparto_detalle.filter((c) => c.consumido_cent).map((c) => detalle(esc(c.nombre.toLowerCase()), c.consumido_cent)).join('')}
+            ${bb.coste_cent - bb.reparto_consumido_cent ? detalle('resto de gastos (por fecha de compra)', bb.coste_cent - bb.reparto_consumido_cent) : ''}
+            ${resultado(balConsumo, `Ingresos − gastos, con ${bb.reparto_categorias.join(' y ').toLowerCase()} por lo consumido en el periodo`, balConsumoAnt)}
           </div>` : ''}
         </div>`;
 
@@ -2814,25 +2833,28 @@ async function vistaInformes(el) {
     </section>
 
     <section class="tarjeta bloque">
-      <h2>Balance</h2>
+      <div class="balance-cab"><h2>Balance</h2>
+        ${hayRecibidosReal || soloProp ? `<label class="interruptor" title="Cuentas solo con los huevos de vuestras gallinas: sin los recibidos, lo que salió de ellos, su stock ni lo cobrado por venderlos">
+          <input type="checkbox" role="switch" data-balance-propios ${soloProp ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Solo huevos propios</label>` : ''}</div>
+      ${soloProp ? '<p class="pequeno suave">🥚 Solo huevos propios: sin los recibidos, lo que salió de ellos ni lo cobrado por venderlos. Los gastos son los mismos.</p>' : ''}
       <div class="balance-resumen">${hayConsumo
-        ? `<span>💶 Caja <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, A?.balance_cent, 1)}</span><span>📦 Según consumo <b class="${claseSigno(balConsumo)}">${firmado(balConsumo)}</b> ${varEur(balConsumo, balConsumoAnt, 1)}</span>`
-        : `<span>💶 Balance <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, A?.balance_cent, 1)}</span>`}</div>
+        ? `<span>💶 Caja <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, Ab?.balance_cent, 1)}</span><span>📦 Según consumo <b class="${claseSigno(balConsumo)}">${firmado(balConsumo)}</b> ${varEur(balConsumo, balConsumoAnt, 1)}</span>`
+        : `<span>💶 Balance <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, Ab?.balance_cent, 1)}</span>`}</div>
       ${A || B ? `<p class="pequeno suave comparado">${A ? `▲▼ Totales comparados con <b>${esc(antTxt)}</b>${ant.tramo ? ' (el mismo tramo, porque el periodo está en curso)' : ''}; pasa el dedo o el ratón por encima para ver la cifra de entonces.` : ''}
         ${B ? ` Los costes por docena y las medias, con <b>${esc(bTxt)}</b>${ant.tramo ? ' completo' : ''}.` : ''}</p>` : ''}
       <div class="balance">
         <div class="grupo">Entradas de huevos</div>
-        ${lineaHuevos('↑ Puestos', bal.puestos, 'c-puesta', '', null, varPct(bal.puestos, A?.puestos, 1))}
-        ${lineaHuevos('→ Recibidos', bal.recibidos, 'c-entrada', '', null, varPct(bal.recibidos, A?.recibidos))}
-        ${lineaHuevos('Total entradas', bal.puestos + bal.recibidos, '', 'subtotal')}
+        ${lineaHuevos('↑ Puestos', bb.puestos, 'c-puesta', '', null, varPct(bb.puestos, Ab?.puestos, 1))}
+        ${soloProp ? '' : `${lineaHuevos('→ Recibidos', bb.recibidos, 'c-entrada', '', null, varPct(bb.recibidos, Ab?.recibidos))}
+        ${lineaHuevos('Total entradas', bb.puestos + bb.recibidos, '', 'subtotal')}`}
         <div class="grupo">Salidas de huevos</div>
-        ${lineaHuevos('Vendidos', bal.vendidos, 'c-venta', '', porOrigen(so.vendidos), varPct(bal.vendidos, A?.vendidos, 1))}
-        ${lineaHuevos('Regalados', bal.regalados, '', '', porOrigen(so.regalados), varPct(bal.regalados, A?.regalados))}
-        ${bal.regalados_valor_cent ? `<div class="linea pequeno detalle"><span title="Cada regalo al precio de su comprador o, si no tiene, al precio medio de venta del periodo">· valorados a precio de venta</span>${conVar(`<span class="suave">≈ ${euros(bal.regalados_valor_cent)}</span>`, varPct(bal.regalados_valor_cent, A?.regalados_valor_cent, 0, euros))}</div>` : ''}
-        ${lineaHuevos('Autoconsumo', bal.autoconsumo, '', '', porOrigen(so.autoconsumo), varPct(bal.autoconsumo, A?.autoconsumo))}
-        ${bal.descartados || A?.descartados ? lineaHuevos('Descartados 🗑️', bal.descartados, 'c-descarte', '', porOrigen(so.descartados), varPct(bal.descartados, A?.descartados, -1)) : ''}
-        ${lineaHuevos('Total salidas', bal.vendidos + bal.regalados + bal.autoconsumo + bal.descartados, '', 'subtotal', porOrigen(sumaPor(so.vendidos, so.regalados, so.autoconsumo, so.descartados)))}
-        ${lineaHuevos(`En stock ${finStock}`, bal.stock_fin, '', '', porOrigen(bal.stock_fin_origen))}
+        ${lineaHuevos('Vendidos', bb.vendidos, 'c-venta', '', porOrigen(sb.vendidos), varPct(bb.vendidos, Ab?.vendidos, 1))}
+        ${lineaHuevos('Regalados', bb.regalados, '', '', porOrigen(sb.regalados), varPct(bb.regalados, Ab?.regalados))}
+        ${bb.regalados_valor_cent ? `<div class="linea pequeno detalle"><span title="Cada regalo al precio de su comprador o, si no tiene, al precio medio de venta del periodo">· valorados a precio de venta</span>${conVar(`<span class="suave">≈ ${euros(bb.regalados_valor_cent)}</span>`, varPct(bb.regalados_valor_cent, Ab?.regalados_valor_cent, 0, euros))}</div>` : ''}
+        ${lineaHuevos('Autoconsumo', bb.autoconsumo, '', '', porOrigen(sb.autoconsumo), varPct(bb.autoconsumo, Ab?.autoconsumo))}
+        ${bb.descartados || Ab?.descartados ? lineaHuevos('Descartados 🗑️', bb.descartados, 'c-descarte', '', porOrigen(sb.descartados), varPct(bb.descartados, Ab?.descartados, -1)) : ''}
+        ${lineaHuevos('Total salidas', bb.vendidos + bb.regalados + bb.autoconsumo + bb.descartados, '', 'subtotal', porOrigen(sumaPor(sb.vendidos, sb.regalados, sb.autoconsumo, sb.descartados)))}
+        ${lineaHuevos(`En stock ${finStock}`, bb.stock_fin, '', '', porOrigen(bb.stock_fin_origen))}
         ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
         ${htmlDinero}
       </div>
@@ -3879,6 +3901,11 @@ function instalarEventos() {
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {
     if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }
+    if (ev.target.matches('[data-balance-propios]')) {
+      estado.balanceSoloPropios = ev.target.checked;
+      localStorage.setItem('ponedero-balance-propios', ev.target.checked ? '1' : '0');
+      return refrescar();
+    }
     if (ev.target.matches('[data-tipo-salida]')) { estado.salidasTipos[ev.target.dataset.tipoSalida] = ev.target.checked; return refrescar(); }
     if (ev.target.matches('[data-filtro] select')) ev.target.form.requestSubmit();
   });
