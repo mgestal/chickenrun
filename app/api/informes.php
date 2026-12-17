@@ -104,6 +104,9 @@ switch ($_GET['tipo'] ?? '') {
             'ventas' => (object) $ventas, 'total_ventas' => array_sum($ventas),
             'entradas' => (object) $entradas, 'total_entradas' => array_sum($entradas),
             'ubicacion' => ubicacion(),
+            // Primera y última puesta registradas: el calendario solo deja moverse entre ellas.
+            'primera_puesta' => db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn() ?: null,
+            'ultima_puesta' => db()->query('SELECT MAX(fecha) FROM puestas')->fetchColumn() ?: null,
             'diario' => $yo['admin'] ? (object) diario_dias($desde, $hasta) : new stdClass(),   // días con notas (📓)
         ]);
 

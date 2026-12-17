@@ -2323,6 +2323,9 @@ async function vistaCalendario(el) {
   const diasTranscurridos = Math.max(1, Math.min(Math.round((deIso(hasta < hoyS ? hasta : hoyS) - deIso(desde)) / 864e5) + 1,
     Math.round((deIso(hasta) - deIso(desde)) / 864e5) + 1));
   const media = desde > hoyS ? 0 : datos.total / diasTranscurridos;
+  // Solo se puede ir hacia atrás o adelante mientras haya puestas registradas (de la primera a la última).
+  const hayAntes = !!datos.primera_puesta && desde > datos.primera_puesta;
+  const hayDespues = !!datos.ultima_puesta && hasta < datos.ultima_puesta;
 
   el.innerHTML = `
     <div class="chips">
@@ -2331,9 +2334,9 @@ async function vistaCalendario(el) {
     </div>
     <div class="tarjeta">
       <div class="cal-nav">
-        <button class="btn btn-icono" data-accion="cal-mover" data-dir="-1" aria-label="Anterior">‹</button>
+        <button class="btn btn-icono" data-accion="cal-mover" data-dir="-1" aria-label="Anterior" ${hayAntes ? '' : 'disabled title="No hay puestas anteriores"'}>‹</button>
         <h2>${esc(titulo)}</h2>
-        <button class="btn btn-icono" data-accion="cal-mover" data-dir="1" aria-label="Siguiente">›</button>
+        <button class="btn btn-icono" data-accion="cal-mover" data-dir="1" aria-label="Siguiente" ${hayDespues ? '' : 'disabled title="No hay puestas posteriores"'}>›</button>
       </div>
       <div class="cal ${c.modo}">
         ${['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map((d) => `<span class="dsem">${d}</span>`).join('')}
