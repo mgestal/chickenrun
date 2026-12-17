@@ -1,5 +1,6 @@
 <?php
-// GET → [{id, nombre, usos}]   POST {nombre}   PUT {id, nombre}   DELETE ?id (solo si no está en uso)
+// GET → [{id, nombre, sacos, amortiza, vida_anios, usos}]   POST {nombre}   PUT {id, nombre} o {id, vida_anios}
+// (vida útil por defecto de una categoría que se amortiza)   DELETE ?id (solo si no está en uso)
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 requerir_admin();
@@ -13,7 +14,7 @@ function nombre_libre(string $nombre, int $excepto = 0): void
 
 switch (metodo()) {
     case 'GET':
-        responder(db()->query('SELECT c.id, c.nombre, c.sacos, COUNT(g.id) AS usos
+        responder(db()->query('SELECT c.id, c.nombre, c.sacos, c.amortiza, c.vida_anios, COUNT(g.id) AS usos
                                FROM categorias c LEFT JOIN gastos g ON g.categoria_id = c.id
                                GROUP BY c.id ORDER BY c.nombre COLLATE NOCASE')->fetchAll());
 
@@ -27,6 +28,14 @@ switch (metodo()) {
     case 'PUT':
         $d = cuerpo_json();
         $id = validar_entero($d['id'] ?? null, 'id', 1);
+        if (array_key_exists('vida_anios', $d)) {
+            $anios = $d['vida_anios'];
+            if (!is_numeric($anios) || (float) $anios < 0.5 || (float) $anios > 50) error_json('Años de vida útil no válidos (entre 0,5 y 50)');
+            $st = db()->prepare('UPDATE categorias SET vida_anios = ? WHERE id = ? AND amortiza = 1');
+            $st->execute([round((float) $anios * 2) / 2, $id]);
+            if ($st->rowCount() === 0) error_json('Categoría no encontrada', 404);
+            responder(['id' => $id, 'vida_anios' => round((float) $anios * 2) / 2]);
+        }
         $nombre = validar_texto($d['nombre'] ?? null, 'nombre', 60);
         nombre_libre($nombre, $id);
         $st = db()->prepare('UPDATE categorias SET nombre = ? WHERE id = ?');

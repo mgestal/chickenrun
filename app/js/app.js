@@ -144,6 +144,7 @@ const estado = {
   ventasMedida: 'docenas',
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
+  costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
@@ -1187,6 +1188,7 @@ async function avisarEncargos() {
 
 // ---------------------------------------------------------------- Gasto
 // En categorías que se reparten (Pienso, Saneamiento) se pide además el día en que se abrió (vacío = en reserva).
+// En las que se amortizan (Inmovilizado), los años de vida útil (por defecto, los de la categoría) y la baja.
 async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) {
   await cargarCategorias();
   if (!estado.categorias.length) { aviso('Crea primero una categoría en Ajustes', true); return; }
@@ -1197,32 +1199,54 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
       <label>Fecha <input type="date" name="fecha" value="${g ? g.fecha : hoy()}" required></label>
       <label>Categoría
         <select name="categoria" required>
-          ${estado.categorias.map((c) => `<option value="${c.id}" data-sacos="${c.sacos ? 1 : 0}" ${(g ? c.id === g.categoria_id : c.id === categoria) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+          ${estado.categorias.map((c) => `<option value="${c.id}" data-sacos="${c.sacos ? 1 : 0}" data-amortiza="${c.amortiza ? 1 : 0}" data-vida="${c.vida_anios ?? 5}" ${(g ? c.id === g.categoria_id : c.id === categoria) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
         </select>
       </label>
       <label data-apertura>📦 Abierto el <input type="date" name="apertura" max="${hoy()}" value="${g ? (g.apertura ?? '') : apertura}"></label>
       <p class="pequeno suave" data-apertura>Vacío = todavía sin abrir (en reserva). Al abrir uno, el anterior de la misma categoría se da por terminado el día antes. Su precio cuenta en el coste por docena según se consume (ver Sacos).</p>
       <label>Descripción <input name="descripcion" maxlength="300" value="${esc(g?.descripcion ?? '')}" placeholder="p. ej. Saco de pienso 25 kg"></label>
-      <label>Importe (€) <input name="importe" inputmode="decimal" required value="${g ? eurosPlano(g.importe_cent) : ''}" placeholder="0,00" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*€?\\s*"></label>`,
+      <label>Importe (€) <input name="importe" inputmode="decimal" required value="${g ? eurosPlano(g.importe_cent) : ''}" placeholder="0,00" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*€?\\s*"></label>
+      <label data-amortiza>🏗️ Años de vida útil <input type="number" name="vida" min="0.5" max="50" step="0.5" value="${g?.vida_meses ? g.vida_meses / 12 : ''}"></label>
+      <p class="pequeno suave" data-amortiza data-amort-info></p>
+      ${g?.amortiza ? `<label data-amortiza>Dado de baja el <input type="date" name="baja" min="${g.fecha}" max="${hoy()}" value="${g.baja ?? ''}"></label>
+      <p class="pequeno suave" data-amortiza>Si se rompe o se retira antes de tiempo. Lo que quedaba por amortizar cuenta ese día.</p>` : ''}`,
     alAbrir(form) {
-      const sync = () => {
-        const sacos = form.categoria.selectedOptions[0]?.dataset.sacos === '1';
-        $$('[data-apertura]', form).forEach((x) => { x.style.display = sacos ? '' : 'none'; });
+      // Amortización: cuánto cuenta al mes y hasta cuándo, según el importe, la fecha y los años.
+      const info = () => {
+        const anios = Number(form.vida.value), imp = parseEuros(form.importe.value);
+        const p = $('[data-amort-info]', form);
+        if (!(anios > 0) || imp === null || !form.fecha.value) { p.textContent = 'Su precio se reparte por igual entre los días de su vida útil (coste por docena y balance según consumo); en caja cuenta el día de la compra.'; return; }
+        const fin = deIso(form.fecha.value);
+        fin.setMonth(fin.getMonth() + Math.round(anios * 12));
+        fin.setDate(fin.getDate() - 1);
+        p.textContent = `≈ ${euros(Math.round(imp / (anios * 12)))} al mes (${euros(Math.round(imp / anios))} al año), hasta el ${fmtFecha(iso(fin))}. En caja cuenta el día de la compra.`;
       };
-      form.categoria.addEventListener('change', sync);
-      sync();
+      const sync = (cambio) => {
+        const op = form.categoria.selectedOptions[0];
+        const sacos = op?.dataset.sacos === '1', amort = op?.dataset.amortiza === '1';
+        $$('[data-apertura]', form).forEach((x) => { x.style.display = sacos ? '' : 'none'; });
+        $$('[data-amortiza]', form).forEach((x) => { x.style.display = amort ? '' : 'none'; });
+        form.vida.required = amort;
+        if (amort && (cambio || !form.vida.value)) form.vida.value = op.dataset.vida;
+        info();
+      };
+      form.categoria.addEventListener('change', () => sync(true));
+      ['input', 'change'].forEach((t) => ['vida', 'importe', 'fecha'].forEach((n) => form[n].addEventListener(t, info)));
+      sync(false);
       if (!g) form.importe.focus();
     },
     async guardar(form) {
       const importe = parseEuros(form.importe.value);
       if (importe === null) throw new ErrorApi('Importe no válido (ej.: 12,50)');
       const sacos = form.categoria.selectedOptions[0]?.dataset.sacos === '1';
+      const amort = form.categoria.selectedOptions[0]?.dataset.amortiza === '1';
       const body = {
         fecha: form.fecha.value,
         categoria_id: Number(form.categoria.value),
         descripcion: form.descripcion.value,
         importe_cent: importe,
         apertura: sacos && form.apertura.value ? form.apertura.value : null,
+        ...(amort ? { vida_anios: Number(form.vida.value), baja: form.baja?.value || null } : {}),
       };
       if (g) await api('gastos.php', { method: 'PUT', body: { ...body, id: g.id } });
       else await api('gastos.php', { method: 'POST', body });
@@ -1514,6 +1538,18 @@ function filaEntrada(e) {
       <div class="der"><span class="importe entrada">${huevosTxt(e.huevos)}</span><span class="sub">${docenas(e.huevos)}</span></div>
     </li>`;
 }
+/** Años con un decimal como mucho: «1 año», «2,5 años». */
+function fmtAnios(a) {
+  const t = Number(a).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+  return `${t} ${t === '1' ? 'año' : 'años'}`;
+}
+/** Estado de la amortización de un gasto de inmovilizado: años, lo que queda y hasta cuándo. */
+function amortTxt(g) {
+  const vida = fmtAnios(g.vida_efectiva_meses / 12);
+  if (g.baja && g.baja <= g.fin) return `${vida} · dado de baja el ${fmtFechaCorta(g.baja)}`;
+  if (!g.pendiente_cent) return `${vida} · amortizado del todo`;
+  return `${vida} · quedan ${euros(g.pendiente_cent)} · hasta ${deIso(g.fin).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }).replace('.', '')}`;
+}
 function filaGasto(g) {
   estado.cache.gastos.set(g.id, g);
   return `
@@ -1521,6 +1557,7 @@ function filaGasto(g) {
       <div class="princ">
         <strong>${esc(g.descripcion || g.categoria)}</strong>
         <span class="sub">${fmtFechaCorta(g.fecha)} · ${esc(g.categoria)}${g.sacos ? ` · ${g.apertura ? `📦 abierto el ${fmtFechaCorta(g.apertura)}` : '📦 sin abrir'}` : ''}${autorTxt(g)}</span>
+        ${g.amortiza ? `<span class="sub amort">🏗️ ${amortTxt(g)}</span>` : ''}
       </div>
       <div class="der"><span class="importe gasto">${euros(g.importe_cent)}</span></div>
     </li>`;
@@ -2688,7 +2725,7 @@ async function htmlAcumulado() {
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
         colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: 'Gastos (caja)' } : {}),
       })}
-      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan; los gastos de caja los cuentan el día de la compra (${euros(gas)}).</p>` : ''}`;
+      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).</p>` : ''}`;
   }
   return `
     <section class="tarjeta bloque acumulado">
@@ -2765,6 +2802,17 @@ async function vistaInformes(el) {
   const conVar = (valor, v) => (v ? `<span class="con-var">${valor}${v}</span>` : valor);
   const maxCat = Math.max(1, ...gas.categorias.map((c) => c.total_cent));
   const t = comp.totales;
+  // Coste por docena sin la amortización del inmovilizado (interruptor): fuera del coste según consumo.
+  const hayAmort = !!(bal.amortizacion_cent || B?.amortizacion_cent);
+  const sinAmort = estado.costeSinAmort && hayAmort;
+  const quitarAmort = (b) => {
+    if (!b) return b;
+    const c = b.coste_cent - (b.amortizacion_cent || 0);
+    const pd = (x) => (b.puestos > 0 ? Math.round(x * 12 / b.puestos) : null);
+    return { ...b, coste_cent: c, coste_docena_cent: pd(c), coste_neto_docena_cent: pd(c - b.ingresos_propios_cent) };
+  };
+  const cb = sinAmort ? quitarAmort(bal) : bal;
+  const Bc = sinAmort ? quitarAmort(B) : B;
   const dz = `${(bal.puestos / 12).toLocaleString('es-ES', { maximumFractionDigits: 2 })} doc.`;  // docenas puestas, con dos decimales para que la fórmula cuadre
   // Costes autoconsumo: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas propias que os
   // quedáis (autoconsumo y las que siguen en stock al final del periodo) o dais. Los recibidos no cuentan: no costaron.
@@ -2776,19 +2824,19 @@ async function vistaInformes(el) {
     const n = b.salidas_origen.autoconsumo.propios + b.salidas_origen.regalados.propios + b.stock_fin_origen.propios;
     return n ? Math.round((b.coste_cent - b.ingresos_propios_cent) / (n / 12)) : null;
   };
-  const costeConsumido = costeAuto(bal);
+  const costeConsumido = costeAuto(cb);
   // Variantes en el texto de la tarjeta: solo el autoconsumo propio (sin regalos ni stock) y contando también los recibidos
   // (todos los ingresos ÷ autoconsumo + regalados + stock, de cualquier origen).
   const porDocena = (c, n) => (n ? Math.round(c / (n / 12)) : null);
-  const costeSoloAuto = porDocena(bal.coste_cent - bal.ingresos_propios_cent, so.autoconsumo.propios);
+  const costeSoloAuto = porDocena(cb.coste_cent - bal.ingresos_propios_cent, so.autoconsumo.propios);
   const nConRec = bal.autoconsumo + bal.regalados + bal.stock_fin;
   const hayRecAuto = nConRec > consumidos || bal.ingresos_recibidos_cent > 0;
-  const costeConRec = hayRecAuto ? porDocena(bal.coste_cent - bal.ingresos_cent, nConRec) : null;
+  const costeConRec = hayRecAuto ? porDocena(cb.coste_cent - bal.ingresos_cent, nConRec) : null;
   const dz1 = (n) => `${(n / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;
   const eurGratis = (c) => (c > 0 ? `<b>${euros(c)}</b>` : '<b class="positivo">gratis</b>');
   // Mínimo de docenas a vender, al precio medio de venta del periodo, para cubrir el coste (según consumo).
   const pm = bal.precio_medio_cent;
-  const minDoc = pm ? bal.coste_cent / pm : null;  // sin redondear: se compara con las puestas tal cual
+  const minDoc = pm ? cb.coste_cent / pm : null;  // sin redondear: se compara con las puestas tal cual
   const dec1 = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dec = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
   const vendDoc = so.vendidos.propios / 12;
@@ -2798,7 +2846,7 @@ async function vistaInformes(el) {
   };
   const perdidaTxt = (c) => (c > 0 ? `pérdida de ${euros(c)}` : c < 0 ? `beneficio de ${euros(-c)}` : euros(0));
   const autoTxt = (c) => (c > 0 ? euros(c) : 'gratis');
-  const costeAutoB = B ? costeAuto(B) : null;
+  const costeAutoB = Bc ? costeAuto(Bc) : null;
   // Balance con solo los huevos propios (interruptor): fuera los recibidos, sus salidas, su stock y sus ingresos.
   const soloProp = estado.balanceSoloPropios;
   const soloPropios = (b) => {
@@ -2829,7 +2877,10 @@ async function vistaInformes(el) {
   // Dinero: una caja por cálculo (caja y, si hay sacos, según consumo), cada una con su resta completa.
   const firmado = (c) => (c > 0 ? `+ ${euros(c)}` : c < 0 ? `− ${euros(-c)}` : euros(0));
   const claseSigno = (c) => (c > 0 ? 'positivo' : c < 0 ? 'negativo' : '');
-  const hayConsumo = !!(bb.reparto_compras_cent || bb.reparto_consumido_cent);
+  const hayInmov = !!(bb.inmovilizado_compras_cent || bb.amortizacion_cent);
+  const hayConsumo = !!(bb.reparto_compras_cent || bb.reparto_consumido_cent) || hayInmov;
+  const hayReparto = !!(bb.reparto_compras_cent || bb.reparto_consumido_cent);
+  const queSeReparte = [hayReparto ? 'los sacos' : '', hayInmov ? 'el inmovilizado' : ''].filter(Boolean).join(' y ');
   const balCaja = bb.balance_cent;
   const balConsumo = bb.ingresos_cent - bb.coste_cent;
   const lineaDinero = (txt, c, signo, title = '', v = '') =>
@@ -2844,27 +2895,31 @@ async function vistaInformes(el) {
         <div class="balance-dinero">
           <div class="caja-balance">
             <div class="caja-tit">💶 ${hayConsumo ? 'Caja' : 'Balance'}</div>
-            ${hayConsumo ? '<p class="caja-sub">Los sacos cuentan el día de la compra</p>' : ''}
+            ${hayConsumo ? `<p class="caja-sub">${mayus(queSeReparte)} ${hayReparto && hayInmov ? 'cuentan' : 'cuenta'} el día de la compra</p>` : ''}
             ${lineaIngresos}
             ${hayRecibidos && bb.ingresos_cent ? detalle('de huevos propios 🥚', bb.ingresos_propios_cent) + detalle('de huevos recibidos 🔵', bb.ingresos_recibidos_cent) : ''}
             ${lineaDinero('Gastos', bb.gastos_cent, '−', '', varPct(bb.gastos_cent, Ab?.gastos_cent, -1, euros))}
             ${bb.reparto_detalle.filter((c) => c.sin_consumir_cent).map((c) => detalle(`${esc(c.nombre.toLowerCase())} aún sin consumir`, c.sin_consumir_cent, `Comprado en el periodo y aún sin consumir al final (${finStock}): sacos sin abrir o a medias`)).join('')}
+            ${bb.inmovilizado_detalle.filter((c) => c.sin_consumir_cent).map((c) => detalle(`${esc(c.nombre.toLowerCase())} aún sin amortizar`, c.sin_consumir_cent, `Comprado en el periodo y aún sin amortizar al final (${finStock})`)).join('')}
             ${resultado(balCaja, 'Ingresos − gastos', Ab?.balance_cent)}
           </div>
           ${hayConsumo ? `
           <div class="caja-balance">
             <div class="caja-tit">📦 Según consumo</div>
-            <p class="caja-sub">Los sacos cuentan según se gastan (como el coste por docena)</p>
+            <p class="caja-sub">${hayReparto ? 'Los sacos cuentan según se gastan' : ''}${hayReparto && hayInmov ? ' y el inmovilizado según se amortiza' : hayInmov ? 'El inmovilizado cuenta según se amortiza' : ''} (como el coste por docena)</p>
             ${lineaIngresos}
             ${lineaDinero('Gastos consumidos', bb.coste_cent, '−', '', varPct(bb.coste_cent, Ab?.coste_cent, -1, euros))}
             ${bb.reparto_detalle.filter((c) => c.consumido_cent).map((c) => detalle(esc(c.nombre.toLowerCase()), c.consumido_cent)).join('')}
-            ${bb.coste_cent - bb.reparto_consumido_cent ? detalle('resto de gastos (por fecha de compra)', bb.coste_cent - bb.reparto_consumido_cent) : ''}
-            ${resultado(balConsumo, `Ingresos − gastos, con ${bb.reparto_categorias.join(' y ').toLowerCase()} por lo consumido en el periodo`, balConsumoAnt)}
+            ${bb.inmovilizado_detalle.filter((c) => c.consumido_cent).map((c) => detalle(`amortización de ${esc(c.nombre.toLowerCase())}`, c.consumido_cent)).join('')}
+            ${bb.coste_cent - bb.reparto_consumido_cent - bb.amortizacion_cent ? detalle('resto de gastos (por fecha de compra)', bb.coste_cent - bb.reparto_consumido_cent - bb.amortizacion_cent) : ''}
+            ${resultado(balConsumo, `Ingresos − gastos, con ${queSeReparte} por lo consumido o amortizado en el periodo`, balConsumoAnt)}
           </div>` : ''}
         </div>`;
 
   // Almacén: valor de lo que queda sin consumir en las categorías que se reparten (sacos), al inicio y al final.
-  const alm = bal.reparto_detalle.filter((c) => c.inicio_cent || c.compras_cent || c.consumido_cent || c.fin_cent);
+  const alm = [...bal.reparto_detalle, ...bal.inmovilizado_detalle].filter((c) => c.inicio_cent || c.compras_cent || c.consumido_cent || c.fin_cent);
+  const almSacos = alm.filter((c) => !c.amortiza).map((c) => c.nombre.toLowerCase());
+  const almInmov = alm.some((c) => c.amortiza);
   const htmlAlmacen = (() => {
     if (!hayConsumo || !alm.length) return '';
     const tot = (k) => alm.reduce((t, c) => t + c[k], 0);
@@ -2875,14 +2930,14 @@ async function vistaInformes(el) {
     return `
         <div class="caja-balance almacen">
           <div class="caja-tit">🏪 Almacén</div>
-          <p class="caja-sub">Lo que queda sin consumir de ${esc(bal.reparto_categorias.join(' y ').toLowerCase())}, en euros: sacos sin abrir y la parte que queda de los abiertos</p>
+          <p class="caja-sub">${almSacos.length ? `Lo que queda sin consumir de ${esc(almSacos.join(' y '))}, en euros: sacos sin abrir y la parte que queda de los abiertos` : ''}${almSacos.length && almInmov ? '. ' : ''}${almInmov ? 'Del inmovilizado, lo que queda por amortizar (su valor pendiente); en él, «consumido» es lo amortizado' : ''}</p>
           <div class="tabla-scroll"><table class="tabla-compacta tabla-almacen">
-            <thead><tr><th>€</th><th title="Al final del ${esc(diaMes(bal.stock_ini_fecha))}">${thCorto('Al inicio', 'Inicio')}</th><th>${thCorto('+ Compras', '+ Compr.')}</th><th>${thCorto('− Consumido', '− Cons.')}</th><th title="${esc(finTxt)}">${thCorto('= Al final', '= Final')}</th></tr></thead>
+            <thead><tr><th>€</th><th title="Al final del ${esc(diaMes(bal.stock_ini_fecha))}">${thCorto('Al inicio', 'Inicio')}</th><th>${thCorto('+ Compras', '+ Compr.')}</th><th${almInmov ? ' title="Consumido o amortizado"' : ''}>${thCorto('− Consumido', '− Cons.')}</th><th title="${esc(finTxt)}">${thCorto('= Al final', '= Final')}</th></tr></thead>
             <tbody>${alm.map((c) => fila(esc(c.nombre), c)).join('')}</tbody>
             ${alm.length > 1 ? `<tfoot>${fila('Total', T)}</tfoot>` : ''}
           </table></div>
-          <p class="pequeno suave">${dif > 0 ? `El almacén ha <b>subido ${euros(dif)}</b>: se ha comprado más de lo consumido, y por eso la caja da ${euros(dif)} menos que el balance según consumo.`
-            : dif < 0 ? `El almacén ha <b>bajado ${euros(-dif)}</b>: se ha consumido lo comprado antes, y por eso la caja da ${euros(-dif)} más que el balance según consumo.`
+          <p class="pequeno suave">${dif > 0 ? `El almacén ha <b>subido ${euros(dif)}</b>: se ha comprado más de lo consumido${almInmov ? ' o amortizado' : ''}, y por eso la caja da ${euros(dif)} menos que el balance según consumo.`
+            : dif < 0 ? `El almacén ha <b>bajado ${euros(-dif)}</b>: se ha consumido${almInmov ? ' o amortizado' : ''} lo comprado antes, y por eso la caja da ${euros(-dif)} más que el balance según consumo.`
             : 'El almacén vale lo mismo al principio que al final del periodo.'}</p>
         </div>`;
   })();
@@ -2931,29 +2986,34 @@ async function vistaInformes(el) {
     ${acum}
 
     <section class="tarjeta bloque">
-      <h2>Coste huevos propios por docena</h2>
-      ${bal.coste_docena_cent === null && !consumidos ? '<p class="vacio">No hay puestas ni huevos consumidos en este periodo.</p>' : `
+      <div class="balance-cab"><h2>Coste huevos propios por docena</h2>
+        ${hayAmort || estado.costeSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
+          <input type="checkbox" role="switch" data-coste-sin-amort ${estado.costeSinAmort ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Sin amortización</label>` : ''}</div>
+      ${sinAmort ? `<p class="pequeno suave">🏗️ Sin la amortización del inmovilizado (${euros(bal.amortizacion_cent)} en el periodo). Con ella, los costes de producción serían ${bal.coste_docena_cent === null ? '—' : euros(bal.coste_docena_cent)} por docena.</p>` : ''}
+      ${cb.coste_docena_cent === null && !consumidos ? '<p class="vacio">No hay puestas ni huevos consumidos en este periodo.</p>' : `
       <div class="cifras tres">
         <div class="tarjeta cifra"><div class="etq">Costes producción</div>
-          <div class="val negativo">${bal.coste_docena_cent === null ? '—' : euros(bal.coste_docena_cent)}</div>
-          <div class="det">${euros(bal.coste_cent)} ÷ ${dz} puestas · venta mínima sin pérdidas</div>
-          ${varCard(bal.coste_docena_cent, B?.coste_docena_cent)}</div>
-        <div class="tarjeta cifra"><div class="etq">${bal.coste_neto_docena_cent === null || bal.coste_neto_docena_cent > 0 ? 'Pérdida por docena' : 'Beneficio por docena'}</div>
-          <div class="val ${bal.coste_neto_docena_cent > 0 ? 'negativo' : 'positivo'}">${bal.coste_neto_docena_cent === null ? '—' : euros(Math.abs(bal.coste_neto_docena_cent))}</div>
-          <div class="det">(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div>
-          ${varCard(bal.coste_neto_docena_cent, B?.coste_neto_docena_cent, perdidaTxt)}
+          <div class="val negativo">${cb.coste_docena_cent === null ? '—' : euros(cb.coste_docena_cent)}</div>
+          <div class="det">${euros(cb.coste_cent)} ÷ ${dz} puestas · venta mínima sin pérdidas</div>
+          ${varCard(cb.coste_docena_cent, Bc?.coste_docena_cent)}
+          ${!sinAmort && bal.amortizacion_cent && bal.puestos ? `<div class="det min-docenas">🏗️ De ello, amortización: <b>${euros(Math.round(bal.amortizacion_cent * 12 / bal.puestos))}</b> <span class="suave">(${euros(bal.amortizacion_cent)} en el periodo)</span></div>` : ''}</div>
+        <div class="tarjeta cifra"><div class="etq">${cb.coste_neto_docena_cent === null || cb.coste_neto_docena_cent > 0 ? 'Pérdida por docena' : 'Beneficio por docena'}</div>
+          <div class="val ${cb.coste_neto_docena_cent > 0 ? 'negativo' : 'positivo'}">${cb.coste_neto_docena_cent === null ? '—' : euros(Math.abs(cb.coste_neto_docena_cent))}</div>
+          <div class="det">(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div>
+          ${varCard(cb.coste_neto_docena_cent, Bc?.coste_neto_docena_cent, perdidaTxt)}
           <div class="det min-docenas">${minDoc === null ? 'Sin ventas en el periodo: no hay precio medio para calcular cuánto vender.'
-            : `${bal.coste_neto_docena_cent !== null && bal.coste_neto_docena_cent <= 0
+            : `${cb.coste_neto_docena_cent !== null && cb.coste_neto_docena_cent <= 0
               ? `✅ Costes cubiertos: bastaba con <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).`
               : `Para no perder: <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).${minDoc > bal.puestos / 12 ? ` ⚠️ ${minDoc > bal.puestos / 6 ? 'Es más del doble de' : 'Son más que'} las puestas (${dz}).` : ''}`}<br>Vendidas: ${dec(vendDoc)} doc.`}</div></div>
         <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
-          <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
+          <div class="det">${consumidos ? `(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
           ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}
-          ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave">((${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
+          ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave">((${euros(cb.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
       </div>
       <ul class="explica pequeno">
-        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(bal.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
+        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(cb.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
+        ${bal.amortizacion_cent || bal.inmovilizado_compras_cent ? `<li>🏗️ <b>Inmovilizado</b> (comederos, gallinero, cierre…): aquí cuenta su <b>amortización</b> en el periodo (${euros(bal.amortizacion_cent)}), su precio repartido por igual entre los días de su vida útil, y no lo comprado (${euros(bal.inmovilizado_compras_cent)}).${sinAmort ? ' Ahora está quitada con el interruptor «Sin amortización».' : ' Con el interruptor «Sin amortización» se ve el coste sin ella.'}</li>` : ''}
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
         <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
         <li><b>Costes autoconsumo:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
@@ -3256,7 +3316,7 @@ async function ventanaGallinero() {
       <h3>Categorías de gasto</h3>
       <ul class="lista">${estado.categorias.map((c) => `
         <li class="fila">
-          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}</span></div>
+          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}${c.amortiza ? ` · se amortiza (${fmtAnios(c.vida_anios)} por defecto)` : ''}</span></div>
           <button class="btn btn-peq btn-peligro" data-accion="borrar-categoria" data-id="${c.id}" ${c.usos ? 'disabled title="En uso"' : ''}>Borrar</button>
         </li>`).join('')}</ul>
       <form class="filtro" data-form="categoria" style="margin-top:.6rem">
@@ -3264,6 +3324,16 @@ async function ventanaGallinero() {
         <button class="btn" type="submit">Añadir</button>
       </form>
     </section>
+
+    ${estado.categorias.some((c) => c.amortiza) ? `<section class="seccion-ventana">
+      <h3>🏗️ Inmovilizado: vida útil por defecto</h3>
+      ${estado.categorias.filter((c) => c.amortiza).map((c) => `
+      <form class="filtro" data-form="vida" data-id="${c.id}">
+        <label>${esc(c.nombre)}: años <input type="number" name="vida" min="0.5" max="50" step="0.5" required value="${c.vida_anios}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>`).join('')}
+      <p class="pequeno suave">Es lo que se propone al apuntar un gasto de inmovilizado (comederos, gallinero, cierre…). Cada gasto lleva sus propios años, que se cambian en el gasto.</p>
+    </section>` : ''}
 
     ${sacos.lineas.length ? `<section class="seccion-ventana">
       <h3>📦 Sacos: duración prevista</h3>
@@ -3355,6 +3425,9 @@ async function enviarAjustes(form) {
   } else if (tipo === 'sacos') {
     await api('sacos.php', { method: 'PUT', body: { categoria_id: Number(form.dataset.id), saco_dias: Number(form.dias.value) } });
     aviso('Duración prevista guardada');
+  } else if (tipo === 'vida') {
+    await api('categorias.php', { method: 'PUT', body: { id: Number(form.dataset.id), vida_anios: Number(form.vida.value) } });
+    aviso('Vida útil guardada');
   } else if (tipo === 'juego') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { hucha_pct: Number(form.hucha.value) } });
     aviso('Ajustes del juego guardados');
@@ -3964,6 +4037,11 @@ function instalarEventos() {
       localStorage.setItem('ponedero-acum-propios', ev.target.checked ? '1' : '0');
       repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSoloPropios = antes; }).catch((e) => aviso(e.message, true));
       return;
+    }
+    if (ev.target.matches('[data-coste-sin-amort]')) {
+      estado.costeSinAmort = ev.target.checked;
+      localStorage.setItem('ponedero-coste-sin-amort', ev.target.checked ? '1' : '0');
+      return refrescar();
     }
     if (ev.target.matches('[data-balance-propios]')) {
       estado.balanceSoloPropios = ev.target.checked;

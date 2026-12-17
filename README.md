@@ -58,15 +58,16 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 ### 🧾 Gastos y sacos
 - Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
 - **Sacos**: el pienso y la paja no se gastan el día que se compran. La pantalla Sacos lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
+- **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
 - Se apuntan solas las altas y bajas de gallinas, los descartes de huevos, la apertura de sacos (pienso, saneamiento del gallinero) y, al terminar cada mes, su cierre: huevos recogidos (en total y por persona), docenas vendidas y dinero ingresado (propios + recibidos) y gastos (según consumo y totales).
 
 ### 📊 Informes (administradores)
-- **Balance** del periodo: stock al inicio, huevos que entran y salen, stock al final (con la comprobación de que cuadra), ingresos, gastos y resultado, y el **almacén**: lo que vale el pienso y el saneamiento sin consumir al principio y al final del periodo.
+- **Balance** del periodo: stock al inicio, huevos que entran y salen, stock al final (con la comprobación de que cuadra), ingresos, gastos y resultado, y el **almacén**: lo que vale el pienso y el saneamiento sin consumir y el inmovilizado sin amortizar, al principio y al final del periodo.
 - **Balance por origen**: las salidas y el stock se desglosan en huevos propios y recibidos, y los ingresos en lo cobrado por huevos propios y por recibidos (según el origen de cada salida). Un interruptor «Solo huevos propios» rehace el balance sin los recibidos (ni sus salidas, su stock ni lo cobrado por ellos); el acumulado del año tiene otro igual para sus ingresos.
-- **Coste por docena**: precio mínimo de venta para no perder dinero, pérdida o beneficio por docena y coste de los huevos propios que consume la familia (también solo el autoconsumo y contando los recibidos). Solo cuentan los ingresos de los huevos propios: los recibidos no costaron nada. Los sacos se reparten según se consumen, y el balance muestra dos resultados: de caja (los sacos cuentan el día de la compra, con lo que queda sin consumir de cada categoría) y según consumo (cuentan lo que se gasta en el periodo, también los meses sin compras).
+- **Coste por docena**: precio mínimo de venta para no perder dinero, pérdida o beneficio por docena y coste de los huevos propios que consume la familia (también solo el autoconsumo y contando los recibidos). Solo cuentan los ingresos de los huevos propios: los recibidos no costaron nada. Los sacos se reparten según se consumen y el inmovilizado según se amortiza (con un interruptor para ver el coste sin la amortización), y el balance muestra dos resultados: de caja (los sacos cuentan el día de la compra, con lo que queda sin consumir de cada categoría) y según consumo (cuentan lo que se gasta en el periodo, también los meses sin compras).
 - **Comparación con el periodo anterior** (el mes anterior, el mismo tramo si el mes está en curso, o los mismos días antes): cada cifra del balance y del coste por docena lleva su variación ▲▼.
 - **Docenas mínimas a vender** al precio medio para no perder, y lo **regalado valorado** a precio de venta.
 - **Frescura de lo entregado**: edad media de los huevos vendidos o regalados al salir, reparto por grados (recién puestos, extrafrescos…) y por comprador (entregas, % de huevos propios, edad media, rango de edades por entrega y huevo más viejo).
@@ -91,7 +92,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 ### ⚙️ Ajustes
 Organizados en secciones, cada una en su ventana:
 - **Perfil** (todos): avatar, contraseña, elementos por página de las listas y cerrar sesión.
-- **Gallinero**: categorías de gasto, duración prevista de los sacos y ubicación.
+- **Gallinero**: categorías de gasto, duración prevista de los sacos, vida útil por defecto del inmovilizado y ubicación.
 - **Gamificación**: hucha, horario y puntos de las apuestas, probabilidad del huevo de oro.
 - **Ventas**: rango de precios por docena, compradores y encargos.
 - **Administración**: alta de usuarios, cambio de nombre, avatar y rol, restablecer contraseñas, desactivar o borrar. Los administradores pueden **«entrar como»** otra persona o usar el **modo usuario** para ver la app sin los menús de administración.

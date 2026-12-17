@@ -46,7 +46,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 8;
+const ESQUEMA_VERSION = 9;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -58,6 +58,8 @@ const GALLINAS_INICIALES = 7;
 const MOTIVOS_DESCARTE = ['pasado' => 'Pasado', 'roto' => 'Roto', 'sucio' => 'Sucio', 'animales' => 'Para los animales', 'otro' => 'Otro'];
 const COMPRADOR_DESCARTE = 'Descartes';
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)
+const CATEGORIA_INMOVILIZADO = 'Inmovilizado';          // se amortiza: comederos, gallinero, cierre… (sacos_lib.php)
+const VIDA_ANIOS_DEFECTO = 5;                             // vida útil por defecto de la categoría Inmovilizado
 
 // Avatares que puede elegir cada persona (Ajustes).
 const AVATARES = ['🐔', '🐣', '🐥', '🦊', '🦉', '🐸', '🐰', '🐱', '🐶', '🐻', '🐼', '🦄', '🐝', '🦋', '🐢', '🐙', '🦁', '🐯', '🐮', '🐷'];
@@ -273,6 +275,18 @@ function crear_esquema(PDO $pdo): void
                     AND categoria_id IN (SELECT id FROM categorias WHERE nombre = 'Saneamiento' COLLATE NOCASE AND sacos = 0)");
         $pdo->exec("UPDATE categorias SET sacos = 1 WHERE nombre = 'Saneamiento' COLLATE NOCASE");
     }
+    // Inmovilizado (v9): categorías que se amortizan (vida útil por defecto en años) y, en cada gasto, su vida útil
+    // en meses y la fecha de baja si se retiró antes de tiempo. Al crear las columnas se crea la categoría.
+    $nuevoInmov = false;
+    if (!in_array('amortiza', columnas($pdo, 'categorias'), true)) {
+        $pdo->exec('ALTER TABLE categorias ADD COLUMN amortiza INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec('ALTER TABLE categorias ADD COLUMN vida_anios REAL NOT NULL DEFAULT ' . VIDA_ANIOS_DEFECTO);
+        $nuevoInmov = true;
+    }
+    if (!in_array('vida_meses', columnas($pdo, 'gastos'), true)) {
+        $pdo->exec('ALTER TABLE gastos ADD COLUMN vida_meses INTEGER');
+        $pdo->exec('ALTER TABLE gastos ADD COLUMN baja TEXT');
+    }
 
     $pdo->exec('BEGIN');
     $ins = $pdo->prepare('INSERT OR IGNORE INTO ajustes(clave, valor) VALUES (?, ?)');
@@ -285,6 +299,10 @@ function crear_esquema(PDO $pdo): void
         foreach (CATEGORIAS_SEMILLA as $c) {
             $ins->execute([$c, in_array($c, CATEGORIAS_SACOS, true) ? 1 : 0]);
         }
+    }
+    if ($nuevoInmov) {
+        $pdo->prepare('INSERT OR IGNORE INTO categorias(nombre) VALUES (?)')->execute([CATEGORIA_INMOVILIZADO]);
+        $pdo->prepare('UPDATE categorias SET amortiza = 1, sacos = 0 WHERE nombre = ? COLLATE NOCASE')->execute([CATEGORIA_INMOVILIZADO]);
     }
     // Censo de gallinas recién creado: categoría para sus compras y, si ya hay puestas, el censo inicial.
     if ($nuevoCenso) {

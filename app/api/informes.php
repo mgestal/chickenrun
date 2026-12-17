@@ -284,11 +284,12 @@ switch ($_GET['tipo'] ?? '') {
         //    los de los huevos propios vendidos (no los de los recibidos).
         // null si no hay puestas.
         // Coste del periodo para el coste por docena: los gastos por fecha de compra, salvo los de categorías
-        // que se reparten (Pienso, Saneamiento), que cuentan según se consumen (sacos_lib.php). El balance no cambia.
-        $repartoCompras = escalar('SELECT COALESCE(SUM(g.importe_cent), 0) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
-                                   WHERE c.sacos = 1 AND g.fecha BETWEEN ? AND ?', [$desde, $hasta]);
-        $repartoConsumido = coste_repartido($desde, $hasta);
-        $coste = $gastos - $repartoCompras + $repartoConsumido;
+        // que se reparten (Pienso, Saneamiento), que cuentan según se consumen, y los de inmovilizado, que se
+        // amortizan (sacos_lib.php). El balance de caja no cambia.
+        $cp = costes_periodo($desde, $hasta);
+        $repartoCompras = $cp['reparto_compras'];
+        $repartoConsumido = $cp['reparto_consumido'];
+        $coste = $cp['coste'];
         $porDocena = fn(int $cent): ?int => $puestos > 0 ? (int) round($cent * 12 / $puestos) : null;
         responder([
             'desde' => $desde, 'hasta' => $hasta,
@@ -315,6 +316,10 @@ switch ($_GET['tipo'] ?? '') {
             'reparto_consumido_cent' => $repartoConsumido,
             // Por categoría: comprado, consumido y, de lo comprado en el periodo, lo que seguía sin consumir al final.
             'reparto_detalle'        => reparto_detalle($desde, $hasta),
+            // Inmovilizado: comprado en el periodo, amortización del periodo y detalle por categoría (mismas claves).
+            'inmovilizado_compras_cent' => $cp['inmovilizado_compras'],
+            'amortizacion_cent'      => $cp['amortizacion'],
+            'inmovilizado_detalle'   => inmovilizado_detalle($desde, $hasta),
             'coste_cent'             => $coste,
             'coste_docena_cent'      => $porDocena($coste),
             'ingresos_propios_cent'  => $ingresosPropios,
@@ -346,7 +351,7 @@ switch ($_GET['tipo'] ?? '') {
         $ing = $porDia('SELECT fecha, SUM(total_cent) FROM ventas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
         $gas = $porDia('SELECT fecha, SUM(importe_cent) FROM gastos WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
         $gasDirecto = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
-                               WHERE c.sacos = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
+                               WHERE c.sacos = 0 AND c.amortiza = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
         // Ingresos de huevos propios por día: el importe de cada venta repartido según el origen real de sus huevos (como el balance).
         $sim = stock_simular($hasta);
         $ingProp = [];
@@ -359,6 +364,10 @@ switch ($_GET['tipo'] ?? '') {
         }
         $lineas = [];
         foreach (categorias_sacos() as $c) $lineas[] = sacos_linea((int) $c['id'], (int) $c['saco_dias']);
+        $amort = amortizables();
+        $vispera = date('Y-m-d', strtotime($desde . ' -1 day'));
+        $amortIni = 0.0;
+        foreach ($amort as $g) $amortIni += amortizado($g, $vispera);
         $dias = [];
         $aIng = $aGas = $aDir = 0;
         $aProp = 0.0;
@@ -369,10 +378,13 @@ switch ($_GET['tipo'] ?? '') {
             $aDir += $gasDirecto[$d] ?? 0;
             $consumido = 0;
             foreach ($lineas as $l) $consumido += coste_sacos($l, $desde, $d);
+            $am = -$amortIni;
+            foreach ($amort as $g) $am += amortizado($g, $d);
+            $consumido += (int) round($am);
             $dias[] = [$d, $aIng, $aGas, $aDir + $consumido, (int) round($aProp)];   // [fecha, ingresos, gastos (caja), coste según consumo, ingresos propios]
         }
         responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
-                   'hay_sacos' => (bool) $lineas, 'dias' => $dias]);
+                   'hay_sacos' => (bool) $lineas || (bool) $amort, 'hay_inmovilizado' => (bool) $amort, 'dias' => $dias]);
 
     case 'exportar':
         // Todos los movimientos del periodo en CSV (separado por «;», decimales con coma y BOM: se abre bien en Excel/LibreOffice).

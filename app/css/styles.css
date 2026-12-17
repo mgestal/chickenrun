@@ -229,6 +229,7 @@ strong.pulsable, b.pulsable { cursor: pointer; text-decoration: underline dotted
 .fila .princ { min-width: 0; }
 .fila .princ strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila .sub { font-size: .85rem; color: var(--tinta-suave); }
+.fila .sub.amort { display: block; }
 .fila .der { text-align: right; flex-shrink: 0; display: grid; justify-items: end; gap: 2px; }
 .importe { font-weight: 700; font-variant-numeric: tabular-nums; }
 .vacio { color: var(--tinta-suave); text-align: center; padding: 1.2rem .5rem; }
@@ -865,6 +866,7 @@ a.btn { text-decoration: none; }
 /* Informes → Balance: interruptor «Solo huevos propios» */
 .balance-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
 .balance-cab h2 { margin-bottom: 0; }
+.balance-cab + .cifras { margin-top: .7rem; }
 .interruptor { display: inline-flex; align-items: center; gap: .5rem; font-size: .9rem; cursor: pointer; user-select: none; }
 .interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .interruptor .pista { position: relative; width: 2.4rem; height: 1.35rem; border-radius: 1rem; background: #cfc6b8; transition: background .15s; flex: none; }

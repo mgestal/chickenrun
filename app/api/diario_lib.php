@@ -52,13 +52,11 @@ function diario_cierres(string $desde, string $hasta): array
         }
         $ingP = (int) round($ingF['propios']);
         $ingT = (int) array_sum(array_column($ventas, 'total_cent'));
-        $comprasSacos = (int) ($q('SELECT COALESCE(SUM(g.importe_cent), 0) AS t FROM gastos g JOIN categorias c ON c.id = g.categoria_id
-                                   WHERE c.sacos = 1 AND g.fecha BETWEEN ? AND ?', [$ini, $fin])[0]['t']);
         $out[] = ['tipo' => 'mes', 'orden' => 3, 'clave' => 0, 'fecha' => $fin, 'mes' => substr($ini, 0, 7),
                   'huevos' => (int) array_sum(array_column($personas, 'huevos')),
                   'personas' => array_map(fn($x) => ['nombre' => $x['nombre'], 'emoji' => $x['emoji'], 'huevos' => (int) $x['huevos']], $personas),
                   'vendidos' => $vend, 'ingresos_cent' => ['propios' => $ingP, 'recibidos' => $ingT - $ingP],
-                  'gastos_cent' => $gastos, 'coste_cent' => $gastos - $comprasSacos + coste_repartido($ini, $fin)];
+                  'gastos_cent' => $gastos, 'coste_cent' => costes_periodo($ini, $fin)['coste']];
     }
     return $out;
 }

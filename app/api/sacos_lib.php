@@ -172,3 +172,100 @@ function apertura_valida(string $apertura, int $id, int $categoria): void
         error_json('Ese día ya se abrió otro de la misma categoría' . ($otro !== '' ? " («{$otro}»)" : ''), 409);
     }
 }
+
+// ---------------------------------------------------------------- Inmovilizado (amortización)
+// Gastos de las categorías con amortiza = 1 (comederos, gallinero, cierre…). Cada uno se amortiza de forma lineal,
+// sin valor residual, desde el día de la compra durante su vida útil (gastos.vida_meses; si falta, la de la
+// categoría): su precio se reparte por igual entre todos los días. Si se da de baja antes (gastos.baja), lo que
+// quedaba por amortizar cuenta ese día. Como los sacos, solo cuenta hasta hoy. En caja cuenta el día de la compra.
+
+/** Gastos amortizables: cada uno con fin (último día de su vida útil), dias (de su vida útil) y ultimo (fin o baja). */
+function amortizables(): array
+{
+    $r = db()->query('SELECT g.id, g.fecha, g.descripcion, g.importe_cent, g.vida_meses, g.baja, g.categoria_id,
+                             c.nombre AS categoria, c.vida_anios
+                      FROM gastos g JOIN categorias c ON c.id = g.categoria_id WHERE c.amortiza = 1 ORDER BY g.fecha, g.id')->fetchAll();
+    foreach ($r as &$g) $g = amort_preparar($g);
+    return $r;
+}
+
+/** Añade a un gasto amortizable vida_meses (efectiva), fin, dias y ultimo. */
+function amort_preparar(array $g): array
+{
+    $g['importe_cent'] = (int) $g['importe_cent'];
+    $g['vida_meses'] = max(1, (int) ($g['vida_meses'] ?? round((float) ($g['vida_anios'] ?? VIDA_ANIOS_DEFECTO) * 12)));
+    $g['fin'] = date('Y-m-d', strtotime($g['fecha'] . ' +' . $g['vida_meses'] . ' months -1 day'));
+    $g['dias'] = dias_entre($g['fecha'], $g['fin']) + 1;
+    $g['ultimo'] = $g['baja'] && $g['baja'] < $g['fin'] ? $g['baja'] : $g['fin'];
+    return $g;
+}
+
+/** Lo amortizado de un gasto hasta el final de $dia (sin pasar de hoy), en céntimos sin redondear. */
+function amortizado(array $g, string $dia): float
+{
+    $dia = min($dia, date('Y-m-d'));
+    if ($dia < $g['fecha']) return 0.0;
+    if ($dia >= $g['ultimo']) return (float) $g['importe_cent'];
+    return $g['importe_cent'] * (dias_entre($g['fecha'], $dia) + 1) / $g['dias'];
+}
+
+/** Amortización de [desde, hasta] de unos gastos amortizables, en céntimos. */
+function amortizacion(array $lista, string $desde, string $hasta): int
+{
+    $vispera = date('Y-m-d', strtotime($desde . ' -1 day'));
+    $t = 0.0;
+    foreach ($lista as $g) $t += amortizado($g, $hasta) - amortizado($g, $vispera);
+    return (int) round($t);
+}
+
+/**
+ * Detalle por categoría amortizable, con las mismas claves que reparto_detalle() (consumido = amortizado):
+ * [{nombre, amortiza: true, compras_cent, consumido_cent, sin_consumir_cent, inicio_cent, fin_cent}].
+ * inicio/fin: valor pendiente de amortizar al final de la víspera del periodo y al final del periodo (u hoy).
+ */
+function inmovilizado_detalle(string $desde, string $hasta): array
+{
+    $fin = min($hasta, date('Y-m-d'));
+    $vispera = date('Y-m-d', strtotime($desde . ' -1 day'));
+    $cats = db()->query('SELECT id, nombre FROM categorias WHERE amortiza = 1 ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $r = [];
+    foreach ($cats as $id => $nombre) {
+        $r[$id] = ['nombre' => $nombre, 'amortiza' => true, 'compras_cent' => 0, 'consumido_cent' => 0.0,
+                   'sin_consumir_cent' => 0.0, 'inicio_cent' => 0.0, 'fin_cent' => 0.0];
+    }
+    foreach (amortizables() as $g) {
+        $c = &$r[(int) $g['categoria_id']];
+        if ($g['fecha'] >= $desde && $g['fecha'] <= $hasta) {
+            $c['compras_cent'] += $g['importe_cent'];
+            $c['sin_consumir_cent'] += $g['importe_cent'] - amortizado($g, $fin);
+        }
+        $c['consumido_cent'] += amortizado($g, $hasta) - amortizado($g, $vispera);
+        if ($g['fecha'] <= $vispera) $c['inicio_cent'] += $g['importe_cent'] - amortizado($g, $vispera);
+        if ($g['fecha'] <= $fin) $c['fin_cent'] += $g['importe_cent'] - amortizado($g, $fin);
+        unset($c);
+    }
+    foreach ($r as &$c) {
+        foreach (['consumido_cent', 'sin_consumir_cent', 'inicio_cent', 'fin_cent'] as $k) $c[$k] = (int) round($c[$k]);
+    }
+    unset($c);
+    return array_values($r);
+}
+
+/**
+ * Gastos de [desde, hasta] en caja y según consumo: {gastos (caja), reparto_compras, reparto_consumido,
+ * inmovilizado_compras, amortizacion, coste}. coste = caja − compras de sacos − compras de inmovilizado
+ * + sacos consumidos + amortización.
+ */
+function costes_periodo(string $desde, string $hasta): array
+{
+    $suma = function (string $donde) use ($desde, $hasta): int {
+        $st = db()->prepare("SELECT COALESCE(SUM(g.importe_cent), 0) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                             WHERE $donde AND g.fecha BETWEEN ? AND ?");
+        $st->execute([$desde, $hasta]);
+        return (int) $st->fetchColumn();
+    };
+    $r = ['gastos' => $suma('1'), 'reparto_compras' => $suma('c.sacos = 1'), 'reparto_consumido' => coste_repartido($desde, $hasta),
+          'inmovilizado_compras' => $suma('c.amortiza = 1'), 'amortizacion' => amortizacion(amortizables(), $desde, $hasta)];
+    $r['coste'] = $r['gastos'] - $r['reparto_compras'] - $r['inmovilizado_compras'] + $r['reparto_consumido'] + $r['amortizacion'];
+    return $r;
+}
