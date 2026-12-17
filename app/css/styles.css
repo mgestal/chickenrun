@@ -873,3 +873,10 @@ a.btn { text-decoration: none; }
 .interruptor input:checked + .pista::after { transform: translateX(1.05rem); }
 .interruptor input:focus-visible + .pista { outline: 2px solid var(--c-puesta); outline-offset: 2px; }
 @media print { .interruptor { display: none; } }
+/* Informes → Balance: almacén */
+.caja-balance.almacen { margin-top: 1rem; }
+.tabla-almacen td:not(:first-child), .tabla-almacen th:not(:first-child) { text-align: right; }
+.tabla-almacen tfoot td { font-weight: 700; }
+.caja-balance.almacen { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .tabla-almacen th { white-space: normal; } .tabla-almacen td:first-child { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 480px) { .caja-balance.almacen { padding-left: .6rem; padding-right: .6rem; } }

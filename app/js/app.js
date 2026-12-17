@@ -2837,6 +2837,30 @@ async function vistaInformes(el) {
           </div>` : ''}
         </div>`;
 
+  // Almacén: valor de lo que queda sin consumir en las categorías que se reparten (sacos), al inicio y al final.
+  const alm = bal.reparto_detalle.filter((c) => c.inicio_cent || c.compras_cent || c.consumido_cent || c.fin_cent);
+  const htmlAlmacen = (() => {
+    if (!hayConsumo || !alm.length) return '';
+    const tot = (k) => alm.reduce((t, c) => t + c[k], 0);
+    const fila = (nombre, c, cls = '') => `<tr class="${cls}"><td title="${nombre}">${nombre}</td><td>${eurosPlano(c.inicio_cent)}</td><td>${eurosPlano(c.compras_cent)}</td><td>${eurosPlano(c.consumido_cent)}</td><td><b>${eurosPlano(c.fin_cent)}</b></td></tr>`;
+    const T = { inicio_cent: tot('inicio_cent'), compras_cent: tot('compras_cent'), consumido_cent: tot('consumido_cent'), fin_cent: tot('fin_cent') };
+    const dif = T.fin_cent - T.inicio_cent;
+    const finTxt = finStock === 'hoy' ? 'hoy' : `fin del ${diaMes(bal.stock_fin_fecha)}`;
+    return `
+        <div class="caja-balance almacen">
+          <div class="caja-tit">🏪 Almacén</div>
+          <p class="caja-sub">Lo que queda sin consumir de ${esc(bal.reparto_categorias.join(' y ').toLowerCase())}, en euros: sacos sin abrir y la parte que queda de los abiertos</p>
+          <div class="tabla-scroll"><table class="tabla-compacta tabla-almacen">
+            <thead><tr><th>€</th><th title="Al final del ${esc(diaMes(bal.stock_ini_fecha))}">${thCorto('Al inicio', 'Inicio')}</th><th>${thCorto('+ Compras', '+ Compr.')}</th><th>${thCorto('− Consumido', '− Cons.')}</th><th title="${esc(finTxt)}">${thCorto('= Al final', '= Final')}</th></tr></thead>
+            <tbody>${alm.map((c) => fila(esc(c.nombre), c)).join('')}</tbody>
+            ${alm.length > 1 ? `<tfoot>${fila('Total', T)}</tfoot>` : ''}
+          </table></div>
+          <p class="pequeno suave">${dif > 0 ? `El almacén ha <b>subido ${euros(dif)}</b>: se ha comprado más de lo consumido, y por eso la caja da ${euros(dif)} menos que el balance según consumo.`
+            : dif < 0 ? `El almacén ha <b>bajado ${euros(-dif)}</b>: se ha consumido lo comprado antes, y por eso la caja da ${euros(-dif)} más que el balance según consumo.`
+            : 'El almacén vale lo mismo al principio que al final del periodo.'}</p>
+        </div>`;
+  })();
+
   el.innerHTML = `
     <section class="tarjeta bloque filtro-informes">${htmlFiltroFechas(f, '', `
         <a class="btn btn-peq" href="api/informes.php?tipo=exportar&${q}" download title="Movimientos del periodo en CSV, para abrirlos con una hoja de cálculo" aria-label="Movimientos en CSV">⬇️<span class="txt"> Movimientos CSV</span></a>
@@ -2874,6 +2898,7 @@ async function vistaInformes(el) {
         })()}
         ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
         ${htmlDinero}
+        ${htmlAlmacen}
       </div>
     </section>
 

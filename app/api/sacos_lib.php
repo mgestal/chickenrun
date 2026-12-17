@@ -107,15 +107,39 @@ function coste_repartido(string $desde, string $hasta): int
 }
 
 /**
- * Detalle por categoría que se reparte, para el balance: [{nombre, compras_cent, consumido_cent, sin_consumir_cent}].
+ * Detalle por categoría que se reparte, para el balance: [{nombre, compras_cent, consumido_cent, sin_consumir_cent,
+ *  inicio_cent, fin_cent}] (inicio/fin: valor del almacén al final de la víspera del periodo y al final del periodo u hoy).
  *  - compras: lo comprado en [desde, hasta];
  *  - consumido: lo repartido a los días de [desde, hasta] (de sacos comprados en cualquier fecha);
  *  - sin_consumir: de lo comprado en el periodo, lo que seguía sin consumir al final (o hoy, si el periodo llega
  *    más allá): sacos sin abrir enteros y los abiertos menos lo repartido hasta entonces.
  */
+/**
+ * Valor del almacén de una categoría al final del día $dia (sin pasar de hoy), en céntimos sin redondear:
+ * lo comprado hasta ese día menos lo consumido de esos sacos hasta entonces (sin abrir, enteros).
+ */
+function existencias(array $linea, int $categoria, string $dia): float
+{
+    $dia = min($dia, date('Y-m-d'));
+    $st = db()->prepare('SELECT id, importe_cent FROM gastos WHERE categoria_id = ? AND fecha <= ?');
+    $st->execute([$categoria, $dia]);
+    $total = 0.0;
+    foreach ($st->fetchAll() as $g) {
+        $sc = $linea[(int) $g['id']] ?? null;
+        $consumido = 0.0;
+        if ($sc && $sc['apertura'] <= $dia) {
+            $f = min($sc['cierre'] ?? $dia, $dia);
+            $consumido = $sc['importe_cent'] * (dias_entre($sc['apertura'], $f) + 1) / $sc['dias_reparto'];
+        }
+        $total += max(0.0, (int) $g['importe_cent'] - $consumido);
+    }
+    return $total;
+}
+
 function reparto_detalle(string $desde, string $hasta): array
 {
     $fin = min($hasta, date('Y-m-d'));
+    $vispera = date('Y-m-d', strtotime($desde . ' -1 day'));
     $r = [];
     foreach (categorias_sacos() as $c) {
         $linea = [];
@@ -131,7 +155,9 @@ function reparto_detalle(string $desde, string $hasta): array
             $sinConsumir += max(0, (int) $g['importe_cent'] - $consumido);
         }
         $r[] = ['nombre' => $c['nombre'], 'compras_cent' => $compras,
-                'consumido_cent' => coste_sacos(array_values($linea), $desde, $hasta), 'sin_consumir_cent' => $sinConsumir];
+                'consumido_cent' => coste_sacos(array_values($linea), $desde, $hasta), 'sin_consumir_cent' => $sinConsumir,
+                'inicio_cent' => (int) round(existencias($linea, (int) $c['id'], $vispera)),
+                'fin_cent' => (int) round(existencias($linea, (int) $c['id'], $fin))];
     }
     return $r;
 }
