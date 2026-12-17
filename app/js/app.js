@@ -2572,6 +2572,7 @@ function htmlInmovilizado(d) {
       <td>${esc(g.descripcion || g.categoria)}<div class="sub">${fechaTabla(g.fecha)} ${deIso(g.fecha).getFullYear()}<span class="precio-movil"> · ${euros(g.importe_cent)}</span>${categorias.length > 1 ? ` · ${esc(g.categoria)}` : ''}</div>${estadoEl(g) ? `<div>${estadoEl(g)}</div>` : ''}</td>
       <td>${eurosPlano(g.importe_cent)}</td>
       <td>${fmtAnios(g.vida_efectiva_meses / 12)}<div class="sub hasta">hasta ${mes(g.ultimo)}</div></td>
+      <td>${g.cuota_mes_cent ? eurosPlano(g.cuota_mes_cent) : '—'}</td>
       <td>${eurosPlano(g.amortizado_cent)}<div class="barra-amort" title="${p} % amortizado"><span style="width:${p}%"></span></div><div class="sub">${p} %</div></td>
       <td><b>${eurosPlano(g.pendiente_cent)}</b></td></tr>`;
   };
@@ -2591,9 +2592,9 @@ function htmlInmovilizado(d) {
         ${cifra('Al mes', euros(T.cuota_mes_cent), 'de amortización ahora', 'negativo')}
       </div>
       <div class="tabla-scroll"><table class="tabla-compacta tabla-inmov">
-        <thead><tr><th>Elemento</th><th>€</th><th>Vida</th><th>${thCorto('Amortizado', 'Amort.')}</th><th>${thCorto('Pendiente', 'Pend.')}</th></tr></thead>
+        <thead><tr><th>Elemento</th><th>€</th><th>Vida</th><th title="Amortización de cada mes (precio ÷ meses de vida útil); — si ya está amortizado o de baja">${thCorto('Al mes', '/mes')}</th><th>${thCorto('Amortizado', 'Amort.')}</th><th>${thCorto('Pendiente', 'Pend.')}</th></tr></thead>
         <tbody>${E.map(fila).join('')}</tbody>
-        ${E.length > 1 ? `<tfoot><tr><td>Total</td><td>${eurosPlano(T.compra_cent)}</td><td></td><td>${eurosPlano(T.amortizado_cent)}</td><td><b>${eurosPlano(T.pendiente_cent)}</b></td></tr></tfoot>` : ''}
+        ${E.length > 1 ? `<tfoot><tr><td>Total</td><td>${eurosPlano(T.compra_cent)}</td><td></td><td>${eurosPlano(T.cuota_mes_cent)}</td><td>${eurosPlano(T.amortizado_cent)}</td><td><b>${eurosPlano(T.pendiente_cent)}</b></td></tr></tfoot>` : ''}
       </table></div>` : `<p class="vacio">Todavía no hay inmovilizado. Apunta los comederos, el gallinero o el cierre con «+ Inmovilizado».</p>`}
       <ul class="explica pequeno">
         <li>El <b>inmovilizado</b> son las cosas que duran años: comederos, bebederos, el gallinero, el cierre… Cada una se <b>amortiza</b>: su precio se reparte a partes iguales entre los días de su vida útil, desde el día de la compra.</li>
