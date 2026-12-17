@@ -2747,9 +2747,18 @@ async function vistaInformes(el) {
   const dzConsumidos = `${(consumidos / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;
   const costeAuto = (b) => {
     const n = b.salidas_origen.autoconsumo.propios + b.salidas_origen.regalados.propios + b.stock_fin_origen.propios;
-    return n ? Math.round((b.coste_cent - b.ingresos_cent) / (n / 12)) : null;
+    return n ? Math.round((b.coste_cent - b.ingresos_propios_cent) / (n / 12)) : null;
   };
   const costeConsumido = costeAuto(bal);
+  // Variantes en el texto de la tarjeta: solo el autoconsumo propio (sin regalos ni stock) y contando también los recibidos
+  // (todos los ingresos ÷ autoconsumo + regalados + stock, de cualquier origen).
+  const porDocena = (c, n) => (n ? Math.round(c / (n / 12)) : null);
+  const costeSoloAuto = porDocena(bal.coste_cent - bal.ingresos_propios_cent, so.autoconsumo.propios);
+  const nConRec = bal.autoconsumo + bal.regalados + bal.stock_fin;
+  const hayRecAuto = nConRec > consumidos || bal.ingresos_recibidos_cent > 0;
+  const costeConRec = hayRecAuto ? porDocena(bal.coste_cent - bal.ingresos_cent, nConRec) : null;
+  const dz1 = (n) => `${(n / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;
+  const eurGratis = (c) => (c > 0 ? `<b>${euros(c)}</b>` : '<b class="positivo">gratis</b>');
   // Mínimo de docenas a vender, al precio medio de venta del periodo, para cubrir el coste (según consumo).
   const pm = bal.precio_medio_cent;
   const minDoc = pm ? bal.coste_cent / pm : null;  // sin redondear: se compara con las puestas tal cual
@@ -2880,14 +2889,15 @@ async function vistaInformes(el) {
               : `Para no perder: <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).${minDoc > bal.puestos / 12 ? ` ⚠️ ${minDoc > bal.puestos / 6 ? 'Es más del doble de' : 'Son más que'} las puestas (${dz}).` : ''}`}<br>Vendidas: ${dec(vendDoc)} doc.`}</div></div>
         <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
-          <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
-          ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}</div>
+          <div class="det">${consumidos ? `(${euros(bal.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
+          ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}
+          ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave">((${euros(bal.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
       </div>
       <ul class="explica pequeno">
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(bal.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
         <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
-        <li><b>Costes autoconsumo:</b> (gastos − <b>todos</b> los ingresos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
+        <li><b>Costes autoconsumo:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
       </ul>`}
     </section>
 
