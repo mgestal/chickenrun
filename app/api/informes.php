@@ -275,6 +275,9 @@ switch ($_GET['tipo'] ?? '') {
         $finStock = min($hasta, date('Y-m-d'));
         $poolFin = ($finStock === $hasta ? $sim : stock_simular($finStock))['pool'];
         $stockFinOrigen = array_map(fn($m) => array_sum(array_column($m, 1)), $poolFin);
+        // Stock al inicio: al final del día anterior al periodo (como mucho, hoy).
+        $iniStock = min(date('Y-m-d', strtotime($desde . ' -1 day')), date('Y-m-d'));
+        $stockIniOrigen = array_map(fn($m) => array_sum(array_column($m, 1)), stock_simular($iniStock)['pool']);
         // Coste por docena puesta (producción propia; los huevos recibidos no cuentan).
         //  - solo gastos:           gastos / docenas puestas
         //  - descontando ingresos:  (gastos − ingresos propios) / docenas puestas; los ingresos propios son
@@ -298,6 +301,9 @@ switch ($_GET['tipo'] ?? '') {
             'descartados'   => escalar(SQL_SALIDAS . ' AND c.descarte = 1', [$desde, $hasta]),   // tirados: restan stock, no son consumo
             // Las mismas salidas por origen: {vendidos|regalados|autoconsumo: {propios, recibidos}}.
             'salidas_origen'  => $salidasOrigen,
+            'stock_ini'       => max(0, stock($iniStock)),
+            'stock_ini_origen' => $stockIniOrigen,   // {propios, recibidos}
+            'stock_ini_fecha' => $iniStock,
             'stock_fin'       => max(0, stock($finStock)),
             'stock_fin_origen' => $stockFinOrigen,   // {propios, recibidos}
             'stock_fin_fecha' => $finStock,

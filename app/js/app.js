@@ -20,6 +20,7 @@ const finMes = (s) => { const d = deIso(s); return iso(new Date(d.getFullYear(),
 const lunesDe = (s) => { const d = deIso(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
 
 const fmtFecha = (s) => deIso(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+const diaMes = (s) => deIso(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 const fmtFechaCorta = (s) => deIso(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtNum = (n) => Number(n).toLocaleString('es-ES');
 
@@ -2782,6 +2783,7 @@ async function vistaInformes(el) {
       vendidos: o.vendidos.propios, regalados: o.regalados.propios, autoconsumo: o.autoconsumo.propios, descartados: o.descartados.propios,
       salidas_origen: { vendidos: prop(o.vendidos), regalados: prop(o.regalados), autoconsumo: prop(o.autoconsumo), descartados: prop(o.descartados) },
       stock_fin: b.stock_fin_origen.propios, stock_fin_origen: prop(b.stock_fin_origen),
+      stock_ini: b.stock_ini_origen.propios, stock_ini_origen: prop(b.stock_ini_origen),
       ingresos_cent: b.ingresos_propios_cent, ingresos_recibidos_cent: 0,
       balance_cent: b.ingresos_propios_cent - b.gastos_cent,
       regalados_valor_cent: regTot ? Math.round(b.regalados_valor_cent * o.regalados.propios / regTot) : 0 };
@@ -2793,7 +2795,7 @@ async function vistaInformes(el) {
   const lineaHuevos = (txt, n, cls = '', extra = '', por = null, v = '') =>
     `<div class="linea ${extra}"><span>${txt}${por && n ? ` <small class="suave">${desglose(por)}</small>` : ''}</span>${conVar(`<b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b>`, v)}</div>`;
   // Desglose por origen (solo si en el periodo hay algo recibido).
-  const hayRecibidos = bb.recibidos > 0 || bb.stock_fin_origen.recibidos > 0 || Object.values(sb).some((x) => x.recibidos > 0);
+  const hayRecibidos = bb.recibidos > 0 || bb.stock_fin_origen.recibidos > 0 || bb.stock_ini_origen.recibidos > 0 || Object.values(sb).some((x) => x.recibidos > 0);
   const desglose = (p) => `🥚 ${fmtNum(p.propios)} · 🔵 ${fmtNum(p.recibidos)}`;
   const sumaPor = (...l) => ({ propios: l.reduce((a, x) => a + x.propios, 0), recibidos: l.reduce((a, x) => a + x.recibidos, 0) });
   const porOrigen = (p) => (hayRecibidos ? p : null);
@@ -2852,6 +2854,7 @@ async function vistaInformes(el) {
       ${A || B ? `<p class="pequeno suave comparado">${A ? `▲▼ Totales comparados con <b>${esc(antTxt)}</b>${ant.tramo ? ' (el mismo tramo, porque el periodo está en curso)' : ''}; pasa el dedo o el ratón por encima para ver la cifra de entonces.` : ''}
         ${B ? ` Los costes por docena y las medias, con <b>${esc(bTxt)}</b>${ant.tramo ? ' completo' : ''}.` : ''}</p>` : ''}
       <div class="balance">
+        ${lineaHuevos(`Stock al inicio <small class="suave">(fin del ${diaMes(bb.stock_ini_fecha)})</small>`, bb.stock_ini, '', 'stock-ini', porOrigen(bb.stock_ini_origen))}
         <div class="grupo">Entradas de huevos</div>
         ${lineaHuevos('↑ Puestos', bb.puestos, 'c-puesta', '', null, varPct(bb.puestos, Ab?.puestos, 1))}
         ${soloProp ? '' : `${lineaHuevos('→ Recibidos', bb.recibidos, 'c-entrada', '', null, varPct(bb.recibidos, Ab?.recibidos))}
@@ -2863,7 +2866,12 @@ async function vistaInformes(el) {
         ${lineaHuevos('Autoconsumo', bb.autoconsumo, '', '', porOrigen(sb.autoconsumo), varPct(bb.autoconsumo, Ab?.autoconsumo))}
         ${bb.descartados || Ab?.descartados ? lineaHuevos('Descartados 🗑️', bb.descartados, 'c-descarte', '', porOrigen(sb.descartados), varPct(bb.descartados, Ab?.descartados, -1)) : ''}
         ${lineaHuevos('Total salidas', bb.vendidos + bb.regalados + bb.autoconsumo + bb.descartados, '', 'subtotal', porOrigen(sumaPor(sb.vendidos, sb.regalados, sb.autoconsumo, sb.descartados)))}
-        ${lineaHuevos(`En stock ${finStock}`, bb.stock_fin, '', '', porOrigen(bb.stock_fin_origen))}
+        ${lineaHuevos(`Stock al final <small class="suave">(${finStock === 'hoy' ? 'hoy' : `fin del ${diaMes(bb.stock_fin_fecha)}`})</small>`, bb.stock_fin, '', 'stock-fin', porOrigen(bb.stock_fin_origen))}
+        ${(() => {
+          const ent = bb.puestos + bb.recibidos, sal = bb.vendidos + bb.regalados + bb.autoconsumo + bb.descartados;
+          return bb.stock_ini + ent - sal === bb.stock_fin
+            ? `<p class="pequeno suave cuadre" title="Stock al inicio + entradas − salidas = stock al final">✔️ ${fmtNum(bb.stock_ini)} + ${fmtNum(ent)} − ${fmtNum(sal)} = ${fmtNum(bb.stock_fin)}</p>` : '';
+        })()}
         ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
         ${htmlDinero}
       </div>
