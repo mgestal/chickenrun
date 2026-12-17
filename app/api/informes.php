@@ -352,7 +352,9 @@ switch ($_GET['tipo'] ?? '') {
             return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
         };
         $ing = $porDia('SELECT fecha, SUM(total_cent) FROM ventas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
-        $gas = $porDia('SELECT fecha, SUM(importe_cent) FROM gastos WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
+        // Gastos de caja sin el inmovilizado (es una inversión: su compra aplastaría la gráfica); va aparte, en inmovilizado_cent.
+        $gas = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                        WHERE c.amortiza = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
         $gasDirecto = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
                                WHERE c.sacos = 0 AND c.amortiza = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
         // Ingresos de huevos propios por día: el importe de cada venta repartido según el origen real de sus huevos (como el balance).
@@ -384,10 +386,15 @@ switch ($_GET['tipo'] ?? '') {
             $am = -$amortIni;
             foreach ($amort as $g) $am += amortizado($g, $d);
             $consumido += (int) round($am);
-            $dias[] = [$d, $aIng, $aGas, $aDir + $consumido, (int) round($aProp)];   // [fecha, ingresos, gastos (caja), coste según consumo, ingresos propios]
+            $dias[] = [$d, $aIng, $aGas, $aDir + $consumido, (int) round($aProp)];   // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios]
         }
         responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
-                   'hay_sacos' => (bool) $lineas || (bool) $amort, 'hay_inmovilizado' => (bool) $amort, 'dias' => $dias]);
+                   'hay_sacos' => (bool) $lineas || (bool) $amort, 'hay_inmovilizado' => (bool) $amort,
+                   // Inmovilizado comprado en el año (hasta hoy) y su amortización del año (incluida en el coste según consumo).
+                   'inmovilizado_cent' => (int) escalar('SELECT COALESCE(SUM(g.importe_cent), 0) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                                                         WHERE c.amortiza = 1 AND g.fecha BETWEEN ? AND ?', [$desde, $hasta]),
+                   'amortizacion_cent' => amortizacion($amort, $desde, $hasta),
+                   'dias' => $dias]);
 
     case 'exportar':
         // Todos los movimientos del periodo en CSV (separado por «;», decimales con coma y BOM: se abre bien en Excel/LibreOffice).

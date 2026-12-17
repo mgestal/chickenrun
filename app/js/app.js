@@ -2678,7 +2678,7 @@ async function htmlAcumulado() {
   const i0 = dias.findIndex(([, i, g, c]) => i || g || c);
   const D = i0 > 0 ? dias.slice(Math.max(0, i0 - 1)) : dias;
   const ult = D[D.length - 1];
-  const hay = D.length && (ult[1] || ult[2]);
+  const hay = D.length && (ult[1] || ult[2] || ult[3]);
   let cuerpo = '<p class="vacio">No hay ingresos ni gastos este año.</p>';
   if (hay) {
     const [, ing, gas, coste] = ult;
@@ -2726,9 +2726,11 @@ async function htmlAcumulado() {
       ${htmlGrafico({
         titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
-        colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: 'Gastos (caja)' } : {}),
+        colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: a.inmovilizado_cent ? 'Gastos (caja, sin inmovilizado)' : 'Gastos (caja)' } : {}),
       })}
-      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).</p>` : ''}`;
+      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).${a.inmovilizado_cent
+        ? ` La línea de caja no incluye los <b>${euros(a.inmovilizado_cent)}</b> de inmovilizado comprados este año (gallinero, comederos…), que en el coste según consumo cuentan por su amortización: <b>${euros(a.amortizacion_cent)}</b> ${enCurso ? 'hasta hoy' : 'en el año'}.`
+        : a.amortizacion_cent ? ` El coste según consumo incluye ${euros(a.amortizacion_cent)} de amortización del inmovilizado.` : ''}</p>` : ''}`;
   }
   return `
     <section class="tarjeta bloque acumulado">
