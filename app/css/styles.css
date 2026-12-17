@@ -883,3 +883,31 @@ a.btn { text-decoration: none; }
 @media (max-width: 480px) { .tabla-almacen th { white-space: normal; } .tabla-almacen td:first-child { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 480px) { .caja-balance.almacen { padding-left: .6rem; padding-right: .6rem; } }
 .acum-propios { display: flex; justify-content: flex-end; margin: -.2rem 0 .5rem; }
+
+/* Almacén → Inmovilizado: elementos con lo amortizado (barra) y lo pendiente */
+.tabla-inmov td:not(:first-child), .tabla-inmov th:not(:first-child) { text-align: right; }
+.tabla-inmov td { vertical-align: top; }
+.tabla-inmov td .sub { font-size: .78rem; color: var(--tinta-suave); }
+.tabla-inmov tfoot td { font-weight: 700; }
+.tabla-inmov .estado { margin-top: .2rem; display: inline-block; }
+.barra-amort { height: 5px; border-radius: 3px; background: var(--borde, #eadfc8); margin: .25rem 0 0 auto; width: 4.5rem; max-width: 100%; overflow: hidden; }
+.barra-amort span { display: block; height: 100%; background: var(--c-gasto); }
+@media (max-width: 480px) { .tabla-inmov th { white-space: normal; } .barra-amort { width: 3rem; } }
+.cifras.inmov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .cifras.inmov { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .cifras.inmov { gap: .5rem; } .cifras.inmov .cifra { padding: .65rem .7rem; } .cifras.inmov .val { font-size: 1.35rem; } .cifras.inmov .det { font-size: .78rem; } }
+@media (max-width: 480px) {
+  .tabla-inmov { font-size: .84rem; }
+  .tabla-inmov th, .tabla-inmov td { padding-inline: .3rem; }
+  .tabla-inmov .sub.hasta { display: none; }
+}
+/* Almacén en el móvil: si las pestañas no caben junto al botón, pasan a su propia línea (sin cortarlas). */
+@media (max-width: 520px) {
+  .sacos-cab { flex-wrap: wrap; }
+  .sacos-cab .chips { flex-wrap: wrap; overflow: visible; }
+}
+.tabla-inmov .precio-movil { display: none; }
+@media (max-width: 480px) {
+  .tabla-inmov th:nth-child(2), .tabla-inmov td:nth-child(2) { display: none; }
+  .tabla-inmov .precio-movil { display: inline; }
+}

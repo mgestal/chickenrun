@@ -1203,7 +1203,7 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
         </select>
       </label>
       <label data-apertura>📦 Abierto el <input type="date" name="apertura" max="${hoy()}" value="${g ? (g.apertura ?? '') : apertura}"></label>
-      <p class="pequeno suave" data-apertura>Vacío = todavía sin abrir (en reserva). Al abrir uno, el anterior de la misma categoría se da por terminado el día antes. Su precio cuenta en el coste por docena según se consume (ver Sacos).</p>
+      <p class="pequeno suave" data-apertura>Vacío = todavía sin abrir (en reserva). Al abrir uno, el anterior de la misma categoría se da por terminado el día antes. Su precio cuenta en el coste por docena según se consume (ver Almacén).</p>
       <label>Descripción <input name="descripcion" maxlength="300" value="${esc(g?.descripcion ?? '')}" placeholder="p. ej. Saco de pienso 25 kg"></label>
       <label>Importe (€) <input name="importe" inputmode="decimal" required value="${g ? eurosPlano(g.importe_cent) : ''}" placeholder="0,00" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*€?\\s*"></label>
       <label data-amortiza>🏗️ Años de vida útil <input type="number" name="vida" min="0.5" max="50" step="0.5" value="${g?.vida_meses ? g.vida_meses / 12 : ''}"></label>
@@ -1505,7 +1505,7 @@ const VISTAS = {
   puestas: { titulo: 'Puestas', render: vistaPuestas },
   ventas: { titulo: 'Salidas', render: vistaVentas, admin: true },   // ventas, regalos y autoconsumo
   gastos: { titulo: 'Gastos', render: vistaGastos, admin: true },
-  sacos: { titulo: 'Sacos', render: vistaSacos, admin: true },
+  almacen: { titulo: 'Almacén', render: vistaAlmacen, admin: true },   // sacos (pienso, saneamiento) e inmovilizado
   diario: { titulo: 'Diario', render: vistaDiario, admin: true },
   informes: { titulo: 'Informes', render: vistaInformes, admin: true },
   ranking: { titulo: 'Ranking', render: vistaRanking },
@@ -2465,10 +2465,18 @@ async function vistaGastos(el) {
 // ---------------------------------------------------------------- Sacos (gastos que se reparten según se consumen)
 const fmtDias = (n) => `${fmtNum(n)} ${Number(n) === 1 ? 'día' : 'días'}`;
 const emojiSaco = (nombre) => ({ pienso: '🌾', saneamiento: '🧹' }[nombre.toLowerCase()] ?? '📦');
-async function vistaSacos(el) {
+// Almacén: una pestaña por categoría de sacos (Pienso, Saneamiento) y otra para el inmovilizado (estado.sacosLinea = 'inmov').
+async function vistaAlmacen(el) {
   const d = await api('sacos.php');
-  if (!d.lineas.length) {
-    el.innerHTML = '<section class="tarjeta bloque"><p class="vacio">No hay ninguna categoría de gasto que se reparta según se consume (Pienso, Saneamiento).</p></section>';
+  const inm = d.inmovilizado;
+  const hayInmov = inm.categorias.length > 0;
+  if (!d.lineas.length && !hayInmov) {
+    el.innerHTML = '<section class="tarjeta bloque"><p class="vacio">No hay ninguna categoría de gasto que se reparta según se consume (Pienso, Saneamiento) ni de inmovilizado.</p></section>';
+    return;
+  }
+  if (hayInmov && (estado.sacosLinea === 'inmov' || !d.lineas.length)) {
+    estado.sacosLinea = 'inmov';
+    el.innerHTML = htmlInmovilizado(d);
     return;
   }
   const L = d.lineas.find((l) => l.categoria_id === estado.sacosLinea) ?? d.lineas[0];
@@ -2485,8 +2493,7 @@ async function vistaSacos(el) {
 
   el.innerHTML = `
     <div class="sacos-cab">
-      ${d.lineas.length > 1 ? `<div class="chips">${d.lineas.map((l) =>
-        `<button class="chip ${l.categoria_id === L.categoria_id ? 'activo' : ''}" data-accion="sacos-linea" data-id="${l.categoria_id}">${emojiSaco(l.categoria)} ${esc(l.categoria)}</button>`).join('')}</div>` : '<span></span>'}
+      ${chipsAlmacen(d, L.categoria_id)}
       <button class="btn btn-gasto" data-accion="nuevo-saco" data-id="${L.categoria_id}" ${uso ? '' : `data-apertura="${d.hoy}"`} aria-label="Añadir ${cat} comprado">+ <span class="solo-ancho">${cat} comprado</span><span class="solo-movil">Añadir</span></button>
     </div>
 
@@ -2537,6 +2544,64 @@ async function vistaSacos(el) {
       <p class="pequeno suave">Al abrir uno, el de ${catMin} que estaba en uso se da por terminado el día anterior (las otras categorías no se tocan). Para otra fecha, pulsa el saco y cambia «Abierto el».</p>
     </section>
 `;
+}
+
+/** Pestañas del almacén: una por categoría de sacos y, si hay categorías que se amortizan, Inmovilizado. */
+function chipsAlmacen(d, activa) {
+  const chips = d.lineas.map((l) =>
+    `<button class="chip ${l.categoria_id === activa ? 'activo' : ''}" data-accion="sacos-linea" data-id="${l.categoria_id}">${emojiSaco(l.categoria)} ${esc(l.categoria)}</button>`);
+  if (d.inmovilizado.categorias.length) {
+    chips.push(`<button class="chip ${activa === 'inmov' ? 'activo' : ''}" data-accion="sacos-linea" data-id="inmov">🏗️ Inmovilizado</button>`);
+  }
+  return chips.length > 1 ? `<div class="chips">${chips.join('')}</div>` : '<span></span>';
+}
+
+/** Pestaña Inmovilizado del almacén: totales y cada elemento con lo amortizado y lo pendiente. */
+function htmlInmovilizado(d) {
+  const { categorias, elementos: E, totales: T } = d.inmovilizado;
+  const cat = categorias[0];
+  E.forEach((g) => estado.cache.gastos.set(g.id, g));
+  const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+  const mes = (f) => deIso(f).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }).replace('.', '');
+  const cifra = (etq, val, det, cls = '') => `<div class="tarjeta cifra"><div class="etq">${etq}</div><div class="val ${cls}">${val}</div><div class="det">${det}</div></div>`;
+  const estadoEl = (g) => (g.baja && g.baja < g.fin ? `<span class="estado descarte">De baja el ${fechaTabla(g.baja)}</span>`
+    : !g.pendiente_cent ? '<span class="estado gratis">Amortizado</span>' : '');
+  const fila = (g) => {
+    const p = pct(g.amortizado_cent, g.importe_cent);
+    return `<tr class="pulsable" data-accion="editar-gasto" data-id="${g.id}" tabindex="0" role="button">
+      <td>${esc(g.descripcion || g.categoria)}<div class="sub">${fechaTabla(g.fecha)} ${deIso(g.fecha).getFullYear()}<span class="precio-movil"> · ${euros(g.importe_cent)}</span>${categorias.length > 1 ? ` · ${esc(g.categoria)}` : ''}</div>${estadoEl(g) ? `<div>${estadoEl(g)}</div>` : ''}</td>
+      <td>${eurosPlano(g.importe_cent)}</td>
+      <td>${fmtAnios(g.vida_efectiva_meses / 12)}<div class="sub hasta">hasta ${mes(g.ultimo)}</div></td>
+      <td>${eurosPlano(g.amortizado_cent)}<div class="barra-amort" title="${p} % amortizado"><span style="width:${p}%"></span></div><div class="sub">${p} %</div></td>
+      <td><b>${eurosPlano(g.pendiente_cent)}</b></td></tr>`;
+  };
+  return `
+    <div class="sacos-cab">
+      ${chipsAlmacen(d, 'inmov')}
+      <button class="btn btn-gasto" data-accion="nuevo-inmov" data-id="${cat.id}" aria-label="Añadir inmovilizado">+ <span class="solo-ancho">Inmovilizado</span><span class="solo-movil">Añadir</span></button>
+    </div>
+
+    <section class="tarjeta bloque">
+      <h2>🏗️ Inmovilizado</h2>
+      ${E.length ? `
+      <div class="cifras inmov">
+        ${cifra('Comprado', euros(T.compra_cent), `${E.length} ${E.length === 1 ? 'elemento' : 'elementos'}`)}
+        ${cifra('Amortizado', euros(T.amortizado_cent), `${pct(T.amortizado_cent, T.compra_cent)} % hasta hoy`, 'negativo')}
+        ${cifra('Pendiente', euros(T.pendiente_cent), 'lo que vale hoy')}
+        ${cifra('Al mes', euros(T.cuota_mes_cent), 'de amortización ahora', 'negativo')}
+      </div>
+      <div class="tabla-scroll"><table class="tabla-compacta tabla-inmov">
+        <thead><tr><th>Elemento</th><th>€</th><th>Vida</th><th>${thCorto('Amortizado', 'Amort.')}</th><th>${thCorto('Pendiente', 'Pend.')}</th></tr></thead>
+        <tbody>${E.map(fila).join('')}</tbody>
+        ${E.length > 1 ? `<tfoot><tr><td>Total</td><td>${eurosPlano(T.compra_cent)}</td><td></td><td>${eurosPlano(T.amortizado_cent)}</td><td><b>${eurosPlano(T.pendiente_cent)}</b></td></tr></tfoot>` : ''}
+      </table></div>` : `<p class="vacio">Todavía no hay inmovilizado. Apunta los comederos, el gallinero o el cierre con «+ Inmovilizado».</p>`}
+      <ul class="explica pequeno">
+        <li>El <b>inmovilizado</b> son las cosas que duran años: comederos, bebederos, el gallinero, el cierre… Cada una se <b>amortiza</b>: su precio se reparte a partes iguales entre los días de su vida útil, desde el día de la compra.</li>
+        <li><b>Amortizado</b> es lo que ya ha contado como coste hasta hoy; <b>pendiente</b>, lo que falta (lo que vale ahora). Si algo se rompe o se retira antes, pulsa en él y pon «Dado de baja el»: lo pendiente cuenta ese día.</li>
+        <li>En <b>Informes</b>, el coste por docena y el balance según consumo cuentan la amortización (con el interruptor «Sin amortización» se ve sin ella); la caja cuenta la compra el día que se paga.</li>
+        <li>Los años que se proponen al apuntar uno nuevo se cambian en Ajustes → Gallinero (ahora ${fmtAnios(cat.vida_anios)}).</li>
+      </ul>
+    </section>`;
 }
 
 // ---------------------------------------------------------------- Informes
@@ -3017,7 +3082,7 @@ async function vistaInformes(el) {
           ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave">((${euros(cb.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
       </div>
       <ul class="explica pequeno">
-        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(cb.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#sacos">Sacos</a>.</li>` : ''}
+        ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(cb.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#almacen">Almacén</a>.</li>` : ''}
         ${bal.amortizacion_cent || bal.inmovilizado_compras_cent ? `<li>🏗️ <b>Inmovilizado</b> (comederos, gallinero, cierre…): aquí cuenta su <b>amortización</b> en el periodo (${euros(bal.amortizacion_cent)}), su precio repartido por igual entre los días de su vida útil, y no lo comprado (${euros(bal.inmovilizado_compras_cent)}).${sinAmort ? ' Ahora está quitada con el interruptor «Sin amortización».' : ' Con el interruptor «Sin amortización» se ve el coste sin ella.'}</li>` : ''}
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
         <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
@@ -3833,6 +3898,7 @@ let renderId = 0;
 const ATAJOS = { apuntar: () => dialogoPuesta(), autoconsumo: () => dialogoAutoconsumo() };
 async function refrescar() {
   let nombre = (location.hash.slice(1) || 'inicio').split('?')[0];
+  if (nombre === 'sacos') { nombre = 'almacen'; history.replaceState(null, '', '#almacen'); }   // la pantalla se llamaba Sacos
   // Accesos directos del icono («Apuntar huevos», «Añadir autoconsumo»): Inicio con su ventana abierta.
   if (ATAJOS[nombre]) {
     const abrir = ATAJOS[nombre];
@@ -3888,7 +3954,8 @@ async function accion(btn) {
       case 'nuevo-descarte': return await dialogoVenta(null, null, false, null, 'descarte');
       case 'nuevo-gasto': return await dialogoGasto();
       case 'nuevo-saco': return await dialogoGasto(null, { categoria: id, apertura: btn.dataset.apertura ?? '' });
-      case 'sacos-linea': estado.sacosLinea = id; return refrescar();
+      case 'sacos-linea': estado.sacosLinea = btn.dataset.id === 'inmov' ? 'inmov' : id; return refrescar();
+      case 'nuevo-inmov': return await dialogoGasto(null, { categoria: id });
       case 'abrir-saco': {
         await api('sacos.php', { method: 'POST', body: { id } });
         aviso('📦 Abierto');

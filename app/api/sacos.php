@@ -5,6 +5,9 @@
 //   y coste por docena (el que está en uso, con lo repartido hasta hoy).
 // POST {id, apertura?} → abre un saco de la reserva (apertura = hoy por defecto).
 // PUT {categoria_id, saco_dias} → duración prevista mientras la categoría no tenga ningún saco terminado.
+// La respuesta del GET lleva también inmovilizado (pantalla Almacén): {categorias: [{id, nombre, vida_anios}],
+//   elementos: [gasto + vida_efectiva_meses, fin, ultimo, amortizado_cent, pendiente_cent, cuota_mes_cent, activo],
+//   totales: {compra_cent, amortizado_cent, pendiente_cent, cuota_mes_cent}} (el más reciente primero).
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
@@ -45,9 +48,35 @@ function linea(array $c): array
     ];
 }
 
+/** Inmovilizado: cada elemento con lo amortizado hasta hoy, lo pendiente y lo que se amortiza al mes. */
+function inmovilizado(): array
+{
+    $hoy = date('Y-m-d');
+    $cats = db()->query('SELECT id, nombre, vida_anios FROM categorias WHERE amortiza = 1 ORDER BY id')->fetchAll();
+    $st = db()->query('SELECT g.*, c.nombre AS categoria, c.vida_anios, 1 AS amortiza, u.nombre AS autor, u.emoji AS autor_emoji
+                       FROM gastos g JOIN categorias c ON c.id = g.categoria_id LEFT JOIN usuarios u ON u.id = g.usuario_id
+                       WHERE c.amortiza = 1 ORDER BY g.fecha DESC, g.id DESC');
+    $el = [];
+    $t = ['compra_cent' => 0, 'amortizado_cent' => 0, 'pendiente_cent' => 0, 'cuota_mes_cent' => 0];
+    foreach ($st->fetchAll() as $g) {
+        $a = amort_preparar($g);
+        $hecho = (int) round(amortizado($a, $hoy));
+        $activo = $a['fecha'] <= $hoy && $hoy < $a['ultimo'];
+        $cuota = $activo ? (int) round($a['importe_cent'] / $a['vida_meses']) : 0;
+        $el[] = $g + ['vida_efectiva_meses' => $a['vida_meses'], 'fin' => $a['fin'], 'ultimo' => $a['ultimo'],
+                      'amortizado_cent' => $hecho, 'pendiente_cent' => $a['importe_cent'] - $hecho,
+                      'cuota_mes_cent' => $cuota, 'activo' => $activo];
+        $t['compra_cent'] += $a['importe_cent'];
+        $t['amortizado_cent'] += $hecho;
+        $t['pendiente_cent'] += $a['importe_cent'] - $hecho;
+        $t['cuota_mes_cent'] += $cuota;
+    }
+    return ['categorias' => $cats, 'elementos' => $el, 'totales' => $t];
+}
+
 switch (metodo()) {
     case 'GET':
-        responder(['hoy' => date('Y-m-d'), 'lineas' => array_map('linea', categorias_sacos())]);
+        responder(['hoy' => date('Y-m-d'), 'lineas' => array_map('linea', categorias_sacos()), 'inmovilizado' => inmovilizado()]);
 
     case 'POST':
         $d = cuerpo_json();

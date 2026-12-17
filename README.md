@@ -57,8 +57,8 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 
 ### 🧾 Gastos y sacos
 - Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
-- **Sacos**: el pienso y la paja no se gastan el día que se compran. La pantalla Sacos lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
-- **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
+- **Almacén**: el pienso y la paja no se gastan el día que se compran. La pantalla Almacén lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
+- **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. En Almacén → Inmovilizado se ve cada elemento con lo ya amortizado y lo que queda. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
