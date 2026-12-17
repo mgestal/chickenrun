@@ -1199,7 +1199,7 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
       <label>Fecha <input type="date" name="fecha" value="${g ? g.fecha : hoy()}" required></label>
       <label>Categoría
         <select name="categoria" required>
-          ${estado.categorias.map((c) => `<option value="${c.id}" data-sacos="${c.sacos ? 1 : 0}" data-amortiza="${c.amortiza ? 1 : 0}" data-vida="${c.vida_anios ?? 5}" ${(g ? c.id === g.categoria_id : c.id === categoria) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+          ${estado.categorias.map((c) => `<option value="${c.id}" data-sacos="${c.sacos ? 1 : 0}" data-amortizable="${c.amortiza ? 1 : 0}" data-vida="${c.vida_anios ?? 5}" ${(g ? c.id === g.categoria_id : c.id === categoria) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
         </select>
       </label>
       <label data-apertura>📦 Abierto el <input type="date" name="apertura" max="${hoy()}" value="${g ? (g.apertura ?? '') : apertura}"></label>
@@ -1223,7 +1223,7 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
       };
       const sync = (cambio) => {
         const op = form.categoria.selectedOptions[0];
-        const sacos = op?.dataset.sacos === '1', amort = op?.dataset.amortiza === '1';
+        const sacos = op?.dataset.sacos === '1', amort = op?.dataset.amortizable === '1';
         $$('[data-apertura]', form).forEach((x) => { x.style.display = sacos ? '' : 'none'; });
         $$('[data-amortiza]', form).forEach((x) => { x.style.display = amort ? '' : 'none'; });
         form.vida.required = amort;
@@ -1239,7 +1239,7 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
       const importe = parseEuros(form.importe.value);
       if (importe === null) throw new ErrorApi('Importe no válido (ej.: 12,50)');
       const sacos = form.categoria.selectedOptions[0]?.dataset.sacos === '1';
-      const amort = form.categoria.selectedOptions[0]?.dataset.amortiza === '1';
+      const amort = form.categoria.selectedOptions[0]?.dataset.amortizable === '1';
       const body = {
         fecha: form.fecha.value,
         categoria_id: Number(form.categoria.value),
