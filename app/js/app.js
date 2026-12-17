@@ -3200,11 +3200,6 @@ async function vistaInformes(el) {
         ${bb.descartados || Ab?.descartados ? lineaHuevos('Descartados 🗑️', bb.descartados, 'c-descarte', '', porOrigen(sb.descartados), varPct(bb.descartados, Ab?.descartados, -1)) : ''}
         ${lineaHuevos('Total salidas', bb.vendidos + bb.regalados + bb.autoconsumo + bb.descartados, '', 'subtotal', porOrigen(sumaPor(sb.vendidos, sb.regalados, sb.autoconsumo, sb.descartados)))}
         ${lineaHuevos(`Stock al final <small class="suave">(${finStock === 'hoy' ? 'hoy' : `fin del ${diaMes(bb.stock_fin_fecha)}`})</small>`, bb.stock_fin, '', 'stock-fin', porOrigen(bb.stock_fin_origen))}
-        ${(() => {
-          const ent = bb.puestos + bb.recibidos, sal = bb.vendidos + bb.regalados + bb.autoconsumo + bb.descartados;
-          return bb.stock_ini + ent - sal === bb.stock_fin
-            ? `<p class="pequeno suave cuadre" title="Stock al inicio + entradas − salidas = stock al final">✔️ ${fmtNum(bb.stock_ini)} + ${fmtNum(ent)} − ${fmtNum(sal)} = ${fmtNum(bb.stock_fin)}</p>` : '';
-        })()}
         ${hayRecibidos ? '<p class="pequeno suave">🥚 propios · 🔵 recibidos</p>' : ''}
         ${htmlDinero}
         ${htmlAlmacen}
