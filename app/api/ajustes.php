@@ -7,7 +7,7 @@ requerir_admin();
 const EDITABLES = ['precio_min_cent', 'precio_max_cent', 'precio_paso_cent',
                    'hucha_pct', 'lat', 'lon', 'copias_diarias', 'encargos_entregados',
                    'adivina_cierre', 'adivina_apertura', 'adivina_resultado', 'adivina_exacto', 'adivina_a_uno',
-                   'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre'];
+                   'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre', 'arcade_velocidad'];
 
 function validar_hora(mixed $v, string $campo): string
 {
@@ -46,6 +46,7 @@ switch (metodo()) {
             'adivina_a_uno' => validar_entero($n['adivina_a_uno'], 'adivina_a_uno', 0, 100),
             'adivina_a_dos' => validar_entero($n['adivina_a_dos'], 'adivina_a_dos', 0, 100),
             'oro_prob' => validar_entero($n['oro_prob'], 'oro_prob', 0, 1000),
+            'arcade_velocidad' => validar_entero($n['arcade_velocidad'], 'arcade_velocidad', 50, 200),
         ];
         if ($enteros['oro_prob'] === 1) error_json('Huevo de oro: con 1 saldría siempre; pon 2 o más (0 = sin huevos de oro)');
         $cierre = validar_hora($n['adivina_cierre'], 'adivina_cierre');

@@ -22,11 +22,13 @@ const MEDALLAS = [
     'racha_larga'   => ['emoji' => '👑', 'nombre' => 'Racha más larga',    'texto' => 'Ten la racha de días seguidos más larga del gallinero', 'unica' => true],
     'madrugador'    => ['emoji' => '🐓', 'nombre' => 'El más madrugador',  'texto' => 'Apunta una recogida más temprano que nadie (desde las 5:00, el mismo día)', 'unica' => true],
     'arcade'        => ['emoji' => '🕹️', 'nombre' => 'Récord arcade',      'texto' => 'Ten la mejor puntuación de Atrapa huevos (Juegos → Arcade)', 'unica' => true],
+    'carrera'       => ['emoji' => '🏁', 'nombre' => 'Gallina veloz',      'texto' => 'Ten la mejor puntuación de la Carrera de la gallina (Juegos → Arcade)', 'unica' => true],
 ];
 
-// Minijuegos de Juegos → Arcade (arcade.php). Solo el récord de ARCADE_MEDALLA da la medalla 🕹️; no cuentan en el ranking de huevos.
-const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos'];
-const ARCADE_MEDALLA = 'atrapa';
+// Minijuegos de Juegos → Arcade (arcade.php). El mejor récord de cada juego da su medalla única
+// (ARCADE_MEDALLAS: juego → código de medalla); no cuentan en el ranking de huevos.
+const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos', 'carrera' => 'Carrera de la gallina'];
+const ARCADE_MEDALLAS = ['atrapa' => 'arcade', 'carrera' => 'carrera'];
 
 const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no madrugar
 // Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):
@@ -622,22 +624,25 @@ function titulos(array $diario): array
         if (!isset($madrugada[$uid]) || [$c[0], $c[1]] < [$madrugada[$uid][0], $madrugada[$uid][1]]) $madrugada[$uid] = $c;
     }
 
-    // Récord arcade: la mejor puntuación de ARCADE_MEDALLA (en empate, quien llegó antes).
+    // Récords arcade: la mejor puntuación de cada juego (en empate, quien llegó antes).
     $arcade = [];
-    $q = db()->prepare('SELECT usuario_id, puntos, creado FROM arcade_partidas WHERE juego = ? AND puntos > 0');
-    $q->execute([ARCADE_MEDALLA]);
+    $q = db()->query('SELECT juego, usuario_id, puntos, creado FROM arcade_partidas WHERE puntos > 0');
     foreach ($q as $r) {
+        $cod = ARCADE_MEDALLAS[$r['juego']] ?? null;
+        if (!$cod) continue;
         $uid = (int) $r['usuario_id'];
         $c = [-(int) $r['puntos'], $r['creado'], $r['puntos'] . ' puntos'];
-        if (!isset($arcade[$uid]) || [$c[0], $c[1]] < [$arcade[$uid][0], $arcade[$uid][1]]) $arcade[$uid] = $c;
+        $a = $arcade[$cod][$uid] ?? null;
+        if (!$a || [$c[0], $c[1]] < [$a[0], $a[1]]) $arcade[$cod][$uid] = $c;
     }
 
-    return array_filter([
+    $out = [
         'docena_expres' => $mejor($docena),
         'racha_larga'   => $mejor($racha),
         'madrugador'    => $mejor($madrugada),
-        'arcade'        => $mejor($arcade),
-    ]);
+    ];
+    foreach (ARCADE_MEDALLAS as $cod) $out[$cod] = $mejor($arcade[$cod] ?? []);
+    return array_filter($out);
 }
 
 /** Medallas conseguidas por cada persona: [uid => [codigo, ...]]. */
@@ -682,8 +687,10 @@ function medallas(array $diario, ?array $titulos = null): array
         $out[$uid] = $m;
     }
     foreach ($profetas as $uid => $_) if (!isset($out[$uid])) $out[$uid] = ['profeta'];
-    // Quien tiene el récord arcade sin haber recogido huevos también lo luce.
-    foreach ($titulos['arcade']['uids'] ?? [] as $uid) if (!isset($diario[$uid])) $out[$uid][] = 'arcade';
+    // Quien tiene un récord arcade sin haber recogido huevos también lo luce.
+    foreach (ARCADE_MEDALLAS as $cod) {
+        foreach ($titulos[$cod]['uids'] ?? [] as $uid) if (!isset($diario[$uid])) $out[$uid][] = $cod;
+    }
     return $out;
 }
 

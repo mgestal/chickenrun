@@ -1662,30 +1662,48 @@ async function vistaJuegos(el) {
     ${htmlApuestaSemana(j.semanal)}`;
 }
 
+// Juegos de Arcade (js/arcade.js): texto de la tarjeta y de la partida.
+const ARCADE = {
+  atrapa: {
+    titulo: '🧺 Atrapa huevos',
+    texto: 'Caen huevos: atrápalos con la cesta. Los de oro valen 5; los podridos restan 3. Si se te caen 3 huevos buenos, se acaba.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'huevo atrapado' : 'huevos atrapados'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 10,
+  },
+  carrera: {
+    titulo: '🐔 Carrera de la gallina',
+    texto: `La gallina corre por el campo: toca para saltar las vallas y las pacas (si sueltas pronto, salta menos). Cada metro es un punto; cada huevo, 10, y los de oro, 50.`,
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'huevo' : 'huevos'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 100,
+  },
+};
+
 /** Arcade: minijuegos. Cada uno con tu récord, el botón de jugar y la clasificación (de siempre y de la semana). */
 async function htmlArcade() {
-  const a = await api('arcade.php?juego=atrapa');
+  const datos = await Promise.all(Object.keys(ARCADE).map((k) => api(`arcade.php?juego=${k}`)));
+  return datos.map(htmlJuegoArcade).join('');
+}
+
+function htmlJuegoArcade(a) {
+  const cfg = ARCADE[a.juego];
+  const med = a.medalla;
   const lista = (fs, vacio) => (fs.length ? `<ol class="arcade-top">${fs.map((f, i) => `
       <li class="${f.id === estado.id ? 'yo' : ''}"><span class="arcade-pos">${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.º`}</span>
-        <span class="arcade-quien">${esc(f.emoji)} ${esc(f.nombre)}${(a.titular ?? []).includes(f.id) ? ' <span title="Récord arcade">🕹️</span>' : ''}</span>
+        <span class="arcade-quien">${esc(f.emoji)} ${esc(f.nombre)}${(a.titular ?? []).includes(f.id) ? ` <span title="${esc(med.nombre)}">${med.emoji}</span>` : ''}</span>
         <b>${fmtNum(f.puntos)}</b></li>`).join('')}</ol>` : `<p class="vacio pequeno">${vacio}</p>`);
   return `
     <section class="tarjeta bloque arcade-juego">
       <div class="arcade-cab">
-        <div><h2>🧺 Atrapa huevos</h2>
-          <p class="pequeno suave">Caen huevos: atrápalos con la cesta. Los de oro valen 5; los podridos restan 3. Si se te caen 3 huevos buenos, se acaba.</p></div>
-        <button class="btn btn-puesta btn-grande" data-accion="jugar-atrapa">▶️ Jugar</button>
+        <div><h2>${cfg.titulo}</h2>
+          <p class="pequeno suave">${esc(cfg.texto)}</p></div>
+        <button class="btn btn-puesta btn-grande" data-accion="jugar-arcade" data-juego="${esc(a.juego)}">▶️ Jugar</button>
       </div>
       <p class="arcade-mio">${a.mio.record === null ? 'Todavía no has jugado.' : `Tu récord: <b>${fmtNum(a.mio.record)}</b> · ${a.mio.partidas} ${a.mio.partidas === 1 ? 'partida' : 'partidas'}`}</p>
       <div class="arcade-tops">
         <div><h3>🏆 Récords</h3>${lista(a.top, 'Nadie ha jugado todavía. ¡Estrénalo!')}</div>
         <div><h3>📅 Esta semana</h3>${lista(a.semana, 'Nadie ha jugado esta semana.')}</div>
       </div>
-      <p class="pequeno suave">Quien tiene el mejor récord lleva la medalla 🕹️ Récord arcade. Las partidas no cuentan en el ranking de huevos.</p>
-    </section>
-    <section class="tarjeta bloque arcade-pronto">
-      <h2>🐔 Carrera de la gallina</h2>
-      <p class="vacio pequeno">Próximamente: la gallina corre, salta vallas y coge huevos.</p>
+      <p class="pequeno suave">Quien tiene el mejor récord lleva la medalla ${med.emoji} ${esc(med.nombre)}. Las partidas no cuentan en el ranking de huevos.${a.velocidad !== 100 ? ` Velocidad: ${a.velocidad} %.` : ''}</p>
     </section>`;
 }
 
@@ -1702,13 +1720,17 @@ function cargarArcade() {
   });
 }
 
-/** Partida de Atrapa huevos a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
-async function jugarAtrapa() {
+/** Partida de un juego de Arcade a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
+async function jugarArcade(juego) {
+  const cfg = ARCADE[juego];
+  if (!cfg) return;
   await cargarArcade();
-  let record = (await api('arcade.php?juego=atrapa')).mio.record ?? 0;
+  const ini = await api(`arcade.php?juego=${juego}`);
+  let record = ini.mio.record ?? 0;
+  const velocidad = (ini.velocidad ?? 100) / 100;
   const dlg = document.createElement('dialog');
   dlg.className = 'arcade';
-  dlg.innerHTML = `<canvas aria-label="Atrapa huevos"></canvas>
+  dlg.innerHTML = `<canvas aria-label="${esc(ini.nombre)}"></canvas>
     <button type="button" class="arcade-salir" aria-label="Salir">✕</button>
     <div class="arcade-fin" hidden></div>`;
   document.body.appendChild(dlg);
@@ -1726,14 +1748,14 @@ async function jugarAtrapa() {
 
   const jugar = async () => {
     fin.hidden = true;
-    partida = window.Arcade.atrapa(canvas, { record });
+    partida = window.Arcade[juego](canvas, { record, velocidad });
     const r = await partida.fin;
     if (!r || !dlg.open) return;
     fin.innerHTML = '<p>Guardando…</p>';
     fin.hidden = false;
     let p = null;
     try {
-      const res = await api('arcade.php', { method: 'POST', body: { juego: 'atrapa', ...r } });
+      const res = await api('arcade.php', { method: 'POST', body: { juego, ...r } });
       p = res.partida;
       record = res.mio.record ?? record;
       cambios = true;
@@ -1741,13 +1763,13 @@ async function jugarAtrapa() {
       if (e.status === 401) return;
       aviso(`No se guardó la partida: ${e.message}`, true);
     }
-    const titulo = p?.record_absoluto ? '🏆 ¡Nuevo récord del gallinero!' : p?.record_personal ? '🌟 ¡Nuevo récord personal!' : r.puntos >= 10 ? '¡Bien jugado!' : '¡Se acabó!';
+    const titulo = p?.record_absoluto ? '🏆 ¡Nuevo récord del gallinero!' : p?.record_personal ? '🌟 ¡Nuevo récord personal!' : r.puntos >= cfg.bien ? '¡Bien jugado!' : '¡Se acabó!';
     fin.innerHTML = `
       <div class="arcade-fin-caja">
         <h2>${titulo}</h2>
         <p class="arcade-puntos">${fmtNum(r.puntos)} <span>puntos</span></p>
-        <p>${r.huevos} ${r.huevos === 1 ? 'huevo atrapado' : 'huevos atrapados'} en ${fmtDuracionSeg(r.segundos)}${p ? ` · tu récord: <b>${fmtNum(record)}</b>` : ''}</p>
-        ${p?.medalla ? '<p class="arcade-medalla">🕹️ ¡Ganas la medalla <b>Récord arcade</b>!</p>' : ''}
+        <p>${cfg.resumen(r)}${p ? ` · tu récord: <b>${fmtNum(record)}</b>` : ''}</p>
+        ${p?.medalla ? `<p class="arcade-medalla">${ini.medalla.emoji} ¡Ganas la medalla <b>${esc(ini.medalla.nombre)}</b>!</p>` : ''}
         <div class="botonera"><button type="button" class="btn" data-fin="salir">Salir</button><button type="button" class="btn btn-puesta" data-fin="otra">▶️ Otra</button></div>
       </div>`;
     $('[data-fin="salir"]', fin).addEventListener('click', cerrar);
@@ -3603,6 +3625,16 @@ async function ventanaJuego() {
     </section>
 
     <section class="seccion-ventana">
+      <h3>🕹️ Arcade</h3>
+      <form class="rejilla" data-form="arcade">
+        <label>Velocidad de los juegos: <output name="vel_txt">${esc(a.arcade_velocidad)} %</output>
+          <input type="range" name="velocidad" min="50" max="200" step="10" value="${esc(a.arcade_velocidad)}" data-rango-pct="vel_txt"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">100 % = normal. Acelera o frena todo el juego (Atrapa huevos y Carrera de la gallina); los récords no se reinician.</p>
+    </section>
+
+    <section class="seccion-ventana">
       <h3>🤖 Gallina-bot</h3>
       <form class="rejilla" data-form="bot">
         <label class="check"><input type="checkbox" name="activo" ${a.bot_activo === '1' ? 'checked' : ''}> También apuesta en «¿Cuántos huevos habrá?»</label>
@@ -3672,6 +3704,9 @@ async function enviarAjustes(form) {
   } else if (tipo === 'bot') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { bot_activo: form.activo.checked ? 1 : 0, bot_nombre: form.nombre.value } });
     aviso(`🤖 ${estado.ajustes.bot_nombre} guardado`);
+  } else if (tipo === 'arcade') {
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { arcade_velocidad: Number(form.velocidad.value) } });
+    aviso(`🕹️ Velocidad: ${estado.ajustes.arcade_velocidad} %`);
   } else if (tipo === 'oro') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { oro_prob: Number(form.oro_prob.value) } });
     aviso('Huevo de oro guardado');
@@ -4172,7 +4207,7 @@ async function accion(btn) {
         await api(`categorias.php?id=${id}`, { method: 'DELETE' });
         aviso('Categoría borrada');
         return refrescar();
-      case 'jugar-atrapa': return await jugarAtrapa();
+      case 'jugar-arcade': return await jugarArcade(btn.dataset.juego);
       case 'ranking-modo': estado.rankingModo = btn.dataset.modo; estado.rankingDesp = 0; return refrescar();
       case 'ranking-mover': estado.rankingDesp = Math.min(0, estado.rankingDesp + Number(btn.dataset.dir)); return refrescar();
       case 'avatar': {
@@ -4237,6 +4272,11 @@ function instalarEventos() {
     }
   });
 
+  // Deslizadores con su porcentaje al lado (<output name="…"> del mismo formulario).
+  $('#vista').addEventListener('input', (ev) => {
+    const o = ev.target.dataset?.rangoPct && ev.target.form?.elements[ev.target.dataset.rangoPct];
+    if (o) o.value = `${ev.target.value} %`;
+  });
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {
     if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }

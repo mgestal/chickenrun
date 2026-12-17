@@ -1,17 +1,24 @@
 <?php
 // Juegos → Arcade: minijuegos (ARCADE_JUEGOS en juego_lib.php). Para todos los usuarios.
-// GET ?juego=atrapa → {juego, nombre, mio: {record, partidas}, top: [...], semana: [...], titular}
+// GET ?juego=atrapa|carrera → {juego, nombre, mio: {record, partidas}, top: [...], semana: [...], titular, medalla, velocidad}
 //   top / semana: la mejor partida de cada persona (de siempre / desde el lunes), las 5 primeras:
-//   [{id, nombre, emoji, puntos, huevos, creado}]. titular: quien tiene la medalla 🕹️ (o null).
+//   [{id, nombre, emoji, puntos, huevos, creado}]. titular: uids con la medalla del juego (o null).
+//   medalla: {codigo, emoji, nombre}. velocidad: ajuste arcade_velocidad en % (100 = normal).
 // POST {juego, puntos, huevos, segundos} → guarda la partida y devuelve lo mismo que el GET más
 //   {partida: {puntos, record_personal, record_absoluto, medalla}} (medalla: la acaba de ganar).
-// Las puntuaciones imposibles (más de ARCADE_MAX_POR_SEGUNDO de media) se rechazan.
+// Las puntuaciones imposibles (más de ARCADE_MAX_POR_SEGUNDO de media, proporcional a la velocidad) se rechazan.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/juego_lib.php';
 $yo = requerir_sesion();
 
-const ARCADE_MAX_POR_SEGUNDO = 8;
+const ARCADE_MAX_POR_SEGUNDO = ['atrapa' => 8, 'carrera' => 40];
+
+/** Velocidad de los juegos en % (Ajustes → Gamificación), 50-200. */
+function arcade_velocidad(): int
+{
+    return max(50, min(200, (int) (ajustes()['arcade_velocidad'] ?? 100)));
+}
 
 function juego_param(?string $j): string
 {
@@ -42,17 +49,17 @@ function estado_arcade(string $juego, int $uid): array
     $st = db()->prepare('SELECT MAX(puntos) AS record, COUNT(*) AS n FROM arcade_partidas WHERE juego = ? AND usuario_id = ?');
     $st->execute([$juego, $uid]);
     $m = $st->fetch();
-    $titular = null;
-    if ($juego === ARCADE_MEDALLA) {
-        $t = titulos(juego_diario())['arcade'] ?? null;
-        $titular = $t ? $t['uids'] : null;
-    }
+    $cod = ARCADE_MEDALLAS[$juego];
+    $t = titulos(juego_diario())[$cod] ?? null;
+    $titular = $t ? $t['uids'] : null;
     return [
         'juego' => $juego, 'nombre' => ARCADE_JUEGOS[$juego],
         'mio' => ['record' => $m['record'] === null ? null : (int) $m['record'], 'partidas' => (int) $m['n']],
         'top' => mejores($juego),
         'semana' => mejores($juego, lunes_de(date('Y-m-d')) . ' 00:00:00'),
         'titular' => $titular,
+        'medalla' => ['codigo' => $cod, 'emoji' => MEDALLAS[$cod]['emoji'], 'nombre' => MEDALLAS[$cod]['nombre']],
+        'velocidad' => arcade_velocidad(),
     ];
 }
 
@@ -66,7 +73,8 @@ switch (metodo()) {
         $puntos = validar_entero($d['puntos'] ?? null, 'puntos', 0, 1000000);
         $huevos = validar_entero($d['huevos'] ?? 0, 'huevos', 0, 1000000);
         $segundos = validar_entero($d['segundos'] ?? null, 'segundos', 1, 86400);
-        if ($puntos > $segundos * ARCADE_MAX_POR_SEGUNDO + 10) error_json('Puntuación no válida');
+        $max = $segundos * ARCADE_MAX_POR_SEGUNDO[$juego] * max(1, arcade_velocidad() / 100) + 60;
+        if ($puntos > $max) error_json('Puntuación no válida');
         $antes = estado_arcade($juego, $yo['id']);
         $absoluto = $antes['top'][0]['puntos'] ?? 0;
         db()->prepare('INSERT INTO arcade_partidas(usuario_id, juego, puntos, huevos, segundos, creado) VALUES (?, ?, ?, ?, ?, ?)')

@@ -41,6 +41,7 @@ const AJUSTES_DEFECTO = [
     'oro_prob'          => '20',     // huevo de oro: 1 de cada N recogidas (0 = sin huevos de oro)
     'bot_activo'        => '1',      // la gallina-bot también apuesta (juego_lib.php, bot_prediccion)
     'bot_nombre'        => 'Gallinator',
+    'arcade_velocidad'  => '100',    // velocidad de los juegos de Arcade en % (50-200)
 ];
 
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en

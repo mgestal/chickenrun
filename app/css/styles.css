@@ -893,7 +893,7 @@ a.btn { text-decoration: none; }
 .barra-amort { height: 5px; border-radius: 3px; background: var(--borde, #eadfc8); margin: .25rem 0 0 auto; width: 4.5rem; max-width: 100%; overflow: hidden; }
 .barra-amort span { display: block; height: 100%; background: var(--c-gasto); }
 @media (max-width: 480px) { .tabla-inmov th { white-space: normal; } .barra-amort { width: 3rem; } }
-.cifras.inmov { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cifras.inmov { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1.25rem; }
 @media (min-width: 640px) { .cifras.inmov { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 639px) { .cifras.inmov { gap: .5rem; } .cifras.inmov .cifra { padding: .65rem .7rem; } .cifras.inmov .val { font-size: 1.35rem; } .cifras.inmov .det { font-size: .78rem; } }
 @media (max-width: 480px) {
@@ -935,7 +935,8 @@ a.btn { text-decoration: none; }
 .arcade-top li.yo { background: var(--amarillo-claro); border-radius: 8px; }
 .arcade-top .arcade-pos { width: 1.8rem; text-align: center; }
 .arcade-top .arcade-quien { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arcade-pronto { opacity: .75; }
+input[type="range"] { padding: 0; min-height: 2rem; accent-color: var(--c-puesta); background: none; border: 0; box-shadow: none; }
+label output { font-weight: 700; }
 dialog.arcade { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #BFE3F7; overflow: hidden; }
 dialog.arcade::backdrop { background: rgba(0, 0, 0, .6); }
 @media (min-width: 640px) { dialog.arcade { width: min(480px, 96vw); height: min(820px, 94dvh); margin: auto; border-radius: 18px; } }
