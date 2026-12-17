@@ -132,6 +132,7 @@ const estado = {
   tokenNuevo: null,    // token de copia externa recién creado (se enseña una sola vez en Ajustes → Copias)
   avatares: [],
   rankingModo: 'semana',
+  juegosTab: 'apuestas',   // Juegos: pestaña abierta (apuestas | arcade | ranking)
   rankingDesp: 0,   // periodos hacia atrás en el ranking (0 = el actual; ‹ › en el podio)
   ajustes: null,
   compradores: [],
@@ -1508,7 +1509,7 @@ const VISTAS = {
   almacen: { titulo: 'Almacén', render: vistaAlmacen, admin: true },   // sacos (pienso, saneamiento) e inmovilizado
   diario: { titulo: 'Diario', render: vistaDiario, admin: true },
   informes: { titulo: 'Informes', render: vistaInformes, admin: true },
-  ranking: { titulo: 'Ranking', render: vistaRanking },
+  juegos: { titulo: 'Juegos', render: vistaJuegos },   // apuestas, arcade y ranking (#ranking y #apuestas abren su pestaña)
   ajustes: { titulo: 'Ajustes', render: vistaAjustes },
 };
 
@@ -1620,10 +1621,143 @@ async function vistaInicio(el) {
         </li>`).join('')}
       </ul>
     </section>
-    ${htmlMiniRanking(juego)}
-    ${htmlAdivina(juego.adivina)}
-    ${htmlApuestaSemana(juego.semanal)}`;
+    ${htmlRecordatorioApuestas(juego)}
+    ${htmlMiniRanking(juego)}`;
 }
+
+/** Inicio: aviso de una línea por cada apuesta abierta que aún no has hecho (la diaria y la semanal); lleva a Juegos. */
+function htmlRecordatorioApuestas(j) {
+  const a = j.adivina, s = j.semanal;
+  const fd = (f) => deIso(f).toLocaleDateString('es-ES', { weekday: 'long' });
+  const lineas = [];
+  if (a?.objetivo && a.mia === null) {
+    const esHoy = a.objetivo === hoy();
+    lineas.push(`🔮 Aún no has apostado por los huevos de <b>${esHoy ? 'hoy' : 'mañana'}</b> <span class="suave">(cierra ${esHoy ? 'hoy' : `el ${esc(fd(a.objetivo))}`} a las ${esc(a.reglas.cierre)})</span>`);
+  }
+  if (s?.objetivo && s.mia === null) {
+    lineas.push(`🗓️ Aún no has apostado por la <b>semana ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}</b> <span class="suave">(cierra el domingo a las ${esc(s.reglas.cierre)})</span>`);
+  }
+  if (!lineas.length) return '';
+  return `<a class="tarjeta recordatorio-apuesta" href="#apuestas"><span>${lineas.join('<br>')}</span><span class="btn btn-peq btn-puesta">Apostar</span></a>`;
+}
+
+// ---------------------------------------------------------------- Juegos: pestañas Apuestas · Arcade · Ranking
+const JUEGOS_TABS = { apuestas: '🔮 Apuestas', arcade: '🕹️ Arcade', ranking: '🏆 Ranking' };
+async function vistaJuegos(el) {
+  const tab = JUEGOS_TABS[estado.juegosTab] ? estado.juegosTab : 'apuestas';
+  const chips = `<div class="chips juegos-tabs">${Object.entries(JUEGOS_TABS).map(([k, t]) =>
+    `<a class="chip ${k === tab ? 'activo' : ''}" href="#${k}">${t}</a>`).join('')}</div>`;
+  if (tab === 'ranking') {
+    await vistaRanking(el);
+    el.insertAdjacentHTML('afterbegin', chips);
+    return;
+  }
+  if (tab === 'arcade') {
+    el.innerHTML = chips + await htmlArcade();
+    return;
+  }
+  const j = await api('juego.php');
+  el.innerHTML = `${chips}
+    ${htmlAdivina(j.adivina)}
+    ${htmlApuestaSemana(j.semanal)}`;
+}
+
+/** Arcade: minijuegos. Cada uno con tu récord, el botón de jugar y la clasificación (de siempre y de la semana). */
+async function htmlArcade() {
+  const a = await api('arcade.php?juego=atrapa');
+  const lista = (fs, vacio) => (fs.length ? `<ol class="arcade-top">${fs.map((f, i) => `
+      <li class="${f.id === estado.id ? 'yo' : ''}"><span class="arcade-pos">${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.º`}</span>
+        <span class="arcade-quien">${esc(f.emoji)} ${esc(f.nombre)}${(a.titular ?? []).includes(f.id) ? ' <span title="Récord arcade">🕹️</span>' : ''}</span>
+        <b>${fmtNum(f.puntos)}</b></li>`).join('')}</ol>` : `<p class="vacio pequeno">${vacio}</p>`);
+  return `
+    <section class="tarjeta bloque arcade-juego">
+      <div class="arcade-cab">
+        <div><h2>🧺 Atrapa huevos</h2>
+          <p class="pequeno suave">Caen huevos: atrápalos con la cesta. Los de oro valen 5; los podridos restan 3. Si se te caen 3 huevos buenos, se acaba.</p></div>
+        <button class="btn btn-puesta btn-grande" data-accion="jugar-atrapa">▶️ Jugar</button>
+      </div>
+      <p class="arcade-mio">${a.mio.record === null ? 'Todavía no has jugado.' : `Tu récord: <b>${fmtNum(a.mio.record)}</b> · ${a.mio.partidas} ${a.mio.partidas === 1 ? 'partida' : 'partidas'}`}</p>
+      <div class="arcade-tops">
+        <div><h3>🏆 Récords</h3>${lista(a.top, 'Nadie ha jugado todavía. ¡Estrénalo!')}</div>
+        <div><h3>📅 Esta semana</h3>${lista(a.semana, 'Nadie ha jugado esta semana.')}</div>
+      </div>
+      <p class="pequeno suave">Quien tiene el mejor récord lleva la medalla 🕹️ Récord arcade. Las partidas no cuentan en el ranking de huevos.</p>
+    </section>
+    <section class="tarjeta bloque arcade-pronto">
+      <h2>🐔 Carrera de la gallina</h2>
+      <p class="vacio pequeno">Próximamente: la gallina corre, salta vallas y coge huevos.</p>
+    </section>`;
+}
+
+/** Carga js/arcade.js (solo la primera vez que se juega), con la misma versión que app.js. */
+function cargarArcade() {
+  if (window.Arcade) return Promise.resolve();
+  const v = new URL($('script[src*="js/app.js"]').src).searchParams.get('v') ?? '';
+  return new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = `js/arcade.js?v=${v}`;
+    s.onload = ok;
+    s.onerror = () => { s.remove(); mal(new ErrorApi('No se pudo cargar el juego. Comprueba la conexión.')); };
+    document.head.appendChild(s);
+  });
+}
+
+/** Partida de Atrapa huevos a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
+async function jugarAtrapa() {
+  await cargarArcade();
+  let record = (await api('arcade.php?juego=atrapa')).mio.record ?? 0;
+  const dlg = document.createElement('dialog');
+  dlg.className = 'arcade';
+  dlg.innerHTML = `<canvas aria-label="Atrapa huevos"></canvas>
+    <button type="button" class="arcade-salir" aria-label="Salir">✕</button>
+    <div class="arcade-fin" hidden></div>`;
+  document.body.appendChild(dlg);
+  const canvas = $('canvas', dlg), fin = $('.arcade-fin', dlg);
+  let partida = null, cambios = false;
+  const cerrar = () => dlg.close();
+  dlg.addEventListener('close', () => {
+    partida?.parar();
+    dlg.remove();
+    if (cambios && location.hash === '#juegos') refrescar();
+  });
+  dlg.addEventListener('cancel', (ev) => { ev.preventDefault(); cerrar(); });
+  $('.arcade-salir', dlg).addEventListener('click', cerrar);
+  dlg.showModal();
+
+  const jugar = async () => {
+    fin.hidden = true;
+    partida = window.Arcade.atrapa(canvas, { record });
+    const r = await partida.fin;
+    if (!r || !dlg.open) return;
+    fin.innerHTML = '<p>Guardando…</p>';
+    fin.hidden = false;
+    let p = null;
+    try {
+      const res = await api('arcade.php', { method: 'POST', body: { juego: 'atrapa', ...r } });
+      p = res.partida;
+      record = res.mio.record ?? record;
+      cambios = true;
+    } catch (e) {
+      if (e.status === 401) return;
+      aviso(`No se guardó la partida: ${e.message}`, true);
+    }
+    const titulo = p?.record_absoluto ? '🏆 ¡Nuevo récord del gallinero!' : p?.record_personal ? '🌟 ¡Nuevo récord personal!' : r.puntos >= 10 ? '¡Bien jugado!' : '¡Se acabó!';
+    fin.innerHTML = `
+      <div class="arcade-fin-caja">
+        <h2>${titulo}</h2>
+        <p class="arcade-puntos">${fmtNum(r.puntos)} <span>puntos</span></p>
+        <p>${r.huevos} ${r.huevos === 1 ? 'huevo atrapado' : 'huevos atrapados'} en ${fmtDuracionSeg(r.segundos)}${p ? ` · tu récord: <b>${fmtNum(record)}</b>` : ''}</p>
+        ${p?.medalla ? '<p class="arcade-medalla">🕹️ ¡Ganas la medalla <b>Récord arcade</b>!</p>' : ''}
+        <div class="botonera"><button type="button" class="btn" data-fin="salir">Salir</button><button type="button" class="btn btn-puesta" data-fin="otra">▶️ Otra</button></div>
+      </div>`;
+    $('[data-fin="salir"]', fin).addEventListener('click', cerrar);
+    $('[data-fin="otra"]', fin).addEventListener('click', jugar);
+    $('[data-fin="otra"]', fin).focus();
+  };
+  jugar();
+}
+
+const fmtDuracionSeg = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`);
 
 const nombreMes = (f) => deIso(f.length === 7 ? f + '-01' : f).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
 
@@ -1667,13 +1801,13 @@ function htmlAdivina(a) {
 function htmlAdivinos(a) {
   return `
     <section class="tarjeta bloque">
-      <div class="cabecera-bloque"><h2>🔮 Adivinos</h2><a href="#inicio">Apostar</a></div>
+      <div class="cabecera-bloque"><h2>🔮 Adivinos</h2><a href="#apuestas">Apostar</a></div>
       ${a.bot?.duelo && (a.bot.duelo.familia + a.bot.duelo.bot + a.bot.duelo.empates) ? `<p class="duelo-bot">👪 Familia <b>${a.bot.duelo.familia}</b> – <b>${a.bot.duelo.bot}</b> ${esc(a.bot.nombre)} ${esc(a.bot.emoji)}${a.bot.duelo.empates ? ` <span class="suave">(${a.bot.duelo.empates} ${a.bot.duelo.empates === 1 ? 'empate' : 'empates'})</span>` : ''}<br><span class="pequeno suave">Días de este mes en que cada uno quedó más cerca</span></p>` : ''}
       ${a.puntos.length ? `<ul class="lista">${a.puntos.map((p) => `
         <li class="fila${p.bot ? ' fila-bot' : ''}"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}${p.bot ? ' <span class="estado bot">bot</span>' : ''}</strong>
           <span class="sub">${p.exactos} ${p.exactos === 1 ? 'acierto exacto' : 'aciertos exactos'} · ${p.total} ${p.total === 1 ? 'punto' : 'puntos'} en total</span></div>
           <div class="der"><span class="importe">${p.mes} pts</span><span class="sub">este mes</span></div></li>`).join('')}</ul>`
-        : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Inicio cuántos huevos habrá mañana!</p>'}
+        : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Juegos → Apuestas cuántos huevos habrá mañana!</p>'}
       <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
     </section>`;
 }
@@ -1689,7 +1823,7 @@ const textoPuntosSemana = (r) => r.puntos.filter((t) => t.puntos > 0)
   .map((t) => `${t.dif ? `a ${t.dif} o menos` : 'Exacto'}: ${t.puntos} ${t.puntos === 1 ? 'punto' : 'puntos'}`).join(' · ');
 const ganadoresSemana = (u) => u.apuestas.filter((p) => p.gana);
 
-/** Tarjeta de Inicio: apostar por la semana (sáb.–lun.), la semana en curso con las apuestas y la última resuelta. */
+/** Tarjeta de Juegos → Apuestas: apostar por la semana (sáb.–lun.), la semana en curso con las apuestas y la última resuelta. */
 function htmlApuestaSemana(s) {
   if (!s) return '';
   const caras = (ps) => ps.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ');
@@ -1732,7 +1866,7 @@ function htmlSemanales(s) {
   if (!s) return '';
   return `
     <section class="tarjeta bloque">
-      <div class="cabecera-bloque"><h2>🗓️ Apuesta semanal</h2><a href="#inicio">Apostar</a></div>
+      <div class="cabecera-bloque"><h2>🗓️ Apuesta semanal</h2><a href="#apuestas">Apostar</a></div>
       ${s.puntos.length ? `<ul class="lista">${s.puntos.map((p) => `
         <li class="fila${p.bot ? ' fila-bot' : ''}"><div class="princ"><strong>${esc(p.emoji)} ${esc(p.nombre)}${p.bot ? ' <span class="estado bot">bot</span>' : ''}</strong>
           <span class="sub">${p.ganadas} ${p.ganadas === 1 ? 'semana ganada' : 'semanas ganadas'} de ${p.apuestas}${p.exactas ? ` · ${p.exactas} ${p.exactas === 1 ? 'exacta' : 'exactas'} 🎯` : ''}</span></div>
@@ -3900,6 +4034,7 @@ const ATAJOS = { apuntar: () => dialogoPuesta(), autoconsumo: () => dialogoAutoc
 async function refrescar() {
   let nombre = (location.hash.slice(1) || 'inicio').split('?')[0];
   if (nombre === 'sacos') { nombre = 'almacen'; history.replaceState(null, '', '#almacen'); }   // la pantalla se llamaba Sacos
+  if (JUEGOS_TABS[nombre]) { estado.juegosTab = nombre; nombre = 'juegos'; history.replaceState(null, '', '#juegos'); }   // #ranking, #apuestas, #arcade
   // Accesos directos del icono («Apuntar huevos», «Añadir autoconsumo»): Inicio con su ventana abierta.
   if (ATAJOS[nombre]) {
     const abrir = ATAJOS[nombre];
@@ -4037,6 +4172,7 @@ async function accion(btn) {
         await api(`categorias.php?id=${id}`, { method: 'DELETE' });
         aviso('Categoría borrada');
         return refrescar();
+      case 'jugar-atrapa': return await jugarAtrapa();
       case 'ranking-modo': estado.rankingModo = btn.dataset.modo; estado.rankingDesp = 0; return refrescar();
       case 'ranking-mover': estado.rankingDesp = Math.min(0, estado.rankingDesp + Number(btn.dataset.dir)); return refrescar();
       case 'avatar': {

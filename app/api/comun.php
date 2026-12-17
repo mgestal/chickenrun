@@ -46,7 +46,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 9;
+const ESQUEMA_VERSION = 10;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -283,6 +283,18 @@ function crear_esquema(PDO $pdo): void
         $pdo->exec('ALTER TABLE categorias ADD COLUMN vida_anios REAL NOT NULL DEFAULT ' . VIDA_ANIOS_DEFECTO);
         $nuevoInmov = true;
     }
+    // Arcade (v10): una fila por partida de los minijuegos (Juegos → Arcade). puntos: la puntuación;
+    // huevos y segundos, para mostrar y para descartar puntuaciones imposibles.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS arcade_partidas (
+        id         INTEGER PRIMARY KEY,
+        usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+        juego      TEXT NOT NULL,
+        puntos     INTEGER NOT NULL,
+        huevos     INTEGER NOT NULL DEFAULT 0,
+        segundos   INTEGER NOT NULL DEFAULT 0,
+        creado     TEXT NOT NULL
+    )');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_arcade_juego ON arcade_partidas(juego, puntos)');
     if (!in_array('vida_meses', columnas($pdo, 'gastos'), true)) {
         $pdo->exec('ALTER TABLE gastos ADD COLUMN vida_meses INTEGER');
         $pdo->exec('ALTER TABLE gastos ADD COLUMN baja TEXT');

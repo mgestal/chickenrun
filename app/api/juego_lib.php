@@ -21,7 +21,12 @@ const MEDALLAS = [
     'docena_expres' => ['emoji' => '⚡', 'nombre' => 'Docena exprés',      'texto' => 'Llega a tu primera docena en menos días que nadie', 'unica' => true],
     'racha_larga'   => ['emoji' => '👑', 'nombre' => 'Racha más larga',    'texto' => 'Ten la racha de días seguidos más larga del gallinero', 'unica' => true],
     'madrugador'    => ['emoji' => '🐓', 'nombre' => 'El más madrugador',  'texto' => 'Apunta una recogida más temprano que nadie (desde las 5:00, el mismo día)', 'unica' => true],
+    'arcade'        => ['emoji' => '🕹️', 'nombre' => 'Récord arcade',      'texto' => 'Ten la mejor puntuación de Atrapa huevos (Juegos → Arcade)', 'unica' => true],
 ];
+
+// Minijuegos de Juegos → Arcade (arcade.php). Solo el récord de ARCADE_MEDALLA da la medalla 🕹️; no cuentan en el ranking de huevos.
+const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos'];
+const ARCADE_MEDALLA = 'atrapa';
 
 const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no madrugar
 // Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):
@@ -617,10 +622,21 @@ function titulos(array $diario): array
         if (!isset($madrugada[$uid]) || [$c[0], $c[1]] < [$madrugada[$uid][0], $madrugada[$uid][1]]) $madrugada[$uid] = $c;
     }
 
+    // Récord arcade: la mejor puntuación de ARCADE_MEDALLA (en empate, quien llegó antes).
+    $arcade = [];
+    $q = db()->prepare('SELECT usuario_id, puntos, creado FROM arcade_partidas WHERE juego = ? AND puntos > 0');
+    $q->execute([ARCADE_MEDALLA]);
+    foreach ($q as $r) {
+        $uid = (int) $r['usuario_id'];
+        $c = [-(int) $r['puntos'], $r['creado'], $r['puntos'] . ' puntos'];
+        if (!isset($arcade[$uid]) || [$c[0], $c[1]] < [$arcade[$uid][0], $arcade[$uid][1]]) $arcade[$uid] = $c;
+    }
+
     return array_filter([
         'docena_expres' => $mejor($docena),
         'racha_larga'   => $mejor($racha),
         'madrugador'    => $mejor($madrugada),
+        'arcade'        => $mejor($arcade),
     ]);
 }
 
@@ -666,6 +682,8 @@ function medallas(array $diario, ?array $titulos = null): array
         $out[$uid] = $m;
     }
     foreach ($profetas as $uid => $_) if (!isset($out[$uid])) $out[$uid] = ['profeta'];
+    // Quien tiene el récord arcade sin haber recogido huevos también lo luce.
+    foreach ($titulos['arcade']['uids'] ?? [] as $uid) if (!isset($diario[$uid])) $out[$uid][] = 'arcade';
     return $out;
 }
 

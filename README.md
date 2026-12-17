@@ -77,14 +77,17 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 - Gastos por categoría y ventas por comprador, con la última compra, cada cuántos días compra de media y el precio medio por docena. El **autoconsumo** va en su propia tabla, con una fila por salida.
 
 ### 🏆 Juego familiar
+Todo está en la pestaña **Juegos**, con tres apartados: Apuestas, Arcade y Ranking. En Inicio solo sale un aviso si te falta alguna apuesta.
+
 - **Ranking** por semana, mes, año o desde siempre, con podio y clasificación; con las flechas ‹ › se ven también las semanas, meses y años anteriores.
 - **Trofeos** a los ganadores de cada semana y mes, con una celebración la primera vez que se entra después.
 - **Rachas** de días seguidos recogiendo huevos.
-- **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino, huevo centenario (quien recoge el huevo número 100, 200, 300… del gallinero), profeta semanal (quien gana la apuesta de la semana)… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador).
+- **Medallas**: primer huevo, primera docena, cartón lleno, 100 huevos, racha de 7 días, récord personal, adivino, huevo centenario (quien recoge el huevo número 100, 200, 300… del gallinero), profeta semanal (quien gana la apuesta de la semana)… y medallas **únicas** que solo tiene una persona y pasan a quien la supere (docena exprés, racha más larga, el más madrugador, récord arcade).
 - **Huevo de oro**: al apuntar la primera recogida del día hay una probabilidad (configurable) de que sea de oro. Es solo suerte, y queda en la vitrina.
 - **¿Cuántos huevos habrá mañana?**: cada persona apuesta una vez al día; quien acierta gana puntos y se anuncia a los ganadores a la hora configurada.
 - **Apuesta de la semana**: el sábado y el domingo (hasta las 22:00), cada uno apuesta cuántos huevos se recogerán entre todos de lunes a domingo; el domingo gana quien más se acerque (puntos y medalla 🗓️). Durante la semana se ven las apuestas y lo que llevamos.
 - **Gallina-bot** (por defecto, «Gallinator»; nombre editable): apuesta cada día (y cada semana) con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz. Gana puntos como uno más y la app lleva el marcador del mes: familia contra la máquina.
+- **Arcade**: **🧺 Atrapa huevos**, un minijuego en el que caen huevos y hay que atraparlos con una cesta moviendo el dedo (los de oro valen 5 y los podridos restan 3), con récords de siempre y de la semana. No cuenta para el ranking de huevos; quien tiene el mejor récord lleva la medalla 🕹️.
 - **Hucha**: un porcentaje de lo vendido se reparte, de forma simbólica, según los huevos que recoge cada uno.
 - **¿Sabías que…?**: cada día, una curiosidad sobre gallinas y huevos (la misma para toda la familia), en Inicio y en la ventana de la apuesta.
 - **Resumen del mes** con el total, el mejor día, el podio, la racha más larga, el más madrugador y los huevos de oro.
