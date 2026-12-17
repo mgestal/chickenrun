@@ -2814,13 +2814,14 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
       <ul class="leyenda-frescura pequeno">${FRESCURA.map((g, i) => (fr.grados[i] ? `<li class="${g.clase}"><span class="punto"></span>${g.txt} <b>${pct(fr.grados[i])} %</b> <span class="suave">(${fmtNum(fr.grados[i])})</span></li>` : '')).join('')}</ul>
       ${viejos ? `<p class="pequeno aviso-linea">⚠️ ${huevosTxt(viejos)} salieron con 22 días o más.</p>` : ''}
       <div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Para</th><th title="Salidas en el periodo (ventas y regalos)">${thCorto('Entregas', 'Entr.')}</th><th>Huevos</th><th title="Parte de sus huevos que son propios (el resto, recibidos)">Propios</th><th>${thCorto('Edad media', 'Media')}</th><th title="Edad media del huevo más reciente y del más antiguo de cada entrega">Rango</th><th>${thCorto('Más viejo', 'Máx.')}</th></tr></thead>
+        <thead><tr><th>Para</th><th title="Salidas en el periodo (ventas y regalos)">${thCorto('Entregas', 'Entr.')}</th><th>Huevos</th><th title="Parte de sus huevos que son propios (el resto, recibidos)">Propios</th><th>${thCorto('Edad media', 'Edad')}</th><th class="col-ancho" title="Edad media del huevo más reciente y del más antiguo de cada entrega">Rango</th><th class="col-ancho">Más viejo</th></tr></thead>
         <tbody>${fr.compradores.map((c) => {
           const pPropios = Math.round(c.propios / c.huevos * 100);
           return `<tr><td>${esc(c.comprador)}</td><td>${fmtNum(c.salidas)}</td><td>${fmtNum(c.huevos)}</td>
-            <td>${pPropios} %</td><td class="celda-chip">${chipEdad(c.edad_media)}</td>
-            <td class="celda-chip">${chipRango(...(c.rango ?? []))}</td>
-            <td class="celda-chip">${chipEdad(c.edad_max, edadTxt(c.edad_max))}</td></tr>`;
+            <td>${pPropios} %</td><td class="celda-chip">${chipEdad(c.edad_media)}
+              <div class="solo-estrecho chips-pila" title="Rango y más viejo">${chipRango(...(c.rango ?? []))}${chipEdad(c.edad_max, `máx. ${edadTxt(c.edad_max)}`)}</div></td>
+            <td class="celda-chip col-ancho">${chipRango(...(c.rango ?? []))}</td>
+            <td class="celda-chip col-ancho">${chipEdad(c.edad_max, edadTxt(c.edad_max))}</td></tr>`;
         }).join('')}</tbody>
       </table></div>
       <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
@@ -3252,15 +3253,15 @@ async function vistaInformes(el) {
     <section class="tarjeta bloque">
       <h2>Por comprador</h2>
       ${comp.compradores.length ? `<div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Comprador</th><th>Última</th><th>Docenas</th><th>Gratis</th><th title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>Ingresos</th></tr></thead>
+        <thead><tr><th>Comprador</th><th class="col-ancho">Última</th><th>Docenas</th><th class="col-ancho">Gratis</th><th title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>Ingresos</th></tr></thead>
         <tbody>${comp.compradores.map((c) => `<tr>
-          <td>${esc(c.comprador)}</td>
-          <td title="Última compra o entrega gratuita">${fechaTabla(c.ultima)}</td><td>${docenas(c.huevos)}</td><td>${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
+          <td>${esc(c.comprador)}<span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span></td>
+          <td class="col-ancho" title="Última compra o entrega gratuita">${fechaTabla(c.ultima)}</td><td>${docenas(c.huevos)}${c.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(c.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
           <td title="${c.entregas} ${c.entregas === 1 ? 'entrega' : 'entregas'} en el periodo">${cadaDias(c.frecuencia_dias)}</td>
           <td>${c.precio_medio_cent === null ? '—' : euros(c.precio_medio_cent)}</td>
           <td class="positivo">${euros(c.ingresos_cent)}</td></tr>`).join('')}
         </tbody>
-        <tfoot><tr><td>Total</td><td></td><td>${docenas(t.huevos)}</td><td>${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td></tr></tfoot>
+        <tfoot><tr><td>Total</td><td class="col-ancho"></td><td>${docenas(t.huevos)}${t.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(t.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td></tr></tfoot>
       </table></div>
       <p class="pequeno suave">«Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
     </section>

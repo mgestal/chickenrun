@@ -950,3 +950,16 @@ dialog.arcade canvas { display: block; width: 100%; height: 100%; touch-action: 
 .arcade-puntos span { font-size: 1rem; font-weight: 600; color: var(--tinta-suave); }
 .arcade-medalla { background: var(--amarillo-claro); border-radius: 10px; padding: .4rem .6rem; }
 .arcade-fin-caja .botonera { justify-content: center; margin-top: .8rem; }
+
+/* Tablas de Informes en el móvil: columnas que pasan debajo de otra (.col-ancho se oculta, .solo-estrecho aparece) */
+.solo-estrecho { display: none; }
+@media (max-width: 480px) {
+  .tabla-compacta .col-ancho { display: none; }
+  .tabla-compacta .solo-estrecho { display: block; }
+  .tabla-compacta .sub.solo-estrecho { font-size: .72rem; font-weight: 400; color: var(--tinta-suave); white-space: nowrap; }
+  .tabla-compacta .chips-pila { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; margin-top: .2rem; }
+  .tabla-compacta .chips-pila .chip-fr { margin: 0; }
+  .tabla-compacta .chip-fr { font-size: .74rem; padding: .05rem .35rem .05rem .25rem; gap: .2rem; }
+  .tabla-compacta .chip-rango > span { gap: .2rem; }
+  .tabla-compacta .chip-fr::before, .tabla-compacta .chip-rango > span::before { width: .5rem; height: .5rem; }
+}
