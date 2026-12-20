@@ -1003,8 +1003,16 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .arcade-tops h3 { margin: .4rem 0 .2rem; }
 
 /* Informes → 🌤️ Puestas, temperatura y luz (dibujarClima) */
-.grafico-clima { min-height: 320px; }
-.clima-luz { fill: none; stroke: #D99A00; stroke-width: 2.2; stroke-linejoin: round; }
+.grafico-clima { min-height: 276px; }
+.clima-barra { opacity: .55; }
+.clima-h-eje { fill: var(--primario); font-weight: 600; }
+.clima-t-eje { fill: #C0392B; }
+.clima-tabla th[scope="row"] { text-align: left; white-space: nowrap; }
+.clima-tabla td { white-space: nowrap; }
+.clima-tabla td .suave { font-size: .85em; }
+@media (max-width: 480px) { .clima-tabla td .suave { display: block; } }
+.clima-tabla thead th { white-space: normal; vertical-align: bottom; }
+.clima-luz { fill: none; stroke: #D99A00; stroke-width: 2.6; stroke-linejoin: round; }
 .clima-max { fill: none; stroke: #C0392B; stroke-width: 2; stroke-linejoin: round; }
 .clima-min { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; }
 .clima-banda { fill: rgba(224, 122, 31, .10); }

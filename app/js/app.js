@@ -3249,8 +3249,6 @@ async function vistaInformes(el) {
 
     ${acum}
 
-    ${htmlClimaInforme()}
-
     <section class="tarjeta bloque coste-docena ${estado.costeExplica ? 'ver-explica' : ''}">
       <div class="balance-cab"><h2>Coste huevos propios por docena</h2>
         ${hayAmort || estado.costeSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
@@ -3321,7 +3319,9 @@ async function vistaInformes(el) {
         </tbody>
         <tfoot><tr><td>Total</td><td></td><td class="negativo">${euros(gas.total_cent)}</td></tr></tfoot>
       </table></div>` : '<p class="vacio">Sin gastos en este periodo.</p>'}
-    </section>`;
+    </section>
+
+    ${htmlClimaInforme()}`;
   // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
   rellenarClima($('[data-clima]', el), f);
 }
@@ -3949,75 +3949,93 @@ function correlacion(xs, ys) {
   return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
 }
 
-/** «Con la luz: relación fuerte, más huevos cuantas más horas» a partir de r. */
-function textoCorrelacion(r, factor, cuanto) {
+/** Un registro por día entre desde y hasta: huevos, gallinas, huevos por gallina (null sin gallinas) y el tiempo, si lo hay. */
+function diasClima(dias, desde, hasta) {
+  const out = [];
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) {
+    const [huevos, gallinas] = dias[d] ?? [0, 0];
+    const t = estado.tiempo.get(d);
+    out.push({ fecha: d, huevos, gallinas, tasa: gallinas > 0 ? huevos / gallinas : null,
+      max: t?.max ?? null, min: t?.min ?? null, luz: t ? t.luz / 3600 : null });
+  }
+  return out;
+}
+
+/** Correlaciones día a día de los huevos por gallina con máxima, mínima y luz (null con menos de CLIMA_MIN_DIAS días). */
+const CLIMA_MIN_DIAS = 14;
+function correlacionesClima(dias) {
+  const ok = dias.filter((d) => d.tasa !== null && d.max !== null);
+  if (ok.length < CLIMA_MIN_DIAS) return null;
+  const tasas = ok.map((d) => d.tasa);
+  return { n: ok.length, max: correlacion(tasas, ok.map((d) => d.max)), min: correlacion(tasas, ok.map((d) => d.min)), luz: correlacion(tasas, ok.map((d) => d.luz)) };
+}
+
+/** Celda de la tabla de relación: fuerza, sentido y r. */
+function celdaCorrelacion(r) {
+  if (r === null || r === undefined) return '<td class="suave">—</td>';
   const a = Math.abs(r);
-  if (a < 0.2) return `Con ${factor}: <b>apenas hay relación</b>`;
-  const fuerza = a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : 'fuerte';
-  return `Con ${factor}: <b>relación ${fuerza}</b>, ${r > 0 ? 'más' : 'menos'} huevos ${cuanto}`;
+  const fuerza = a < 0.2 ? 'apenas' : a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : 'fuerte';
+  const sentido = a < 0.2 ? '' : r > 0 ? ' <span title="Más huevos cuanto más sube">↗</span>' : ' <span title="Menos huevos cuanto más sube">↘</span>';
+  return `<td><b>${fuerza}</b>${sentido} <span class="suave">(${r.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 })})</span></td>`;
 }
 
 async function rellenarClima(sec, f) {
   const poner = (html) => { sec.innerHTML = `<h2>🌤️ Puestas, temperatura y luz</h2>${html}`; };
   try {
-    const cal = await api(`informes.php?tipo=calendario&desde=${f.desde}&hasta=${f.hasta}`);
-    estado.ubicacion = cal.ubicacion;
-    if (!cal.ubicacion) {
+    const cl = await api(`informes.php?tipo=clima&desde=${f.desde}&hasta=${f.hasta}`);
+    estado.ubicacion = cl.ubicacion;
+    if (!cl.ubicacion) {
       poner('<p class="pequeno suave">Para ver la temperatura y las horas de luz, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a> → 🐔 Gallinero.</p>');
       return;
     }
-    const h = hoy();
-    const desde = cal.primera_puesta && cal.primera_puesta > f.desde ? cal.primera_puesta : f.desde;
-    // Hasta la última recogida apuntada: los días siguientes (hoy antes de recoger) no son días sin huevos
-    const tope = cal.ultima_puesta && cal.ultima_puesta < h ? cal.ultima_puesta : h;
-    const hasta = f.hasta > tope ? tope : f.hasta;
-    if (!cal.primera_puesta || desde > hasta) { poner('<p class="vacio">No hay puestas en este periodo.</p>'); return; }
-    await cargarTiempo(cal.ubicacion, desde, hasta);
+    if (!cl.periodo) { poner('<p class="vacio">No hay puestas en este periodo.</p>'); return; }
+    const { periodo: pe, anual: an } = cl;
+    await cargarTiempo(cl.ubicacion, pe.desde < an.desde ? pe.desde : an.desde, pe.hasta > an.hasta ? pe.hasta : an.hasta);
 
-    // Un registro por día: huevos (0 si no se apuntó nada) y el tiempo, si lo hay.
-    const dias = [];
-    for (let d = desde; d <= hasta; d = sumarDias(d, 1)) {
-      const t = estado.tiempo.get(d);
-      dias.push({ fecha: d, huevos: cal.dias[d] ?? 0, max: t?.max ?? null, min: t?.min ?? null, luz: t ? t.luz / 3600 : null });
-    }
-    const conT = dias.filter((d) => d.max !== null);
-    if (!conT.length) { poner('<p class="pequeno suave">No se ha podido cargar el tiempo (¿sin conexión?). Vuelve a intentarlo más tarde.</p>'); return; }
+    const { desde, hasta } = pe;
+    const dias = diasClima(cl.dias, desde, hasta);
+    if (!dias.some((d) => d.max !== null)) { poner('<p class="pequeno suave">No se ha podido cargar el tiempo (¿sin conexión?). Vuelve a intentarlo más tarde.</p>'); return; }
 
-    // Por día hasta 2 meses; si no, medias por semana o por mes.
+    // Por día hasta 2 meses; si no, medias por semana o por mes. Huevos por gallina = huevos ÷ gallina-días.
     const gran = granularidad(desde, hasta);
     const variosMeses = desde.slice(0, 7) !== hasta.slice(0, 7), variosAnios = desde.slice(0, 4) !== hasta.slice(0, 4);
     const grupos = new Map();
     for (const d of dias) {
       const k = claveGrupo(d.fecha, gran);
-      if (!grupos.has(k)) grupos.set(k, { k, n: 0, huevos: 0, nt: 0, max: 0, min: 0, luz: 0 });
+      if (!grupos.has(k)) grupos.set(k, { k, huevos: 0, gdias: 0, n: 0, nt: 0, max: 0, min: 0, luz: 0 });
       const g = grupos.get(k);
-      g.n++; g.huevos += d.huevos;
+      g.n++; g.huevos += d.huevos; g.gdias += d.gallinas;
       if (d.max !== null) { g.nt++; g.max += d.max; g.min += d.min; g.luz += d.luz; }
     }
     const media = gran !== 'dia';
     const puntos = [...grupos.values()].map((g) => ({
       ...etiquetasGrupo(g.k, gran, variosMeses, variosAnios),
-      huevos: media ? g.huevos / g.n : g.huevos,
+      tasa: g.gdias ? g.huevos / g.gdias : null, huevos: g.huevos, gallinas: g.gdias / g.n,
       max: g.nt ? g.max / g.nt : null, min: g.nt ? g.min / g.nt : null, luz: g.nt ? g.luz / g.nt : null,
     }));
 
-    // Relación día a día (con 14 días o más con tiempo)
-    let relacion = '';
-    if (conT.length >= 14) {
-      const hv = conT.map((d) => d.huevos);
-      const frases = [['la máxima', 'max', 'cuanto más alta'], ['la mínima', 'min', 'cuanto más alta'], ['las horas de luz', 'luz', 'cuantas más horas']]
-        .map(([txt, c, cuanto]) => [txt, cuanto, correlacion(hv, conT.map((d) => d[c]))]).filter(([, , r]) => r !== null)
-        .map(([txt, cuanto, r]) => `<li>${textoCorrelacion(r, txt, cuanto)} <span class="suave">(r = ${r.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 })})</span></li>`);
-      if (frases.length) relacion = `<p class="pequeno">Día a día, en ${conT.length} días:</p><ul class="pequeno clima-rel">${frases.join('')}</ul>
-        <p class="pequeno suave">Que dos cosas vayan juntas no quiere decir que una cause la otra: la luz y la temperatura suben y bajan a la vez con las estaciones, y también influyen la edad de las gallinas, la muda o cuántas hay.</p>`;
-    } else relacion = '<p class="pequeno suave">Con 14 días o más se calcula también cuánto se relacionan las puestas con cada factor.</p>';
+    // Relación día a día: el periodo del filtro y los últimos 12 meses (o desde la primera puesta)
+    const rP = correlacionesClima(dias);
+    const rA = correlacionesClima(diasClima(cl.dias, an.desde, an.hasta));
+    const doce = diasEntre(an.desde, an.hasta) >= 364;
+    const tituloA = doce ? 'Últimos 12 meses' : `Desde el ${diaMes(an.desde)}`;   // 12 meses o desde la primera puesta
+    let relacion;
+    if (rP || rA) {
+      const fila = (txt, c) => `<tr><th scope="row">${txt}</th>${celdaCorrelacion(rP?.[c])}${celdaCorrelacion(rA?.[c])}</tr>`;
+      relacion = `<p class="pequeno">Relación día a día de los huevos por gallina con cada factor:</p>
+        <div class="tabla-scroll"><table class="tabla-compacta clima-tabla">
+          <thead><tr><th></th><th>Este periodo${rP ? `<br><span class="suave">${rP.n} días</span>` : ''}</th><th>${esc(tituloA)}${rA ? `<br><span class="suave">${rA.n} días</span>` : ''}</th></tr></thead>
+          <tbody>${fila('🌡️ Máxima', 'max')}${fila('🌡️ Mínima', 'min')}${fila('☀️ Luz', 'luz')}</tbody>
+        </table></div>
+        <p class="pequeno suave">↗ más huevos cuanto más sube; ↘ menos. r va de −1 a 1 (0 = ninguna relación)${rP ? '' : `; el periodo necesita ${CLIMA_MIN_DIAS} días o más`}. Que dos cosas vayan juntas no quiere decir que una cause la otra: la luz y la temperatura suben y bajan a la vez con las estaciones, y también influyen la edad de las gallinas o la muda.</p>`;
+    } else relacion = `<p class="pequeno suave">Con ${CLIMA_MIN_DIAS} días o más se calcula también cuánto se relacionan las puestas con cada factor.</p>`;
 
     const id = 'g' + (++grafSeq);
     GRAF.set(id, { puntos, media, dibujar: dibujarClima });
     poner(`
-      <p class="g-sub">${media ? `Medias por día de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos puestos (barras, escala de la izquierda) y horas de luz (escala de la derecha); debajo, temperaturas máxima y mínima (Open-Meteo).</p>
-      <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos puestos, horas de luz y temperaturas máxima y mínima"></div>
-      <div class="g-leyenda"><span><i class="m1"></i>Huevos${media ? ' / día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-min"></i>Mínima</span></div>
+      <p class="g-sub">${media ? `Medias de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos por gallina (barras), horas de luz y temperaturas máxima y mínima (Open-Meteo), cada una con su escala.</p>
+      <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos por gallina, horas de luz y temperaturas máxima y mínima"></div>
+      <div class="g-leyenda"><span><i class="m1"></i>Huevos por gallina${media ? ' y día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-min"></i>Mínima</span></div>
       ${relacion}`);
     const c = $('[data-grafico]', sec);
     if (c) dibujarClima(c, GRAF.get(id));
@@ -4026,49 +4044,50 @@ async function rellenarClima(sec, f) {
   }
 }
 
-/** Dos paneles con el mismo eje de fechas: arriba huevos (barras) y horas de luz (línea, eje derecho); abajo, máxima y mínima (°C). */
+/** Un panel con tres escalas: huevos por gallina (barras, izquierda), horas de luz (desde 6 h) y °C (derecha). */
 function dibujarClima(cont, cfg) {
   const P = cfg.puntos, n = P.length;
   const W = Math.max(260, cont.clientWidth || 320);
-  const m = { l: 38, r: 40 };
-  const a1 = 10, h1 = 150, a2 = a1 + h1 + 18, h2 = 110, H = a2 + h2 + 24;
+  const m = { l: 36, r: 64 };
+  const a1 = 22, h1 = 230, H = a1 + h1 + 24;
   const pw = W - m.l - m.r, slot = pw / Math.max(1, n);
   const xc = (i) => m.l + slot * i + slot / 2;
-  const num1 = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+  const num = (v, d = 2) => v.toLocaleString('es-ES', { maximumFractionDigits: d });
   const val = (k) => P.map((p) => p[k]).filter((v) => v !== null);
+  const abajo = a1 + h1;
 
-  // Escalas: huevos (izquierda, arriba), horas de luz (derecha, arriba), °C (izquierda, abajo)
-  const { paso: pH, tope: tH } = escalaNice(Math.max(1, ...P.map((p) => p.huevos)), 4, cfg.media ? 0.5 : 1);
-  const yH = (v) => a1 + h1 - (v / tH) * h1;
-  const luces = val('luz');
-  let lMin = Math.floor(Math.min(...luces)), lMax = Math.ceil(Math.max(...luces));
-  if (lMax - lMin < 2) { lMin -= 1; lMax += 1; }
-  const yL = (v) => a1 + h1 - ((v - lMin) / (lMax - lMin)) * h1;
+  // Escalas: huevos por gallina (izquierda), luz de 6 h a 16 h o más (derecha), °C (derecha, fuera)
+  const { paso: pH, tope: tH } = escalaNice(Math.max(0.1, ...val('tasa')), 5, 0.05);
+  const yH = (v) => abajo - (v / tH) * h1;
+  const lMin = 6, lMax = Math.max(16, Math.ceil(Math.max(...val('luz'))));
+  const yL = (v) => abajo - ((v - lMin) / (lMax - lMin)) * h1;
   const pasoT = (Math.max(...val('max')) - Math.min(...val('min'))) > 25 ? 10 : 5;
   const tMin = Math.floor(Math.min(...val('min')) / pasoT) * pasoT, tMax = Math.max(tMin + pasoT, Math.ceil(Math.max(...val('max')) / pasoT) * pasoT);
-  const yT = (v) => a2 + h2 - ((v - tMin) / (tMax - tMin)) * h2;
+  const yT = (v) => abajo - ((v - tMin) / (tMax - tMin)) * h1;
+  const xL = W - m.r + 5, xT = W - 4;
 
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  s += `<text class="g-eje clima-h-eje" x="2" y="11">🥚/gallina</text>`;
+  s += `<text class="g-eje clima-luz-eje" x="${xL}" y="11">luz</text><text class="g-eje clima-t-eje" x="${xT}" y="11" text-anchor="end">°C</text>`;
   for (let v = 0; v <= tH + 1e-9; v += pH) {
     s += `<line class="${v === 0 ? 'g-base' : 'g-grid'}" x1="${m.l}" x2="${W - m.r}" y1="${yH(v)}" y2="${yH(v)}"/>`;
-    s += `<text class="g-eje" x="${m.l - 6}" y="${yH(v) + 4}" text-anchor="end">${esc(num1(v))}</text>`;
+    s += `<text class="g-eje clima-h-eje" x="${m.l - 5}" y="${yH(v) + 4}" text-anchor="end">${esc(num(v))}</text>`;
   }
-  const pasoL = lMax - lMin > 6 ? 2 : 1;
-  for (let v = lMin; v <= lMax; v += pasoL) s += `<text class="g-eje clima-luz-eje" x="${W - m.r + 6}" y="${yL(v) + 4}">${v} h</text>`;
-  for (let v = tMin; v <= tMax; v += pasoT) {
-    s += `<line class="g-grid" x1="${m.l}" x2="${W - m.r}" y1="${yT(v)}" y2="${yT(v)}"/>`;
-    s += `<text class="g-eje" x="${m.l - 6}" y="${yT(v) + 4}" text-anchor="end">${v}°</text>`;
-  }
+  for (let v = lMin; v <= lMax; v += 2) s += `<text class="g-eje clima-luz-eje" x="${xL}" y="${yL(v) + 4}">${v}h</text>`;
+  for (let v = tMin; v <= tMax; v += pasoT) s += `<text class="g-eje clima-t-eje" x="${xT}" y="${yT(v) + 4}" text-anchor="end">${v}°</text>`;
   if (tMin < 0 && tMax > 0) s += `<line class="clima-cero" x1="${m.l}" x2="${W - m.r}" y1="${yT(0)}" y2="${yT(0)}"/>`;
   const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 46))));
   P.forEach((p, i) => { if (i % cada === 0) s += `<text class="g-eje" x="${xc(i)}" y="${H - 6}" text-anchor="middle">${esc(p.corto)}</text>`; });
-  s += `<rect class="g-hover" y="${a1}" height="${a2 + h2 - a1}" width="${slot}" x="0" visibility="hidden"/>`;
+  s += `<rect class="g-hover" y="${a1}" height="${h1}" width="${slot}" x="0" visibility="hidden"/>`;
 
-  // Huevos: barras (o área si no caben)
+  // Banda entre mínima y máxima, detrás de todo
+  const tramo = P.map((p, i) => (p.max === null ? null : i)).filter((i) => i !== null);
+  if (tramo.length > 1) s += `<path class="clima-banda" d="M${tramo.map((i) => `${xc(i).toFixed(1)},${yT(P[i].max).toFixed(1)}`).join('L')}L${[...tramo].reverse().map((i) => `${xc(i).toFixed(1)},${yT(P[i].min).toFixed(1)}`).join('L')}Z"/>`;
+  // Huevos por gallina: barras (o área si no caben)
   const barW = Math.min(18, slot - 2);
-  if (barW >= 2) P.forEach((p, i) => { if (p.huevos > 0) s += `<path class="g-bar" d="${rutaBarra(xc(i) - barW / 2, yH(p.huevos), barW, yH(0))}"/>`; });
+  if (barW >= 2) P.forEach((p, i) => { if (p.tasa > 0) s += `<path class="g-bar clima-barra" d="${rutaBarra(xc(i) - barW / 2, yH(p.tasa), barW, yH(0))}"/>`; });
   else {
-    const pts = P.map((p, i) => `${xc(i).toFixed(1)},${yH(p.huevos).toFixed(1)}`);
+    const pts = P.map((p, i) => `${xc(i).toFixed(1)},${yH(p.tasa ?? 0).toFixed(1)}`);
     s += `<path class="g-area" d="M${xc(0)},${yH(0)}L${pts.join('L')}L${xc(n - 1)},${yH(0)}Z"/><path class="g-linea" d="M${pts.join('L')}"/>`;
   }
   // Líneas (saltando los días sin datos)
@@ -4077,10 +4096,7 @@ function dibujarClima(cont, cfg) {
     P.forEach((p, i) => { if (p[k] === null) { pluma = 'M'; return; } d += `${pluma}${xc(i).toFixed(1)},${y(p[k]).toFixed(1)}`; pluma = 'L'; });
     return d ? `<path class="${clase}" d="${d}"/>` : '';
   };
-  // Banda entre mínima y máxima
-  const tramo = P.map((p, i) => (p.max === null ? null : i)).filter((i) => i !== null);
-  if (tramo.length > 1) s += `<path class="clima-banda" d="M${tramo.map((i) => `${xc(i).toFixed(1)},${yT(P[i].max).toFixed(1)}`).join('L')}L${tramo.reverse().map((i) => `${xc(i).toFixed(1)},${yT(P[i].min).toFixed(1)}`).join('L')}Z"/>`;
-  s += linea('luz', yL, 'clima-luz') + linea('max', yT, 'clima-max') + linea('min', yT, 'clima-min');
+  s += linea('max', yT, 'clima-max') + linea('min', yT, 'clima-min') + linea('luz', yL, 'clima-luz');
   s += '</svg><div class="g-tip" hidden></div>';
   cont.innerHTML = s;
 
@@ -4093,7 +4109,9 @@ function dibujarClima(cont, cfg) {
     const p = P[i];
     hov.setAttribute('x', m.l + slot * i);
     hov.setAttribute('visibility', 'visible');
-    tip.innerHTML = `<b>${esc(p.largo)}</b><br>🥚 ${cfg.media ? `${esc(num1(p.huevos))} huevos/día` : esc(huevosTxt(p.huevos))}`
+    const huevos = p.tasa === null ? '🥚 Sin gallinas en el censo'
+      : `🥚 ${esc(num(p.tasa))} huevos por gallina${cfg.media ? ' y día' : ''}<br><span class="suave">${cfg.media ? `${esc(huevosTxt(p.huevos))} · ${esc(num(p.gallinas, 1))} gallinas de media` : `${esc(huevosTxt(p.huevos))} · ${p.gallinas} gallinas`}</span>`;
+    tip.innerHTML = `<b>${esc(p.largo)}</b><br>${huevos}`
       + (p.max === null ? '<br>Sin datos del tiempo' : `<br>🌡️ máx. ${esc(fmtTemp(p.max))} · mín. ${esc(fmtTemp(p.min))}<br>☀️ ${esc(fmtLuz(p.luz * 3600))} de luz`);
     tip.hidden = false;
     tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2))}px`;

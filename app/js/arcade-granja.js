@@ -404,7 +404,9 @@
           }
           if (h.golpe > 0) h.golpe -= dt;
           const obj = h.tipo ? 1 : 0;
-          h.up = obj > h.up ? Math.min(1, h.up + dt / 0.12) : Math.max(0, h.up - dt / (h.golpe > 0 ? 0.2 : 0.12));
+          // Sube hasta 1 y se queda (si no, al llegar arriba bajaba y subía cada fotograma: temblaba)
+          if (obj) h.up = Math.min(1, h.up + dt / 0.12);
+          else h.up = Math.max(0, h.up - dt / (h.golpe > 0 ? 0.2 : 0.12));
         }
         if (g.vidas > 0 && (siguiente -= dt) <= 0) {
           aparecer(g);

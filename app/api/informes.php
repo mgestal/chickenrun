@@ -1,11 +1,12 @@
 <?php
 // ?tipo=resumen | stock | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
+//      | clima (&desde&hasta: huevos y gallinas por día del periodo y de los últimos 12 meses)
 //      | acumulado (&anio) | exportar (&desde&hasta: CSV con todos los movimientos)
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
 require __DIR__ . '/stock_lib.php';
-require __DIR__ . '/diario_lib.php';
+require __DIR__ . '/diario_lib.php';   // incluye gallinas_lib.php
 $yo = requerir_sesion();
 // resumen, stock y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
 if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario'], true) && !$yo['admin']) {
@@ -109,6 +110,40 @@ switch ($_GET['tipo'] ?? '') {
             'ultima_puesta' => db()->query('SELECT MAX(fecha) FROM puestas')->fetchColumn() ?: null,
             'diario' => $yo['admin'] ? (object) diario_dias($desde, $hasta) : new stdClass(),   // días con notas (📓)
         ]);
+
+    case 'clima':
+        // Informes → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),
+        // del periodo y de los últimos 12 meses hasta la última recogida apuntada (o desde la primera puesta).
+        // Solo días entre la primera y la última puesta: después de la última, aún no se ha recogido.
+        [$desde, $hasta] = rango();
+        $primera = db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn() ?: null;
+        $ultima = db()->query('SELECT MAX(fecha) FROM puestas')->fetchColumn() ?: null;
+        $out = ['ubicacion' => ubicacion(), 'primera_puesta' => $primera, 'ultima_puesta' => $ultima,
+                'periodo' => null, 'anual' => null, 'dias' => new stdClass()];
+        if ($primera) {
+            $tope = min($ultima, date('Y-m-d'));
+            $pDesde = max($desde, $primera);
+            $pHasta = min($hasta, $tope);
+            if ($pDesde <= $pHasta) $out['periodo'] = ['desde' => $pDesde, 'hasta' => $pHasta];
+            $aDesde = max($primera, date('Y-m-d', strtotime($tope . ' -364 days')));
+            $out['anual'] = ['desde' => $aDesde, 'hasta' => $tope];
+            $ini = $out['periodo'] ? min($pDesde, $aDesde) : $aDesde;
+            $fin = $out['periodo'] ? max($pHasta, $tope) : $tope;
+            $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
+            $st->execute([$ini, $fin]);
+            $huevos = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+            $st = db()->prepare('SELECT fecha, SUM(cantidad) FROM gallinas WHERE fecha > ? AND fecha <= ? GROUP BY fecha');
+            $st->execute([$ini, $fin]);
+            $cambios = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+            $n = gallinas_en($ini);
+            $dias = [];
+            for ($d = $ini; $d <= $fin; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
+                if ($d !== $ini) $n += $cambios[$d] ?? 0;
+                $dias[$d] = [$huevos[$d] ?? 0, max(0, $n)];
+            }
+            $out['dias'] = (object) $dias;
+        }
+        responder($out);
 
     case 'gastos':
         [$desde, $hasta] = rango();
