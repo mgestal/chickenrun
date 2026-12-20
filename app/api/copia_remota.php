@@ -3,7 +3,7 @@
 // GET con la cabecera «X-Ponedero-Token: <token>» (o «Authorization: Bearer <token>»).
 //   → la BD actual (VACUUM INTO), con «X-Sha256» para comprobar que llegó entera.
 // Los tokens se crean y revocan en Ajustes → Copias (copia.php?accion=tokens). Solo se guarda su sha256.
-// Un token incorrecto cuenta como un login fallido (mismo límite de 429).
+// Un token incorrecto cuenta como un login fallido de esa IP (mismo límite de 429).
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 
@@ -21,8 +21,7 @@ function token_recibido(): string
 
 $pdo = db();
 $ahora = time();
-$pdo->prepare('DELETE FROM login_fallos WHERE ts < ?')->execute([$ahora - LOGIN_VENTANA]);
-if ((int) $pdo->query('SELECT COUNT(*) FROM login_fallos')->fetchColumn() >= LOGIN_MAX_FALLOS) {
+if (login_bloqueado($pdo, $ahora)) {
     sleep(1);
     error_json('Demasiados intentos. Espera unos minutos.', 429);
 }
@@ -36,7 +35,7 @@ if ($token !== '' && strlen($token) <= 200) {
     }
 }
 if ($fila === null) {
-    $pdo->prepare('INSERT INTO login_fallos(ts) VALUES (?)')->execute([$ahora]);
+    login_fallo($pdo, $ahora);
     sleep(1);
     error_json('No autorizado', 401);
 }

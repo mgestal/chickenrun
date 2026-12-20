@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v126 - 2026-12-20
+
+### Corregido
+
+- Inicio de sesión: el límite de 10 intentos fallidos en 15 minutos es por IP (en IPv6, por bloque /64). Antes era global y alguien de fuera podía bloquear a toda la familia.
+
 ## v125 - 2026-12-20
 
 ### Añadido

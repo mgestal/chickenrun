@@ -63,7 +63,7 @@ Las reglas de negocio están abajo, en [Reglas de negocio](#reglas-de-negocio). 
 <!-- Solo restricciones de calidad de todo el sistema, en EARS. Conserva los ID. -->
 - `B1` El sistema DEBE comprobar en el servidor los permisos de cada petición.
 - `B2` Cuando llega una petición que no es GET sin la cabecera `X-Ponedero: 1`, el sistema DEBE rechazarla.
-- `B3` Cuando hay 10 inicios de sesión fallidos en 15 minutos, el sistema DEBE responder 429.
+- `B3` Cuando una IP (en IPv6, su /64) tiene 10 inicios de sesión o tokens fallidos en 15 minutos, el sistema DEBE responder 429 a esa IP y solo a esa.
 - `B4` El sistema DEBE guardar los importes en céntimos enteros y las fechas como `AAAA-MM-DD` en la zona Europe/Madrid.
 - `B5` El sistema DEBE funcionar sin terminal, sin cron y sin dependencias externas en el servidor.
 - `B6` Cuando llega la primera petición con sesión de un día, el sistema DEBE guardar una copia diaria sin hacer fallar la petición.

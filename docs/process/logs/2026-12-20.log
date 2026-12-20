@@ -4,3 +4,6 @@
 12:00 INFO  Verificado v124: informes.php?tipo=clima con huevos y gallinas por día; tabla de correlación sin desplazamiento a 360 y 390 px; periodo «Todo» sin errores.
 13:00 INFO  Documentación AIDD: README fusionado, AGENTS.md, Brief, glosario, Features F01-F03, Blueprint, Playbook, flujo de trabajo, ROADMAP, ISSUELOG, CHANGELOG y notas de sesión.
 13:00 INFO  Ajustes → Administración: enlaces a la documentación en GitHub (v125).
+18:40 INFO  I1 arreglado: login_fallos guarda la IP (esquema 11); login_bloqueado() y login_fallo() en comun.php, usados por auth.php y copia_remota.php.
+18:40 INFO  Verificado v126: ip_cliente() con IPv4, IPv6 (/64) e IPv4 mapeada; en la copia aislada, 10 fallos desde 127.0.0.1 dan 429 (también con token) mientras ::1 sigue con 401; tras 15 min, 127.0.0.1 vuelve a 401.
+18:45 WARN  Publicada v126: límite de inicio de sesión por IP.

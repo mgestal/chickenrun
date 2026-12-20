@@ -23,13 +23,7 @@
 
 ## Siguiente
 
-### 1. Seguridad del inicio de sesión
-
-![estado](https://img.shields.io/badge/estado-descubrimiento-lightgrey) ![confianza](https://img.shields.io/badge/confianza-media-yellow)
-
-Evaluar con el propietario el límite de intentos por IP en lugar de global ([I1](ISSUELOG.md#i1-límite-de-inicio-de-sesión-global)).
-
-### 2. Hucha sin revelar ingresos
+### 1. Hucha sin revelar ingresos
 
 ![estado](https://img.shields.io/badge/estado-descubrimiento-lightgrey) ![confianza](https://img.shields.io/badge/confianza-media-yellow)
 

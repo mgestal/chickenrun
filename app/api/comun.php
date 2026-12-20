@@ -14,7 +14,7 @@ define('PONEDERO_DB', PONEDERO_DIR_DATOS . '/ponedero.db');
 define('PONEDERO_SESIONES', PONEDERO_DIR_DATOS . '/sesiones');
 require_once __DIR__ . '/copias_lib.php';
 const SESION_DURACION    = 30 * 24 * 3600;   // 30 días
-const LOGIN_MAX_FALLOS   = 10;               // por ventana
+const LOGIN_MAX_FALLOS   = 10;               // por IP y ventana (login_bloqueado)
 const LOGIN_VENTANA      = 15 * 60;          // 15 minutos
 
 date_default_timezone_set('Europe/Madrid');
@@ -47,7 +47,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 10;
+const ESQUEMA_VERSION = 11;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -147,8 +147,10 @@ function crear_esquema(PDO $pdo): void
             origen TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_entradas_fecha ON entradas(fecha);
+        -- Inicios de sesión fallidos (y tokens incorrectos): hora e IP (IPv6, su /64). Ver login_bloqueado().
         CREATE TABLE IF NOT EXISTS login_fallos (
-            ts INTEGER NOT NULL
+            ts INTEGER NOT NULL,
+            ip TEXT NOT NULL DEFAULT ''
         );
         -- Tokens de servicio para descargar la copia sin sesión (copia_remota.php). Solo se guarda el sha256.
         CREATE TABLE IF NOT EXISTS tokens (
@@ -235,6 +237,10 @@ function crear_esquema(PDO $pdo): void
     }
 
     migrar_usuarios_y_recogidas($pdo);
+    if (!in_array('ip', columnas($pdo, 'login_fallos'), true)) {          // v11: el límite de login es por IP
+        $pdo->exec("ALTER TABLE login_fallos ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
+    }
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_fallos_ip ON login_fallos(ip, ts)');
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
     }
@@ -326,6 +332,37 @@ function crear_esquema(PDO $pdo): void
                 ->execute([date('Y-m-d', strtotime($primera . ' -3 days')), GALLINAS_INICIALES]);
         }
     }
+}
+
+/**
+ * Clave del límite de intentos: la IP que conecta (REMOTE_ADDR; las cabeceras X-Forwarded-For no, porque las
+ * puede inventar el cliente). En IPv6, su prefijo /64: una conexión suele tener uno entero y podría ir cambiando
+ * de dirección para esquivar el límite.
+ */
+function ip_cliente(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $bin = @inet_pton($ip);
+    if ($bin === false) return $ip;
+    if (strlen($bin) === 16 && substr($bin, 0, 12) !== str_repeat("\0", 10) . "\xff\xff") {   // IPv6 (no IPv4 mapeada)
+        return inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8)) . '/64';
+    }
+    return strlen($bin) === 16 ? inet_ntop(substr($bin, 12)) : $ip;
+}
+
+/** ¿Esta IP ha fallado LOGIN_MAX_FALLOS veces en LOGIN_VENTANA? Borra de paso los fallos caducados. */
+function login_bloqueado(PDO $pdo, int $ahora): bool
+{
+    $pdo->prepare('DELETE FROM login_fallos WHERE ts < ?')->execute([$ahora - LOGIN_VENTANA]);
+    $st = $pdo->prepare('SELECT COUNT(*) FROM login_fallos WHERE ip = ?');
+    $st->execute([ip_cliente()]);
+    return (int) $st->fetchColumn() >= LOGIN_MAX_FALLOS;
+}
+
+/** Apunta un intento fallido (contraseña o token) de esta IP. */
+function login_fallo(PDO $pdo, int $ahora): void
+{
+    $pdo->prepare('INSERT INTO login_fallos(ts, ip) VALUES (?, ?)')->execute([$ahora, ip_cliente()]);
 }
 
 function columnas(PDO $pdo, string $tabla): array

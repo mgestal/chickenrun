@@ -29,9 +29,7 @@ switch ($accion) {
     case 'login':
         $pdo = db();
         $ahora = time();
-        $pdo->prepare('DELETE FROM login_fallos WHERE ts < ?')->execute([$ahora - LOGIN_VENTANA]);
-        $fallos = (int) $pdo->query('SELECT COUNT(*) FROM login_fallos')->fetchColumn();
-        if ($fallos >= LOGIN_MAX_FALLOS) {
+        if (login_bloqueado($pdo, $ahora)) {        // 10 fallos en 15 min desde esta IP
             sleep(1);
             error_json('Demasiados intentos. Espera unos minutos.', 429);
         }
@@ -43,7 +41,7 @@ switch ($accion) {
         $fila = $st->fetch();
 
         if (!$fila || !password_verify($pass, $fila['hash'])) {
-            $pdo->prepare('INSERT INTO login_fallos(ts) VALUES (?)')->execute([$ahora]);
+            login_fallo($pdo, $ahora);
             sleep(1);
             error_json('Usuario o contraseña incorrectos', 401);
         }

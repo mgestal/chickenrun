@@ -304,7 +304,7 @@ app/
 - Contraseñas guardadas con `password_hash` (bcrypt/argon según PHP).
 - Sesiones con cookie `HttpOnly`, `SameSite=Strict` y `Secure` bajo HTTPS; duran 30 días.
 - Protección CSRF: toda petición que modifica datos exige una cabecera propia que solo envía la app.
-- Límite de intentos de login (10 fallos en 15 minutos).
+- Límite de intentos de login por IP (10 fallos en 15 minutos; en IPv6, por bloque /64). Una IP bloqueada no impide entrar desde otra.
 - Los permisos se comprueban en el servidor: ventas, gastos, informes y configuración solo para administradores.
 - La base de datos, las sesiones y las copias están en `datos/`, bloqueada con `.htaccess`.
 
