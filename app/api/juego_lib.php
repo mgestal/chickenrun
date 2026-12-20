@@ -23,12 +23,20 @@ const MEDALLAS = [
     'madrugador'    => ['emoji' => '🐓', 'nombre' => 'El más madrugador',  'texto' => 'Apunta una recogida más temprano que nadie (desde las 5:00, el mismo día)', 'unica' => true],
     'arcade'        => ['emoji' => '🕹️', 'nombre' => 'Récord arcade',      'texto' => 'Ten la mejor puntuación de Atrapa huevos (Juegos → Arcade)', 'unica' => true],
     'carrera'       => ['emoji' => '🏁', 'nombre' => 'Gallina veloz',      'texto' => 'Ten la mejor puntuación de la Carrera de la gallina (Juegos → Arcade)', 'unica' => true],
+    'zorros'        => ['emoji' => '🦊', 'nombre' => 'Guardián del gallinero', 'texto' => 'Ten la mejor puntuación de Guarda el gallinero (Juegos → Arcade)', 'unica' => true],
+    'picotea'       => ['emoji' => '🌽', 'nombre' => 'Pico de oro',        'texto' => 'Ten la mejor puntuación de Picotea (Juegos → Arcade)', 'unica' => true],
+    'pollitos'      => ['emoji' => '🐤', 'nombre' => 'Mamá gallina',       'texto' => 'Ten la mejor puntuación de Pollitos en fila (Juegos → Arcade)', 'unica' => true],
+    'bomba'         => ['emoji' => '💥', 'nombre' => 'Dinamitera',         'texto' => 'Ten la mejor puntuación de Huevo bomba (Juegos → Arcade)', 'unica' => true],
+    'vuela'         => ['emoji' => '🪶', 'nombre' => 'Pollito volador',    'texto' => 'Ten la mejor puntuación de Vuela, pollito (Juegos → Arcade)', 'unica' => true],
 ];
 
 // Minijuegos de Juegos → Arcade (arcade.php). El mejor récord de cada juego da su medalla única
 // (ARCADE_MEDALLAS: juego → código de medalla); no cuentan en el ranking de huevos.
-const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos', 'carrera' => 'Carrera de la gallina'];
-const ARCADE_MEDALLAS = ['atrapa' => 'arcade', 'carrera' => 'carrera'];
+const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos', 'carrera' => 'Carrera de la gallina',
+    'gallinero' => 'Guarda el gallinero', 'picotea' => 'Picotea', 'pollitos' => 'Pollitos en fila',
+    'bomba' => 'Huevo bomba', 'vuela' => 'Vuela, pollito'];
+const ARCADE_MEDALLAS = ['atrapa' => 'arcade', 'carrera' => 'carrera', 'gallinero' => 'zorros',
+    'picotea' => 'picotea', 'pollitos' => 'pollitos', 'bomba' => 'bomba', 'vuela' => 'vuela'];
 
 const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no madrugar
 // Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):

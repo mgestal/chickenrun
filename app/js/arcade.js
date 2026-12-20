@@ -726,5 +726,5 @@
     };
   }
 
-  window.Arcade = { atrapa, carrera };
+  window.Arcade = Object.assign(window.Arcade || {}, { atrapa, carrera });
 })();

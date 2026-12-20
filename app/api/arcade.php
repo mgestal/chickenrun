@@ -1,6 +1,7 @@
 <?php
 // Juegos → Arcade: minijuegos (ARCADE_JUEGOS en juego_lib.php). Para todos los usuarios.
-// GET ?juego=atrapa|carrera → {juego, nombre, mio: {record, partidas}, top: [...], semana: [...], titular, medalla, velocidad}
+// GET (sin juego) → [estado de cada juego de ARCADE_JUEGOS, en ese orden] (lo que pinta la pestaña Arcade).
+// GET ?juego=<clave de ARCADE_JUEGOS> → {juego, nombre, mio: {record, partidas}, top: [...], semana: [...], titular, medalla, velocidad}
 //   top / semana: la mejor partida de cada persona (de siempre / desde el lunes), las 5 primeras:
 //   [{id, nombre, emoji, puntos, huevos, creado}]. titular: uids con la medalla del juego (o null).
 //   medalla: {codigo, emoji, nombre}. velocidad: ajuste arcade_velocidad en % (100 = normal).
@@ -12,7 +13,9 @@ require __DIR__ . '/comun.php';
 require __DIR__ . '/juego_lib.php';
 $yo = requerir_sesion();
 
-const ARCADE_MAX_POR_SEGUNDO = ['atrapa' => 8, 'carrera' => 40];
+// Puntos por segundo de media imposibles de superar jugando limpio (con margen).
+const ARCADE_MAX_POR_SEGUNDO = ['atrapa' => 8, 'carrera' => 40, 'gallinero' => 6, 'picotea' => 700, 'pollitos' => 6,
+    'bomba' => 150, 'vuela' => 2];   // picotea: cazar 4 zorros asustados da 3000 en pocos segundos
 
 /** Velocidad de los juegos en % (Ajustes → Gamificación), 50-200. */
 function arcade_velocidad(): int
@@ -44,13 +47,14 @@ function mejores(string $juego, string $desde = '0000-01-01', int $limite = 5): 
     return array_values($out);
 }
 
-function estado_arcade(string $juego, int $uid): array
+/** $titulos: titulos(juego_diario()) ya calculados (al pedir todos los juegos a la vez se calculan una sola vez). */
+function estado_arcade(string $juego, int $uid, ?array $titulos = null): array
 {
     $st = db()->prepare('SELECT MAX(puntos) AS record, COUNT(*) AS n FROM arcade_partidas WHERE juego = ? AND usuario_id = ?');
     $st->execute([$juego, $uid]);
     $m = $st->fetch();
     $cod = ARCADE_MEDALLAS[$juego];
-    $t = titulos(juego_diario())[$cod] ?? null;
+    $t = ($titulos ?? titulos(juego_diario()))[$cod] ?? null;
     $titular = $t ? $t['uids'] : null;
     return [
         'juego' => $juego, 'nombre' => ARCADE_JUEGOS[$juego],
@@ -65,7 +69,11 @@ function estado_arcade(string $juego, int $uid): array
 
 switch (metodo()) {
     case 'GET':
-        responder(estado_arcade(juego_param($_GET['juego'] ?? null), $yo['id']));
+        if (!isset($_GET['juego'])) {
+            $titulos = titulos(juego_diario());
+            responder(array_map(fn ($j) => estado_arcade($j, $yo['id'], $titulos), array_keys(ARCADE_JUEGOS)));
+        }
+        responder(estado_arcade(juego_param($_GET['juego']), $yo['id']));
 
     case 'POST':
         $d = cuerpo_json();

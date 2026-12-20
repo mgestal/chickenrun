@@ -145,7 +145,8 @@ const estado = {
   ventasMedida: 'docenas',
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
-  costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',   // Informes → Coste por docena: sin la amortización
+  costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
+  costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
@@ -1662,7 +1663,7 @@ async function vistaJuegos(el) {
     ${htmlApuestaSemana(j.semanal)}`;
 }
 
-// Juegos de Arcade (js/arcade.js): texto de la tarjeta y de la partida.
+// Juegos de Arcade (js/arcade.js y js/arcade-granja.js), en el orden de las tarjetas: texto de la tarjeta y de la partida.
 const ARCADE = {
   atrapa: {
     titulo: '🧺 Atrapa huevos',
@@ -1676,12 +1677,42 @@ const ARCADE = {
     resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'huevo' : 'huevos'} en ${fmtDuracionSeg(r.segundos)}`,
     bien: 100,
   },
+  gallinero: {
+    titulo: '🦊 Guarda el gallinero',
+    texto: 'Salen zorros y gallinas de las madrigueras: toca los zorros antes de que se escapen (+1) y no toques las gallinas. Si se escapa un zorro o tocas una gallina, pierdes una vida; con 3, se acaba. Cada 8 zorros sube el nivel.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'zorro espantado' : 'zorros espantados'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 20,
+  },
+  picotea: {
+    titulo: '🌽 Picotea',
+    texto: 'Lleva a la gallina por el laberinto (joystick, deslizando el dedo o con las flechas) y cómete todo el maíz (10) sin que te pillen los zorros. Con un saco de pienso (50) se asustan y puedes perseguirlos (200, 400, 800…). A veces sale un huevo de oro. Tienes 3 vidas.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'grano' : 'granos'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 1500,
+  },
+  pollitos: {
+    titulo: '🐤 Pollitos en fila',
+    texto: 'Guía a la gallina por el corral (joystick, deslizando el dedo o con las flechas): cada grano de maíz suma un pollito a la fila (+1) y los huevos de oro valen 5. Cada vez va más rápido. Si chocas con la valla o con tus pollitos, se acaba.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'pollito' : 'pollitos'} en fila en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 20,
+  },
+  bomba: {
+    titulo: '💥 Huevo bomba',
+    texto: 'Pon huevos (botón 🥚 o espacio) que explotan en cruz: rompen la paja (10) y espantan a los zorros (100 × nivel). Bajo la paja hay premios (alcance, más huevos, velocidad, mando a distancia, congelar, fantasma) y la puerta del gallinero: espanta a todos los zorros y entra por ella (500). ¡Que no te pille tu propia explosión! 3 vidas.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'zorro espantado' : 'zorros espantados'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 1000,
+  },
+  vuela: {
+    titulo: '🪶 Vuela, pollito',
+    texto: 'Toca la pantalla (o espacio) para que el pollito aletee y pase entre los postes de la valla. Cada valla que pasas, un punto. Un choque y se acaba.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'valla' : 'vallas'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 10,
+  },
 };
 
-/** Arcade: minijuegos. Cada uno con tu récord, el botón de jugar y la clasificación (de siempre y de la semana). */
+/** Arcade: minijuegos, dos por fila. Cada uno con tu récord, el botón de jugar, la descripción plegada y la clasificación (de siempre y de la semana). */
 async function htmlArcade() {
-  const datos = await Promise.all(Object.keys(ARCADE).map((k) => api(`arcade.php?juego=${k}`)));
-  return datos.map(htmlJuegoArcade).join('');
+  const datos = (await api('arcade.php')).filter((a) => ARCADE[a.juego]);
+  return `<div class="arcade-rejilla">${datos.map(htmlJuegoArcade).join('')}</div>`;
 }
 
 function htmlJuegoArcade(a) {
@@ -1692,32 +1723,34 @@ function htmlJuegoArcade(a) {
         <span class="arcade-quien">${esc(f.emoji)} ${esc(f.nombre)}${(a.titular ?? []).includes(f.id) ? ` <span title="${esc(med.nombre)}">${med.emoji}</span>` : ''}</span>
         <b>${fmtNum(f.puntos)}</b></li>`).join('')}</ol>` : `<p class="vacio pequeno">${vacio}</p>`);
   return `
-    <section class="tarjeta bloque arcade-juego">
-      <div class="arcade-cab">
-        <div><h2>${cfg.titulo}</h2>
-          <p class="pequeno suave">${esc(cfg.texto)}</p></div>
-        <button class="btn btn-puesta btn-grande" data-accion="jugar-arcade" data-juego="${esc(a.juego)}">▶️ Jugar</button>
-      </div>
-      <p class="arcade-mio">${a.mio.record === null ? 'Todavía no has jugado.' : `Tu récord: <b>${fmtNum(a.mio.record)}</b> · ${a.mio.partidas} ${a.mio.partidas === 1 ? 'partida' : 'partidas'}`}</p>
+    <section class="tarjeta arcade-juego">
+      <h2>${cfg.titulo}</h2>
+      <button class="btn btn-puesta arcade-jugar" data-accion="jugar-arcade" data-juego="${esc(a.juego)}">▶️ Jugar</button>
+      <p class="arcade-mio pequeno">${a.mio.record === null ? 'Todavía no has jugado.' : `Tu récord: <b>${fmtNum(a.mio.record)}</b> · ${a.mio.partidas} ${a.mio.partidas === 1 ? 'partida' : 'partidas'}`}</p>
+      <details class="arcade-desc">
+        <summary>Descripción</summary>
+        <p class="pequeno">${esc(cfg.texto)}</p>
+        <p class="pequeno suave">Quien tiene el mejor récord lleva la medalla ${med.emoji} ${esc(med.nombre)}. Las partidas no cuentan en el ranking de huevos.${a.velocidad !== 100 ? ` Velocidad: ${a.velocidad} %.` : ''}</p>
+      </details>
       <div class="arcade-tops">
         <div><h3>🏆 Récords</h3>${lista(a.top, 'Nadie ha jugado todavía. ¡Estrénalo!')}</div>
         <div><h3>📅 Esta semana</h3>${lista(a.semana, 'Nadie ha jugado esta semana.')}</div>
       </div>
-      <p class="pequeno suave">Quien tiene el mejor récord lleva la medalla ${med.emoji} ${esc(med.nombre)}. Las partidas no cuentan en el ranking de huevos.${a.velocidad !== 100 ? ` Velocidad: ${a.velocidad} %.` : ''}</p>
     </section>`;
 }
 
-/** Carga js/arcade.js (solo la primera vez que se juega), con la misma versión que app.js. */
-function cargarArcade() {
-  if (window.Arcade) return Promise.resolve();
+/** Carga js/arcade.js y js/arcade-granja.js (solo la primera vez que se juega), con la misma versión que app.js. */
+async function cargarArcade() {
   const v = new URL($('script[src*="js/app.js"]').src).searchParams.get('v') ?? '';
-  return new Promise((ok, mal) => {
+  const cargar = (f) => new Promise((ok, mal) => {
     const s = document.createElement('script');
-    s.src = `js/arcade.js?v=${v}`;
+    s.src = `js/${f}?v=${v}`;
     s.onload = ok;
     s.onerror = () => { s.remove(); mal(new ErrorApi('No se pudo cargar el juego. Comprueba la conexión.')); };
     document.head.appendChild(s);
   });
+  if (!window.Arcade?.atrapa) await cargar('arcade.js');
+  if (!window.Arcade?.vuela) await cargar('arcade-granja.js');
 }
 
 /** Partida de un juego de Arcade a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
@@ -3216,7 +3249,9 @@ async function vistaInformes(el) {
 
     ${acum}
 
-    <section class="tarjeta bloque">
+    ${htmlClimaInforme()}
+
+    <section class="tarjeta bloque coste-docena ${estado.costeExplica ? 'ver-explica' : ''}">
       <div class="balance-cab"><h2>Coste huevos propios por docena</h2>
         ${hayAmort || estado.costeSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
           <input type="checkbox" role="switch" data-coste-sin-amort ${estado.costeSinAmort ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Sin amortización</label>` : ''}</div>
@@ -3225,12 +3260,12 @@ async function vistaInformes(el) {
       <div class="cifras tres">
         <div class="tarjeta cifra"><div class="etq">Costes producción</div>
           <div class="val negativo">${cb.coste_docena_cent === null ? '—' : euros(cb.coste_docena_cent)}</div>
-          <div class="det">${euros(cb.coste_cent)} ÷ ${dz} puestas · venta mínima sin pérdidas</div>
+          <div class="det explica-det">${euros(cb.coste_cent)} ÷ ${dz} puestas · venta mínima sin pérdidas</div>
           ${varCard(cb.coste_docena_cent, Bc?.coste_docena_cent)}
           ${!sinAmort && bal.amortizacion_cent && bal.puestos ? `<div class="det min-docenas">🏗️ De ello, amortización: <b>${euros(Math.round(bal.amortizacion_cent * 12 / bal.puestos))}</b> <span class="suave">(${euros(bal.amortizacion_cent)} en el periodo)</span></div>` : ''}</div>
         <div class="tarjeta cifra"><div class="etq">${cb.coste_neto_docena_cent === null || cb.coste_neto_docena_cent > 0 ? 'Pérdida por docena' : 'Beneficio por docena'}</div>
           <div class="val ${cb.coste_neto_docena_cent > 0 ? 'negativo' : 'positivo'}">${cb.coste_neto_docena_cent === null ? '—' : euros(Math.abs(cb.coste_neto_docena_cent))}</div>
-          <div class="det">(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div>
+          <div class="det explica-det">(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dz} · media sobre todas las puestas</div>
           ${varCard(cb.coste_neto_docena_cent, Bc?.coste_neto_docena_cent, perdidaTxt)}
           <div class="det min-docenas">${minDoc === null ? 'Sin ventas en el periodo: no hay precio medio para calcular cuánto vender.'
             : `${cb.coste_neto_docena_cent !== null && cb.coste_neto_docena_cent <= 0
@@ -3238,10 +3273,11 @@ async function vistaInformes(el) {
               : `Para no perder: <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).${minDoc > bal.puestos / 12 ? ` ⚠️ ${minDoc > bal.puestos / 6 ? 'Es más del doble de' : 'Son más que'} las puestas (${dz}).` : ''}`}<br>Vendidas: ${dec(vendDoc)} doc.`}</div></div>
         <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
-          <div class="det">${consumidos ? `(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
+          <div class="det ${consumidos ? 'explica-det' : ''}">${consumidos ? `(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
           ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}
-          ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave">((${euros(cb.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
+          ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave explica-det">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave explica-det">((${euros(cb.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
       </div>
+      <button type="button" class="btn btn-peq btn-explica" data-accion="coste-explica" aria-expanded="${estado.costeExplica}">${estado.costeExplica ? 'Ocultar explicaciones' : 'ℹ️ Ver explicaciones'}</button>
       <ul class="explica pequeno">
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(cb.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#almacen">Almacén</a>.</li>` : ''}
         ${bal.amortizacion_cent || bal.inmovilizado_compras_cent ? `<li>🏗️ <b>Inmovilizado</b> (comederos, gallinero, cierre…): aquí cuenta su <b>amortización</b> en el periodo (${euros(bal.amortizacion_cent)}), su precio repartido por igual entre los días de su vida útil, y no lo comprado (${euros(bal.inmovilizado_compras_cent)}).${sinAmort ? ' Ahora está quitada con el interruptor «Sin amortización».' : ' Con el interruptor «Sin amortización» se ve el coste sin ella.'}</li>` : ''}
@@ -3286,6 +3322,8 @@ async function vistaInformes(el) {
         <tfoot><tr><td>Total</td><td></td><td class="negativo">${euros(gas.total_cent)}</td></tr></tfoot>
       </table></div>` : '<p class="vacio">Sin gastos en este periodo.</p>'}
     </section>`;
+  // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
+  rellenarClima($('[data-clima]', el), f);
 }
 
 // ---------------------------------------------------------------- Ajustes
@@ -3799,7 +3837,7 @@ function htmlGrafico(cfg) {
 function dibujarGraficos(raiz = document) {
   $$('[data-grafico]', raiz).forEach((c) => {
     const cfg = GRAF.get(c.dataset.grafico);
-    if (cfg) dibujarGrafico(c, cfg);
+    if (cfg) (cfg.dibujar ?? dibujarGrafico)(c, cfg);   // cfg.dibujar: gráficas propias (dibujarClima)
   });
 }
 
@@ -3883,6 +3921,183 @@ function dibujarGrafico(cont, cfg) {
     const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));
     tip.style.left = `${left}px`;
     tip.style.top = `${Math.max(0, y(p.valor) - tip.offsetHeight - 10)}px`;
+  };
+  svg.addEventListener('pointermove', mover);
+  svg.addEventListener('pointerdown', mover);
+  svg.addEventListener('pointerleave', ocultar);
+}
+
+// ---------------------------------------------------------------- Informes → 🌤️ Puestas, temperatura y luz
+/**
+ * Tarjeta de Informes: evolución de las puestas junto a la temperatura (máxima y mínima) y las horas de luz.
+ * Se pinta vacía y se rellena sola (rellenarClima), porque el tiempo llega de Open-Meteo desde el navegador
+ * (cargarTiempo, la misma caché que el calendario) y no debe retrasar el resto de Informes.
+ */
+const htmlClimaInforme = () => `
+    <section class="tarjeta bloque" data-clima>
+      <h2>🌤️ Puestas, temperatura y luz</h2>
+      <p class="pequeno suave">Cargando el tiempo…</p>
+    </section>`;
+
+/** Correlación de Pearson entre dos listas (null si no hay variación o hay pocos datos). */
+function correlacion(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
+}
+
+/** «Con la luz: relación fuerte, más huevos cuantas más horas» a partir de r. */
+function textoCorrelacion(r, factor, cuanto) {
+  const a = Math.abs(r);
+  if (a < 0.2) return `Con ${factor}: <b>apenas hay relación</b>`;
+  const fuerza = a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : 'fuerte';
+  return `Con ${factor}: <b>relación ${fuerza}</b>, ${r > 0 ? 'más' : 'menos'} huevos ${cuanto}`;
+}
+
+async function rellenarClima(sec, f) {
+  const poner = (html) => { sec.innerHTML = `<h2>🌤️ Puestas, temperatura y luz</h2>${html}`; };
+  try {
+    const cal = await api(`informes.php?tipo=calendario&desde=${f.desde}&hasta=${f.hasta}`);
+    estado.ubicacion = cal.ubicacion;
+    if (!cal.ubicacion) {
+      poner('<p class="pequeno suave">Para ver la temperatura y las horas de luz, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a> → 🐔 Gallinero.</p>');
+      return;
+    }
+    const h = hoy();
+    const desde = cal.primera_puesta && cal.primera_puesta > f.desde ? cal.primera_puesta : f.desde;
+    // Hasta la última recogida apuntada: los días siguientes (hoy antes de recoger) no son días sin huevos
+    const tope = cal.ultima_puesta && cal.ultima_puesta < h ? cal.ultima_puesta : h;
+    const hasta = f.hasta > tope ? tope : f.hasta;
+    if (!cal.primera_puesta || desde > hasta) { poner('<p class="vacio">No hay puestas en este periodo.</p>'); return; }
+    await cargarTiempo(cal.ubicacion, desde, hasta);
+
+    // Un registro por día: huevos (0 si no se apuntó nada) y el tiempo, si lo hay.
+    const dias = [];
+    for (let d = desde; d <= hasta; d = sumarDias(d, 1)) {
+      const t = estado.tiempo.get(d);
+      dias.push({ fecha: d, huevos: cal.dias[d] ?? 0, max: t?.max ?? null, min: t?.min ?? null, luz: t ? t.luz / 3600 : null });
+    }
+    const conT = dias.filter((d) => d.max !== null);
+    if (!conT.length) { poner('<p class="pequeno suave">No se ha podido cargar el tiempo (¿sin conexión?). Vuelve a intentarlo más tarde.</p>'); return; }
+
+    // Por día hasta 2 meses; si no, medias por semana o por mes.
+    const gran = granularidad(desde, hasta);
+    const variosMeses = desde.slice(0, 7) !== hasta.slice(0, 7), variosAnios = desde.slice(0, 4) !== hasta.slice(0, 4);
+    const grupos = new Map();
+    for (const d of dias) {
+      const k = claveGrupo(d.fecha, gran);
+      if (!grupos.has(k)) grupos.set(k, { k, n: 0, huevos: 0, nt: 0, max: 0, min: 0, luz: 0 });
+      const g = grupos.get(k);
+      g.n++; g.huevos += d.huevos;
+      if (d.max !== null) { g.nt++; g.max += d.max; g.min += d.min; g.luz += d.luz; }
+    }
+    const media = gran !== 'dia';
+    const puntos = [...grupos.values()].map((g) => ({
+      ...etiquetasGrupo(g.k, gran, variosMeses, variosAnios),
+      huevos: media ? g.huevos / g.n : g.huevos,
+      max: g.nt ? g.max / g.nt : null, min: g.nt ? g.min / g.nt : null, luz: g.nt ? g.luz / g.nt : null,
+    }));
+
+    // Relación día a día (con 14 días o más con tiempo)
+    let relacion = '';
+    if (conT.length >= 14) {
+      const hv = conT.map((d) => d.huevos);
+      const frases = [['la máxima', 'max', 'cuanto más alta'], ['la mínima', 'min', 'cuanto más alta'], ['las horas de luz', 'luz', 'cuantas más horas']]
+        .map(([txt, c, cuanto]) => [txt, cuanto, correlacion(hv, conT.map((d) => d[c]))]).filter(([, , r]) => r !== null)
+        .map(([txt, cuanto, r]) => `<li>${textoCorrelacion(r, txt, cuanto)} <span class="suave">(r = ${r.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 })})</span></li>`);
+      if (frases.length) relacion = `<p class="pequeno">Día a día, en ${conT.length} días:</p><ul class="pequeno clima-rel">${frases.join('')}</ul>
+        <p class="pequeno suave">Que dos cosas vayan juntas no quiere decir que una cause la otra: la luz y la temperatura suben y bajan a la vez con las estaciones, y también influyen la edad de las gallinas, la muda o cuántas hay.</p>`;
+    } else relacion = '<p class="pequeno suave">Con 14 días o más se calcula también cuánto se relacionan las puestas con cada factor.</p>';
+
+    const id = 'g' + (++grafSeq);
+    GRAF.set(id, { puntos, media, dibujar: dibujarClima });
+    poner(`
+      <p class="g-sub">${media ? `Medias por día de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos puestos (barras, escala de la izquierda) y horas de luz (escala de la derecha); debajo, temperaturas máxima y mínima (Open-Meteo).</p>
+      <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos puestos, horas de luz y temperaturas máxima y mínima"></div>
+      <div class="g-leyenda"><span><i class="m1"></i>Huevos${media ? ' / día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-min"></i>Mínima</span></div>
+      ${relacion}`);
+    const c = $('[data-grafico]', sec);
+    if (c) dibujarClima(c, GRAF.get(id));
+  } catch (e) {
+    if (e.status !== 401) poner(`<p class="error">${esc(e.message)}</p>`);
+  }
+}
+
+/** Dos paneles con el mismo eje de fechas: arriba huevos (barras) y horas de luz (línea, eje derecho); abajo, máxima y mínima (°C). */
+function dibujarClima(cont, cfg) {
+  const P = cfg.puntos, n = P.length;
+  const W = Math.max(260, cont.clientWidth || 320);
+  const m = { l: 38, r: 40 };
+  const a1 = 10, h1 = 150, a2 = a1 + h1 + 18, h2 = 110, H = a2 + h2 + 24;
+  const pw = W - m.l - m.r, slot = pw / Math.max(1, n);
+  const xc = (i) => m.l + slot * i + slot / 2;
+  const num1 = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+  const val = (k) => P.map((p) => p[k]).filter((v) => v !== null);
+
+  // Escalas: huevos (izquierda, arriba), horas de luz (derecha, arriba), °C (izquierda, abajo)
+  const { paso: pH, tope: tH } = escalaNice(Math.max(1, ...P.map((p) => p.huevos)), 4, cfg.media ? 0.5 : 1);
+  const yH = (v) => a1 + h1 - (v / tH) * h1;
+  const luces = val('luz');
+  let lMin = Math.floor(Math.min(...luces)), lMax = Math.ceil(Math.max(...luces));
+  if (lMax - lMin < 2) { lMin -= 1; lMax += 1; }
+  const yL = (v) => a1 + h1 - ((v - lMin) / (lMax - lMin)) * h1;
+  const pasoT = (Math.max(...val('max')) - Math.min(...val('min'))) > 25 ? 10 : 5;
+  const tMin = Math.floor(Math.min(...val('min')) / pasoT) * pasoT, tMax = Math.max(tMin + pasoT, Math.ceil(Math.max(...val('max')) / pasoT) * pasoT);
+  const yT = (v) => a2 + h2 - ((v - tMin) / (tMax - tMin)) * h2;
+
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  for (let v = 0; v <= tH + 1e-9; v += pH) {
+    s += `<line class="${v === 0 ? 'g-base' : 'g-grid'}" x1="${m.l}" x2="${W - m.r}" y1="${yH(v)}" y2="${yH(v)}"/>`;
+    s += `<text class="g-eje" x="${m.l - 6}" y="${yH(v) + 4}" text-anchor="end">${esc(num1(v))}</text>`;
+  }
+  const pasoL = lMax - lMin > 6 ? 2 : 1;
+  for (let v = lMin; v <= lMax; v += pasoL) s += `<text class="g-eje clima-luz-eje" x="${W - m.r + 6}" y="${yL(v) + 4}">${v} h</text>`;
+  for (let v = tMin; v <= tMax; v += pasoT) {
+    s += `<line class="g-grid" x1="${m.l}" x2="${W - m.r}" y1="${yT(v)}" y2="${yT(v)}"/>`;
+    s += `<text class="g-eje" x="${m.l - 6}" y="${yT(v) + 4}" text-anchor="end">${v}°</text>`;
+  }
+  if (tMin < 0 && tMax > 0) s += `<line class="clima-cero" x1="${m.l}" x2="${W - m.r}" y1="${yT(0)}" y2="${yT(0)}"/>`;
+  const cada = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 46))));
+  P.forEach((p, i) => { if (i % cada === 0) s += `<text class="g-eje" x="${xc(i)}" y="${H - 6}" text-anchor="middle">${esc(p.corto)}</text>`; });
+  s += `<rect class="g-hover" y="${a1}" height="${a2 + h2 - a1}" width="${slot}" x="0" visibility="hidden"/>`;
+
+  // Huevos: barras (o área si no caben)
+  const barW = Math.min(18, slot - 2);
+  if (barW >= 2) P.forEach((p, i) => { if (p.huevos > 0) s += `<path class="g-bar" d="${rutaBarra(xc(i) - barW / 2, yH(p.huevos), barW, yH(0))}"/>`; });
+  else {
+    const pts = P.map((p, i) => `${xc(i).toFixed(1)},${yH(p.huevos).toFixed(1)}`);
+    s += `<path class="g-area" d="M${xc(0)},${yH(0)}L${pts.join('L')}L${xc(n - 1)},${yH(0)}Z"/><path class="g-linea" d="M${pts.join('L')}"/>`;
+  }
+  // Líneas (saltando los días sin datos)
+  const linea = (k, y, clase) => {
+    let d = '', pluma = 'M';
+    P.forEach((p, i) => { if (p[k] === null) { pluma = 'M'; return; } d += `${pluma}${xc(i).toFixed(1)},${y(p[k]).toFixed(1)}`; pluma = 'L'; });
+    return d ? `<path class="${clase}" d="${d}"/>` : '';
+  };
+  // Banda entre mínima y máxima
+  const tramo = P.map((p, i) => (p.max === null ? null : i)).filter((i) => i !== null);
+  if (tramo.length > 1) s += `<path class="clima-banda" d="M${tramo.map((i) => `${xc(i).toFixed(1)},${yT(P[i].max).toFixed(1)}`).join('L')}L${tramo.reverse().map((i) => `${xc(i).toFixed(1)},${yT(P[i].min).toFixed(1)}`).join('L')}Z"/>`;
+  s += linea('luz', yL, 'clima-luz') + linea('max', yT, 'clima-max') + linea('min', yT, 'clima-min');
+  s += '</svg><div class="g-tip" hidden></div>';
+  cont.innerHTML = s;
+
+  const svg = $('svg', cont), tip = $('.g-tip', cont), hov = $('.g-hover', svg);
+  const ocultar = () => { tip.hidden = true; hov.setAttribute('visibility', 'hidden'); };
+  const mover = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.floor((ev.clientX - r.left - m.l) / slot);
+    if (i < 0 || i >= n) return ocultar();
+    const p = P[i];
+    hov.setAttribute('x', m.l + slot * i);
+    hov.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${esc(p.largo)}</b><br>🥚 ${cfg.media ? `${esc(num1(p.huevos))} huevos/día` : esc(huevosTxt(p.huevos))}`
+      + (p.max === null ? '<br>Sin datos del tiempo' : `<br>🌡️ máx. ${esc(fmtTemp(p.max))} · mín. ${esc(fmtTemp(p.min))}<br>☀️ ${esc(fmtLuz(p.luz * 3600))} de luz`);
+    tip.hidden = false;
+    tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2))}px`;
+    tip.style.top = `${a1}px`;
   };
   svg.addEventListener('pointermove', mover);
   svg.addEventListener('pointerdown', mover);
@@ -4150,6 +4365,14 @@ async function accion(btn) {
       case 'nuevo-pedido': return await dialogoPedido();
       case 'editar-pedido': return await dialogoPedido(estado.cache.pedidos.get(id));
       case 'todos-pedidos': return await abrirTodosPedidos();
+      case 'coste-explica': {
+        estado.costeExplica = !estado.costeExplica;
+        localStorage.setItem('ponedero-coste-explica', estado.costeExplica ? '1' : '0');
+        btn.closest('.coste-docena').classList.toggle('ver-explica', estado.costeExplica);
+        btn.setAttribute('aria-expanded', estado.costeExplica);
+        btn.textContent = estado.costeExplica ? 'Ocultar explicaciones' : 'ℹ️ Ver explicaciones';
+        return;
+      }
       case 'entregar-pedido': return await dialogoVenta(null, null, false, estado.cache.pedidos.get(id));
       case 'restaurar-copia':
         if (!confirm(`¿Sustituir TODOS los datos de la app por los de la copia del ${btn.dataset.desc}?\n\nLo que hay ahora se guardará antes como copia en el servidor.`)) return;

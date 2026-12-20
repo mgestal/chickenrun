@@ -926,12 +926,22 @@ a.btn { text-decoration: none; }
 .juegos-tabs .chip + .chip { border-left: 1px solid var(--borde); }
 
 /* Juegos → Arcade */
-.arcade-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem 1rem; flex-wrap: wrap; }
-.arcade-cab h2 { margin-bottom: .2rem; }
-.arcade-cab > div { flex: 1 1 14rem; }
-.arcade-mio { margin: .7rem 0 .4rem; }
-.arcade-tops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1.2rem; }
-@media (max-width: 480px) { .arcade-tops { grid-template-columns: 1fr; } }
+.arcade-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; margin-bottom: 1rem; }
+.arcade-rejilla > .tarjeta { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .45rem; }
+.arcade-juego h2 { margin: 0; font-size: 1.05rem; line-height: 1.25; }
+.arcade-jugar { width: 100%; min-height: 44px; }
+.arcade-mio { margin: 0; }
+.arcade-desc summary { cursor: pointer; color: var(--primario-osc); font-weight: 700; font-size: .9rem; min-height: 32px; display: flex; align-items: center; }
+.arcade-desc p { margin: .3rem 0 0; }
+.arcade-tops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
+@media (max-width: 820px) { .arcade-tops { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .arcade-rejilla { gap: .5rem; }
+  .arcade-rejilla > .tarjeta { padding: .7rem .6rem; }
+  .arcade-juego h2 { font-size: .95rem; }
+  .arcade-top li { gap: .3rem; padding: .25rem .1rem; font-size: .85rem; }
+  .arcade-top .arcade-pos { width: 1.4rem; }
+}
 .arcade-tops h3 { font-size: .95rem; margin: .6rem 0 .3rem; }
 .arcade-top { list-style: none; margin: 0; padding: 0; }
 .arcade-top li { display: flex; align-items: center; gap: .5rem; padding: .3rem .2rem; border-bottom: 1px solid var(--borde); }
@@ -945,7 +955,7 @@ dialog.arcade::backdrop { background: rgba(0, 0, 0, .6); }
 @media (min-width: 640px) { dialog.arcade { width: min(480px, 96vw); height: min(820px, 94dvh); margin: auto; border-radius: 18px; } }
 dialog.arcade canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .arcade-salir { position: absolute; top: 56px; right: 12px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.85); font-size: 1.1rem; cursor: pointer; }
-.arcade-fin { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(59, 42, 26, .55); padding: 1rem; }
+.arcade-fin { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(59, 42, 26, .55); padding: 1rem; }
 .arcade-fin[hidden] { display: none; }
 .arcade-fin-caja { background: #fff; border-radius: 18px; padding: 1.2rem 1.4rem; text-align: center; max-width: 340px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .arcade-fin-caja h2 { margin-bottom: .4rem; }
@@ -966,3 +976,43 @@ dialog.arcade canvas { display: block; width: 100%; height: 100%; touch-action: 
   .tabla-compacta .chip-rango > span { gap: .2rem; }
   .tabla-compacta .chip-fr::before, .tabla-compacta .chip-rango > span::before { width: .5rem; height: .5rem; }
 }
+
+/* Informes → Coste huevos propios por docena: explicaciones plegadas (botón «Ver explicaciones») */
+.coste-docena:not(.ver-explica) .explica, .coste-docena:not(.ver-explica) .explica-det { display: none; }
+.coste-docena .btn-explica { margin-top: .7rem; }
+
+/* Arcade: mando táctil bajo el canvas (js/arcade-granja.js: joystick y, en Huevo bomba, botones) */
+dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
+.arcade-mando { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; display: flex; align-items: center; justify-content: center; gap: 1rem;
+  padding: 8px 18px calc(8px + env(safe-area-inset-bottom, 0px)); background: #4E7A39; touch-action: none; user-select: none; -webkit-user-select: none; }
+.arcade-joy { position: relative; width: 128px; height: 128px; flex: none; border-radius: 50%; background: rgba(255,248,234,.18); border: 3px solid rgba(255,248,234,.7); touch-action: none; }
+.arcade-joy svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #FFF8EA; opacity: .8; pointer-events: none; }
+.arcade-joy-bola { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: #FFF8EA; box-shadow: 0 4px 0 rgba(0,0,0,.25); pointer-events: none; }
+.arcade-joy.on .arcade-joy-bola { background: #F6E2B8; }
+.arcade-mando:has(.arcade-botones) { justify-content: space-between; }
+.arcade-botones { display: flex; align-items: center; gap: .7rem; }
+.arcade-botones button { border: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 800 .8rem system-ui, sans-serif; cursor: pointer; touch-action: none; }
+.arcade-botones button span { margin-top: 2px; }
+.arcade-poner { width: 84px; height: 84px; font-size: 1.7rem !important; background: #C8502A; color: #fff; box-shadow: 0 5px 0 #8E3519; }
+.arcade-poner span { font-size: .85rem; }
+.arcade-boom { width: 60px; height: 60px; font-size: 1.3rem !important; background: #FFF8EA; color: var(--tinta); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+.arcade-boom span { font-size: .75rem; }
+.arcade-botones button.on { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.arcade-botones button[hidden] { display: none; }
+.arcade-juego .vacio { padding: .3rem 0; margin: 0; text-align: left; }
+.arcade-tops h3 { margin: .4rem 0 .2rem; }
+
+/* Informes → 🌤️ Puestas, temperatura y luz (dibujarClima) */
+.grafico-clima { min-height: 320px; }
+.clima-luz { fill: none; stroke: #D99A00; stroke-width: 2.2; stroke-linejoin: round; }
+.clima-max { fill: none; stroke: #C0392B; stroke-width: 2; stroke-linejoin: round; }
+.clima-min { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; }
+.clima-banda { fill: rgba(224, 122, 31, .10); }
+.clima-cero { stroke: var(--azul); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
+.clima-luz-eje { fill: #9A6B00; }
+.g-leyenda .m-luz { background: #D99A00; height: 3px; }
+.g-leyenda .m-max { background: #C0392B; height: 3px; }
+.g-leyenda .m-min { background: var(--azul); height: 3px; }
+.clima-rel { margin: .2rem 0 .4rem; padding-left: 1.2rem; }
+.clima-rel li { margin: .15rem 0; }
+.grafico-clima + .g-leyenda { flex-wrap: wrap; margin-left: 0; gap: .3rem .9rem; }
