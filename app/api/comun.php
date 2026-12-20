@@ -25,7 +25,6 @@ const AJUSTES_DEFECTO = [
     'precio_paso_cent'  => '50',
     'backup_ultima'     => '',
     'copia_externa_ultima' => '',    // última descarga con token (copia_remota.php), para avisar si se deja de hacer
-    'hucha_pct'         => '10',     // % de los ingresos del periodo que se reparte en la hucha del ranking
     'lat'               => '',       // ubicación del gallinero (tiempo y horas de luz en el calendario)
     'lon'               => '',
     // Administración y gallinero
@@ -47,7 +46,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 11;
+const ESQUEMA_VERSION = 12;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -241,6 +240,7 @@ function crear_esquema(PDO $pdo): void
         $pdo->exec("ALTER TABLE login_fallos ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
     }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_fallos_ip ON login_fallos(ip, ts)');
+    $pdo->exec("DELETE FROM ajustes WHERE clave = 'hucha_pct'");                // v12: sin hucha (dejaba deducir las ventas)
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
     }

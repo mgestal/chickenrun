@@ -1,6 +1,6 @@
 <?php
-// GET                         → ranking, campeones, rachas, medallas, trofeos, hucha y «adivina»
-// GET ?accion=periodo&desde&hasta → clasificación (con hucha) de un periodo, para ver semanas, meses y años anteriores
+// GET                         → ranking, campeones, rachas, medallas, trofeos y «adivina»
+// GET ?accion=periodo&desde&hasta → clasificación de un periodo, para ver semanas, meses y años anteriores
 // GET ?accion=resumen&mes=AAAA-MM → resumen de un mes (por defecto, el anterior)
 // POST ?accion=adivina {huevos} → apuesta de cuántos huevos habrá el día abierto (adivina_objetivo); una sola, sin cambios
 // POST ?accion=semana {huevos}  → apuesta del total de la semana abierta (semana_objetivo); una sola, sin cambios

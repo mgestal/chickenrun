@@ -447,7 +447,6 @@ dialog.celebracion { overflow: hidden; text-align: center; padding: 0; max-width
 .celebracion.oro .celebra-emoji { animation: brillo-oro 1.1s ease-in-out infinite alternate; }
 @keyframes brillo-oro { from { transform: scale(1) rotate(-6deg); } to { transform: scale(1.12) rotate(6deg); } }
 .chip-dato.oro { background: #FFF1C2; border-color: #F2D272; }
-.hucha { font-size: .8rem; font-weight: 700; color: #8A6A00; white-space: nowrap; }
 
 /* ---------- Adivina ---------- */
 .adivina .filtro { align-items: flex-end; }

@@ -5,7 +5,7 @@ require __DIR__ . '/comun.php';
 requerir_admin();
 
 const EDITABLES = ['precio_min_cent', 'precio_max_cent', 'precio_paso_cent',
-                   'hucha_pct', 'lat', 'lon', 'copias_diarias', 'encargos_entregados',
+                   'lat', 'lon', 'copias_diarias', 'encargos_entregados',
                    'adivina_cierre', 'adivina_apertura', 'adivina_resultado', 'adivina_exacto', 'adivina_a_uno',
                    'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre', 'arcade_velocidad'];
 
@@ -31,7 +31,6 @@ switch (metodo()) {
         if ($min > $max) error_json('El precio mínimo no puede ser mayor que el máximo');
         if (intdiv($max - $min, $paso) > 200) error_json('Demasiadas opciones de precio; aumenta el paso');
 
-        $pct = validar_entero($n['hucha_pct'], 'hucha_pct', 0, 100);
         $lat = trim((string) $n['lat']);
         $lon = trim((string) $n['lon']);
         if (($lat === '') !== ($lon === '')) error_json('Indica latitud y longitud, o deja las dos vacías');
@@ -62,7 +61,6 @@ switch (metodo()) {
         poner_ajuste('adivina_cierre', $cierre);
         poner_ajuste('adivina_apertura', $apertura);
         poner_ajuste('adivina_resultado', $resultado);
-        poner_ajuste('hucha_pct', (string) $pct);
         poner_ajuste('bot_activo', (string) validar_bool($n['bot_activo']));
         poner_ajuste('bot_nombre', $botNombre);
         poner_ajuste('lat', $lat === '' ? '' : (string) round((float) $lat, 4));

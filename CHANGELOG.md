@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v127 - 2026-12-20
+
+### Quitado
+
+- Juegos: la hucha del ranking (dejaba deducir las ventas a quien no es administrador). El valor de los huevos se ve en Informes.
+
 ## v126 - 2026-12-20
 
 ### Corregido

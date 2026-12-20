@@ -114,7 +114,6 @@ Todo está en la pestaña **Juegos**, con tres apartados: Apuestas, Arcade y Ran
 - **Apuesta de la semana**: el sábado y el domingo (hasta las 22:00), cada uno apuesta cuántos huevos se recogerán entre todos de lunes a domingo; el domingo gana quien más se acerque (puntos y medalla 🗓️). Durante la semana se ven las apuestas y lo que llevamos.
 - **Gallina-bot** (por defecto, «Gallinator»; nombre editable): apuesta cada día (y cada semana) con la puesta por gallina de las dos últimas semanas, las gallinas que hay y cómo cambia la luz. Gana puntos como uno más y la app lleva el marcador del mes: familia contra la máquina.
 - **Arcade**: siete minijuegos, en tarjetas de dos en dos, cada uno con su descripción plegable y récords de siempre y de la semana. **🧺 Atrapa huevos**: caen huevos y hay que atraparlos con una cesta moviendo el dedo (los de oro valen 5 y los podridos restan 3). **🐔 Carrera de la gallina**: la gallina corre por el campo y hay que tocar para saltar vallas y pacas de paja mientras coge huevos; cada metro es un punto. **🦊 Guarda el gallinero**: toca los zorros que salen de las madrigueras sin tocar a las gallinas. **🌽 Picotea**: laberinto de vallas donde la gallina come maíz huyendo de los zorros (con los sacos de pienso se asustan). **🐤 Pollitos en fila**: cada grano suma un pollito a la fila sin chocar con la valla ni con ellos. **💥 Huevo bomba**: huevos que explotan en cruz para romper paja, espantar zorros y encontrar la puerta del gallinero. **🪶 Vuela, pollito**: toca para aletear entre los postes de la valla. Los de laberinto se juegan con un joystick en pantalla (o las flechas). No cuentan para el ranking de huevos; el mejor récord de cada juego lleva su medalla (🕹️, 🏁, 🦊, 🌽, 🐤, 💥 y 🪶). La velocidad de los juegos se ajusta en Ajustes → Gamificación.
-- **Hucha**: un porcentaje de lo vendido se reparte, de forma simbólica, según los huevos que recoge cada uno.
 - **¿Sabías que…?**: cada día, una curiosidad sobre gallinas y huevos (la misma para toda la familia), en Inicio y en la ventana de la apuesta.
 - **Resumen del mes** con el total, el mejor día, el podio, la racha más larga, el más madrugador y los huevos de oro.
 
@@ -122,7 +121,7 @@ Todo está en la pestaña **Juegos**, con tres apartados: Apuestas, Arcade y Ran
 Organizados en secciones, cada una en su ventana:
 - **Perfil** (todos): avatar, contraseña, elementos por página de las listas y cerrar sesión.
 - **Gallinero**: categorías de gasto, duración prevista de los sacos, vida útil por defecto del inmovilizado y ubicación.
-- **Gamificación**: hucha, horario y puntos de las apuestas, probabilidad del huevo de oro.
+- **Gamificación**: horario y puntos de las apuestas, probabilidad del huevo de oro, velocidad de Arcade y bot de las apuestas.
 - **Ventas**: rango de precios por docena, compradores y encargos.
 - **Administración**: alta de usuarios, cambio de nombre, avatar y rol, restablecer contraseñas, desactivar o borrar. Los administradores pueden **«entrar como»** otra persona o usar el **modo usuario** para ver la app sin los menús de administración.
 - **Copias de seguridad**: descargar una copia completa, copias automáticas diarias en el servidor (se conservan las N últimas) y **restaurar** desde una de ellas o desde un fichero. Antes de restaurar se comprueba que la copia es válida y se guarda lo que había, para poder deshacerlo.

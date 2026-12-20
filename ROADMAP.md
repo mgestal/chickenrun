@@ -23,11 +23,7 @@
 
 ## Siguiente
 
-### 1. Hucha sin revelar ingresos
-
-![estado](https://img.shields.io/badge/estado-descubrimiento-lightgrey) ![confianza](https://img.shields.io/badge/confianza-media-yellow)
-
-Evaluar con la familia otra forma de repartir la hucha ([I2](ISSUELOG.md#i2-la-hucha-deja-intuir-los-ingresos)).
+Nada previsto todavía.
 
 ## Más adelante
 

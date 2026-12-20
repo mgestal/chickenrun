@@ -465,19 +465,6 @@ function semana_estado(int $uid, array $usuarios): array
     ];
 }
 
-/** Añade a cada fila de una clasificación lo que le toca de la hucha: hucha_pct % de los ingresos del rango, según huevos. */
-function con_hucha(array $clas, string $desde, string $hasta): array
-{
-    $pct = (int) ajustes()['hucha_pct'];
-    $st = db()->prepare('SELECT COALESCE(SUM(total_cent), 0) FROM ventas WHERE fecha BETWEEN ? AND ?');
-    $st->execute([$desde, $hasta]);
-    $bote = intdiv((int) $st->fetchColumn() * $pct, 100);
-    $tot = array_sum(array_column($clas, 'huevos'));
-    foreach ($clas as &$f) $f['hucha_cent'] = $tot > 0 ? intdiv($bote * $f['huevos'], $tot) : 0;
-    unset($f);
-    return $clas;
-}
-
 function lunes_de(string $f): string
 {
     return date('Y-m-d', strtotime($f . ' -' . (((int) date('N', strtotime($f))) - 1) . ' days'));
@@ -763,17 +750,16 @@ function juego_estado(int $yoId = 0): array
         'personas' => $personas,
         'medallas' => MEDALLAS,
         'titulos' => $tit,
-        'hucha_pct' => (int) ajustes()['hucha_pct'],
         'adivina' => adivina_estado($yoId, $usuarios),
         'semanal' => semana_estado($yoId, $usuarios),
     ];
 }
 
-/** Un periodo del ranking: fechas y clasificación con hucha. */
+/** Un periodo del ranking: fechas y clasificación. */
 function periodo(array $usuarios, array $diario, string $desde, string $hasta): array
 {
     return ['desde' => $desde, 'hasta' => $hasta,
-            'clasificacion' => con_hucha(clasificacion($usuarios, $diario, $desde, $hasta), $desde, $hasta)];
+            'clasificacion' => clasificacion($usuarios, $diario, $desde, $hasta)];
 }
 
 /** Resumen de un mes (AAAA-MM) para la persona $yo: totales, protagonistas, su mes y, si es admin, el dinero. */
@@ -801,7 +787,7 @@ function resumen_mes(string $mes, array $yo): array
     $totalAnt = array_sum(array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR)));
     $diasMes = $desde > $hoy ? 0 : (int) ((strtotime($hastaEf) - strtotime($desde)) / 86400) + 1;
 
-    $clas = con_hucha(clasificacion($usuarios, $diario, $desde, $hasta), $desde, $hasta);
+    $clas = clasificacion($usuarios, $diario, $desde, $hasta);
 
     // Mejor racha dentro del mes
     $racha = null;
@@ -857,8 +843,7 @@ function resumen_mes(string $mes, array $yo): array
         'podio' => array_values(array_filter($clas, fn($f) => $f['puesto'] !== null && $f['puesto'] <= 3)),
         'racha' => $racha, 'madrugador' => $madrugador, 'oros' => $orosMes, 'adivino' => $adivino,
         'salidas' => ['vendidos' => $sal['vendidos'], 'regalados' => $sal['regalados'], 'autoconsumo' => $sal['autoconsumo'], 'descartados' => $sal['descartados']],
-        'hucha_pct' => (int) ajustes()['hucha_pct'],
-        'tu' => ['huevos' => $mia['huevos'] ?? 0, 'puesto' => $mia['puesto'] ?? null, 'hucha_cent' => $mia['hucha_cent'] ?? 0,
+        'tu' => ['huevos' => $mia['huevos'] ?? 0, 'puesto' => $mia['puesto'] ?? null,
                  'dias' => count($misDias), 'mejor_dia' => $miMejor, 'racha' => $miRacha, 'oros' => oros($desde, $hasta)[$yo['id']] ?? 0],
     ];
     if ($yo['admin']) {

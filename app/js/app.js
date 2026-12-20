@@ -2143,7 +2143,7 @@ async function abrirResumen(mes) {
         ${varPct !== null ? `<div class="pequeno ${varPct >= 0 ? 'positivo' : 'negativo'}">${varPct >= 0 ? '▲' : '▼'} ${Math.abs(varPct)} % respecto al mes anterior</div>` : ''}</div>
       ${item('📅', 'Días', `${r.dias_anotados} días con huevos · media de <b>${r.media.toLocaleString('es-ES')}</b> al día`)}
       ${item('🏅', 'Mejor día', r.mejor_dia && `${esc(fmtFechaCorta(r.mejor_dia.fecha))}: <b>${huevosTxt(r.mejor_dia.huevos)}</b>`)}
-      ${item('🏆', 'Podio', r.podio.length && r.podio.map((f) => `${med[f.puesto - 1]} ${p(f)} ${huevosTxt(f.huevos)}${r.hucha_pct && f.hucha_cent ? ` · 💰 ${euros(f.hucha_cent)}` : ''}`).join('<br>'))}
+      ${item('🏆', 'Podio', r.podio.length && r.podio.map((f) => `${med[f.puesto - 1]} ${p(f)} ${huevosTxt(f.huevos)}`).join('<br>'))}
       ${item('🔥', 'Racha más larga', r.racha && `${r.racha.personas.map(p).join(', ')}: <b>${r.racha.dias} días seguidos</b>`)}
       ${item('🐓', 'El más madrugador', r.madrugador && `${p(r.madrugador)} a las <b>${esc(r.madrugador.hora)}</b>`)}
       ${item('<span class="oro-ico">🥚</span>', 'Huevos de oro', r.oros.length && r.oros.map((o) => `${p(o)} ×${o.n}`).join(' · '))}
@@ -2155,8 +2155,7 @@ async function abrirResumen(mes) {
         ${t.huevos ? `<p>Recogiste <b>${huevosTxt(t.huevos)}</b> en ${t.dias} ${t.dias === 1 ? 'día' : 'días'}${t.puesto ? ` y quedaste <b>${t.puesto}.º</b>` : ''}.</p>
           ${t.mejor_dia ? `<p>Tu mejor día: ${esc(fmtFechaCorta(t.mejor_dia.fecha))} con ${huevosTxt(t.mejor_dia.huevos)}.</p>` : ''}
           ${t.racha >= 2 ? `<p>Tu mejor racha: ${t.racha} días seguidos 🔥</p>` : ''}
-          ${t.oros ? `<p>Huevos de oro: ${t.oros} ✨</p>` : ''}
-          ${r.hucha_pct && t.hucha_cent ? `<p>Tu hucha: <b>💰 ${euros(t.hucha_cent)}</b></p>` : ''}`
+          ${t.oros ? `<p>Huevos de oro: ${t.oros} ✨</p>` : ''}`
         : '<p>Este mes no apuntaste ninguna recogida. ¡El próximo será tuyo! 🐣</p>'}
       </div>
     </div>
@@ -2434,12 +2433,10 @@ async function vistaRanking(el) {
             <div class="barra puesta" style="width:${Math.round(f.huevos / max * 100)}%"></div>
             <div class="vitrina">${vitrina(personas.get(f.id))}</div>
           </div>
-          <div class="der"><span class="importe c-puesta">${huevosTxt(f.huevos)}</span><span class="sub">${docenas(f.huevos)}</span>
-            ${j.hucha_pct && f.hucha_cent ? `<span class="hucha" title="Lo que te toca de la hucha">💰 ${euros(f.hucha_cent)}</span>` : ''}</div>
+          <div class="der"><span class="importe c-puesta">${huevosTxt(f.huevos)}</span><span class="sub">${docenas(f.huevos)}</span></div>
         </li>`).join('')}
       </ul>
       <p class="pequeno suave">🔥 racha de días seguidos · 🏅 semanas ganadas · 🏆 meses ganados · <span class="oro-ico">🥚</span> huevos de oro. Solo cuentan los huevos apuntados por cada uno desde que hay usuarios.</p>
-      ${j.hucha_pct ? `<p class="pequeno suave">💰 <b>Hucha:</b> el ${j.hucha_pct} % de lo vendido ${cuando} se reparte según los huevos que ha recogido cada uno.</p>` : ''}
     </section>
     ${htmlAdivinos(j.adivina)}
     ${htmlSemanales(j.semanal)}
@@ -3333,7 +3330,7 @@ async function vistaInformes(el) {
 const SECCIONES_AJUSTES = {
   perfil: { emoji: '👤', titulo: 'Perfil', desc: 'Avatar, contraseña, listas y sesión', html: ventanaPerfil },
   gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos y ubicación', html: ventanaGallinero, admin: true },
-  juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Hucha, apuestas y huevo de oro', html: ventanaJuego, admin: true },
+  juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Apuestas, huevo de oro y Arcade', html: ventanaJuego, admin: true },
   ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, compradores y encargos', html: ventanaVentas, admin: true },
   admin: { emoji: '🛠️', titulo: 'Administración', desc: 'Usuarios: altas, contraseñas, roles y bajas; documentación del proyecto', html: ventanaAdmin, admin: true },
   copias: { emoji: '🛡️', titulo: 'Copias de seguridad', desc: 'Descargar, copias automáticas y restaurar', html: ventanaCopias, admin: true },
@@ -3651,15 +3648,6 @@ async function ventanaJuego() {
   const a = await cargarAjustes(true);
   return `
     <section class="seccion-ventana">
-      <h3>💰 Hucha</h3>
-      <form class="rejilla" data-form="juego">
-        <label>% de lo vendido que se reparte <input type="number" name="hucha" min="0" max="100" required value="${esc(a.hucha_pct)}"></label>
-        <p class="pequeno suave">Se reparte según los huevos que recoge cada uno y se ve en la clasificación del ranking. 0 = sin hucha.</p>
-        <button class="btn btn-primario" type="submit">Guardar</button>
-      </form>
-    </section>
-
-    <section class="seccion-ventana">
       <h3>🔮 Apuestas: ¿cuántos huevos habrá?</h3>
       <form class="rejilla" data-form="apuestas">
         <div class="rejilla-3">
@@ -3728,9 +3716,6 @@ async function enviarAjustes(form) {
   } else if (tipo === 'vida') {
     await api('categorias.php', { method: 'PUT', body: { id: Number(form.dataset.id), vida_anios: Number(form.vida.value) } });
     aviso('Vida útil guardada');
-  } else if (tipo === 'juego') {
-    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { hucha_pct: Number(form.hucha.value) } });
-    aviso('Ajustes del juego guardados');
   } else if (tipo === 'ubicacion') {
     const num = (x) => x.trim().replace(',', '.');
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { lat: num(form.lat.value), lon: num(form.lon.value) } });
