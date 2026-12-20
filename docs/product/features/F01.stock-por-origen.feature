@@ -1,0 +1,42 @@
+# Alcance del producto: [Brief](../product.brief.md#alcance)
+# Reglas: stock_lib.php (stock_simular, comprobar_origen). Camino sin Spec: no hay etiqueta de Spec.
+# Cada Escenario es parte del contrato de comportamiento.
+
+@F01
+Feature: Stock por origen y antigüedad
+  Como administrador
+  quiero que cada salida se lleve los huevos de su origen y de la antigüedad elegida
+  para saber qué huevos quedan, de quién son y lo frescos que están
+
+  @F01-S1
+  Scenario: Una venta se lleva por defecto los huevos propios más antiguos
+    Given hay 6 huevos propios del 1 de diciembre y 6 huevos propios del 10 de diciembre
+    When el administrador apunta una venta de 6 huevos con los valores por defecto
+    Then la venta sale con los 6 huevos del 1 de diciembre
+    And en el stock quedan los 6 huevos del 10 de diciembre
+
+  @F01-S2
+  Scenario: El autoconsumo se lleva por defecto los huevos más recientes
+    Given hay 6 huevos propios del 1 de diciembre y 6 huevos propios del 10 de diciembre
+    When una persona apunta un autoconsumo de 6 huevos con los valores por defecto
+    Then el autoconsumo sale con los 6 huevos del 10 de diciembre
+
+  @F01-S3
+  Scenario: Sin huevos bastantes de un origen y sin completar, la salida no se guarda
+    Given hay 4 huevos propios y 12 huevos recibidos en el stock
+    When el administrador apunta una venta de 6 huevos propios sin marcar «Completar»
+    Then la API responde con el código 409 y dice cuántos huevos propios hay
+    And la venta no se guarda
+
+  @F01-S4
+  Scenario: Con «Completar», la salida toma lo que falta del otro origen
+    Given hay 4 huevos propios y 12 huevos recibidos en el stock
+    When el administrador apunta una venta de 6 huevos propios y marca «Completar»
+    Then la venta sale con 4 huevos propios y 2 huevos recibidos
+
+  @F01-S5
+  Scenario: Los descartes restan stock pero no son ventas
+    Given hay 12 huevos propios en el stock
+    When el administrador apunta un descarte de 3 huevos pasados
+    Then el stock es de 9 huevos
+    And el balance cuenta 3 huevos descartados y 0 vendidos

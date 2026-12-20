@@ -3335,7 +3335,7 @@ const SECCIONES_AJUSTES = {
   gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos y ubicación', html: ventanaGallinero, admin: true },
   juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Hucha, apuestas y huevo de oro', html: ventanaJuego, admin: true },
   ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, compradores y encargos', html: ventanaVentas, admin: true },
-  admin: { emoji: '🛠️', titulo: 'Administración', desc: 'Usuarios: altas, contraseñas, roles y bajas', html: ventanaAdmin, admin: true },
+  admin: { emoji: '🛠️', titulo: 'Administración', desc: 'Usuarios: altas, contraseñas, roles y bajas; documentación del proyecto', html: ventanaAdmin, admin: true },
   copias: { emoji: '🛡️', titulo: 'Copias de seguridad', desc: 'Descargar, copias automáticas y restaurar', html: ventanaCopias, admin: true },
 };
 
@@ -3418,8 +3418,29 @@ async function ventanaAdmin() {
           ${u.activo ? `<button type="button" class="btn btn-peq" data-accion="entrar-como" data-id="${u.id}">${u.id === estado.id ? 'Modo usuario' : 'Entrar como'}</button>` : ''}
         </li>`).join('')}</ul>
       <p class="pequeno suave">Pulsa un usuario para cambiar su nombre, avatar o rol, restablecerle la contraseña o darlo de baja. «Entrar como» usa la app como esa persona; «Modo usuario», como tú pero sin menús de administrador.</p>
+    </section>
+    <section class="seccion-ventana">
+      <h3>📚 Documentación del proyecto</h3>
+      <ul class="docs-enlaces">${DOCS_PROYECTO.map(([ruta, nombre, desc]) => `
+        <li><a href="${DOCS_REPO}${ruta}" target="_blank" rel="noopener">${esc(nombre)}</a> <span class="pequeno suave">${esc(desc)}</span></li>`).join('')}</ul>
+      <p class="pequeno suave">Documentación del código y de cómo se cambia, con el método AIDD. Se abre en GitHub (hace falta conexión).</p>
     </section>`;
 }
+
+/** Documentos AIDD del repositorio público (Ajustes → Administración). */
+const DOCS_REPO = 'https://github.com/mgestal/chickenrun/';   // + blob/main/<fichero> o tree/main/<carpeta>
+const DOCS_PROYECTO = [
+  ['blob/main/README.md', 'README', 'qué hace la app, instalación y uso'],
+  ['blob/main/docs/product/product.brief.md', 'Brief', 'usuarios, problema y alcance del producto'],
+  ['blob/main/docs/product/glossary.md', 'Glosario', 'términos del gallinero, el dinero y el juego'],
+  ['tree/main/docs/product/features', 'Features', 'escenarios de comportamiento (stock, coste, Arcade)'],
+  ['blob/main/docs/programming/programming.blueprint.md', 'Blueprint', 'tecnología, arquitectura, requisitos y despliegue'],
+  ['blob/main/docs/process/process.playbook.md', 'Playbook', 'cómo se hace, verifica y publica un cambio'],
+  ['blob/main/AGENTS.md', 'AGENTS.md', 'instrucciones para agentes de IA'],
+  ['blob/main/ROADMAP.md', 'Roadmap', 'objetivos previstos'],
+  ['blob/main/ISSUELOG.md', 'Problemas abiertos', 'registro de problemas'],
+  ['blob/main/CHANGELOG.md', 'Changelog', 'cambios de cada versión'],
+];
 
 /** Alta o edición de un usuario (Ajustes → Administración). */
 function dialogoUsuario(u = null) {

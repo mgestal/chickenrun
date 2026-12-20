@@ -1,0 +1,467 @@
+# Chicken Run — Changelog
+
+> Cambios que ven los usuarios, de la versión más nueva a la más antigua. La versión N es la de la caché `ponedero-vN`.
+
+## Sin publicar
+
+- Nada todavía.
+
+## v125 - 2026-12-20
+
+### Añadido
+
+- Ajustes → Administración: enlaces a la documentación del proyecto (AIDD) en GitHub.
+
+## v124 - 2026-12-20
+
+### Cambiado
+
+- Informes: gráfica de puestas por gallina con temperatura y luz superpuestas (tres escalas), al final y con correlación de 12 meses.
+
+### Corregido
+
+- Arcade: en Guarda el gallinero, el zorro y la gallina ya no tiemblan al salir.
+
+## v123 - 2026-12-20
+
+### Añadido
+
+- Arcade: 5 juegos nuevos (2 por fila, descripción plegable); Informes: explicaciones del coste plegadas y gráfica de puestas con temperatura y luz.
+
+## v122 - 2026-12-17
+
+### Cambiado
+
+- Acumulado del año: punto de equilibrio previsto con los últimos 30 días y, hasta el día 20, también con el mes en curso.
+
+## v121 - 2026-12-17
+
+### Quitado
+
+- Balance: quitada la comprobación del stock (inicio + entradas − salidas = final).
+
+## v120 - 2026-12-17
+
+### Cambiado
+
+- Informes en el móvil: las tablas de frescura, compradores y autoconsumo caben sin desplazar a lo ancho.
+
+## v119 - 2026-12-17
+
+### Añadido
+
+- Arcade: Carrera de la gallina con récords y medalla 🏁, velocidad de los juegos en Ajustes → Gamificación; más espacio en Almacén → Inmovilizado.
+
+## v118 - 2026-12-17
+
+### Añadido
+
+- Pestaña Juegos (Apuestas · Arcade · Ranking) y minijuego Atrapa huevos con récords y medalla 🕹️.
+
+## v117 - 2026-12-17
+
+### Añadido
+
+- Almacén → Inmovilizado: columna con la amortización mensual de cada elemento.
+
+## v116 - 2026-12-17
+
+### Añadido
+
+- Sacos pasa a Almacén, con una pestaña Inmovilizado: cada elemento con lo amortizado y lo pendiente.
+
+## v115 - 2026-12-17
+
+### Cambiado
+
+- Acumulado del año: la línea de caja sin el inmovilizado, que se explica en el texto con su amortización.
+
+## v114 - 2026-12-17
+
+### Cambiado
+
+- Calendario: ‹ › solo entre la primera y la última puesta registradas.
+
+## v113 - 2026-12-17
+
+### Corregido
+
+- Gastos: el desplegable de categorías ocultaba las opciones (atributo data-amortiza compartido).
+
+## v112 - 2026-12-17
+
+### Añadido
+
+- Inmovilizado: amortización lineal por días con vida útil por gasto, baja anticipada, almacén y coste por docena con interruptor «Sin amortización».
+
+## v111 - 2026-12-17
+
+### Cambiado
+
+- Informes, acumulado del año: interruptor «Solo huevos propios».
+
+## v110 - 2026-12-17
+
+### Cambiado
+
+- Informes, balance: bloque Almacén con el valor de lo sin consumir al inicio y al final.
+
+## v109 - 2026-12-17
+
+### Cambiado
+
+- Informes, balance: stock al inicio y al final del periodo, con comprobación.
+
+## v108 - 2026-12-17
+
+### Cambiado
+
+- Informes, costes autoconsumo: solo con ingresos propios, más «Solo autoconsumo» y «Con los recibidos».
+
+## v107 - 2026-12-17
+
+### Cambiado
+
+- Informes, balance: interruptor «Solo huevos propios».
+
+## v106 - 2026-12-17
+
+### Cambiado
+
+- Informes, coste por docena: docenas para no perder sin redondear, texto sin ambigüedad y «Costes cubiertos» con beneficio.
+
+## v105 - 2026-12-15
+
+### Quitado
+
+- Informes, autoconsumo: sin columna «Más viejo»; el más viejo del periodo bajo la tabla.
+
+## v104 - 2026-12-15
+
+### Cambiado
+
+- Informes, autoconsumo: observaciones en una columna junto a la fecha.
+
+## v103 - 2026-12-15
+
+### Cambiado
+
+- Informes, autoconsumo: «Más viejo» solo en el total.
+
+## v102 - 2026-12-15
+
+### Cambiado
+
+- Gallinas: «Docena cada» con el tiempo medio en juntar una docena.
+
+## v101 - 2026-12-15
+
+### Cambiado
+
+- Informes: autoconsumo con una fila por salida, chips de frescura y total del periodo.
+
+## v100 - 2026-12-15
+
+### Cambiado
+
+- Previsión de encargos: solo descuenta el autoconsumo.
+
+## v99 - 2026-12-15
+
+### Cambiado
+
+- Encargos: «Ver todos los encargos», ventana paginada con pendientes y entregados.
+
+## v98 - 2026-12-15
+
+### Cambiado
+
+- Previsión de encargos con las puestas propias de 2 semanas: solo este, con los anteriores y descontando salidas.
+
+## v97 - 2026-12-14
+
+### Cambiado
+
+- Informes, frescura de lo entregado: edad media y rango con el color de su grado.
+
+## v96 - 2026-12-14
+
+### Cambiado
+
+- Informes, frescura de lo entregado: entregas y % de propios por comprador; cabeceras abreviadas en móvil.
+
+## v95 - 2026-12-14
+
+### Cambiado
+
+- Informes, frescura de lo entregado: columna Rango por comprador y chip del más viejo alineado a la derecha.
+
+## v94 - 2026-12-14
+
+### Añadido
+
+- Copia externa: tokens de servicio en Ajustes → Copias y descarga sin sesión con copia_remota.php.
+
+## v93 - 2026-12-14
+
+### Añadido
+
+- Apuesta semanal: se apuesta el sábado y el domingo hasta las 22:00.
+
+## v92 - 2026-12-14
+
+### Añadido
+
+- Apuesta semanal con medalla Profeta semanal; Acumulado: punto de equilibrio previsto.
+
+## v91 - 2026-12-14
+
+### Añadido
+
+- Diario: cierre automático de cada mes con huevos por persona, ventas, ingresos y gastos.
+
+## v90 - 2026-12-14
+
+### Añadido
+
+- Informes: banner y periodo en la cabecera de cada página al imprimir/PDF; botones de exportar junto a los atajos de fechas.
+
+## v89 - 2026-12-14
+
+### Añadido
+
+- Informes: acumulado del año (ingresos frente a coste, por años), exportar movimientos a CSV e imprimir/PDF; Encargos: previsión de cuándo habrá huevos.
+
+## v88 - 2026-12-14
+
+### Cambiado
+
+- Salidas: barras de propios/recibidos con margen a los lados.
+
+## v87 - 2026-12-14
+
+### Cambiado
+
+- Salidas: porcentajes de propios/recibidos dentro de las barras.
+
+## v86 - 2026-12-14
+
+### Cambiado
+
+- Salidas: barra de propios/recibidos de las ventas en euros.
+
+## v85 - 2026-12-14
+
+### Cambiado
+
+- Salidas: encargos más compactos y tarjeta de reparto propios/recibidos de ventas, regalos y autoconsumo.
+
+## v84 - 2026-12-14
+
+### Cambiado
+
+- Calendario: franja inferior con la temperatura mínima de cada día.
+
+## v83 - 2026-12-14
+
+### Cambiado
+
+- Calendario: el tiempo como mapa de calor en cada día y sus datos al mantener el dedo o el ratón.
+
+## v82 - 2026-12-14
+
+### Cambiado
+
+- Informes: la frescura del autoconsumo pasa a su tabla (edad media y más viejo por persona).
+
+## v81 - 2026-12-14
+
+### Cambiado
+
+- Informes: medias comparadas con el periodo anterior completo (con su cifra y mejor/peor) y totales con el mismo tramo; Salidas: edad media de los huevos.
+
+## v80 - 2026-12-14
+
+### Cambiado
+
+- Informes: comparación con el periodo anterior, docenas mínimas a vender, regalado valorado, frescura de lo entregado, frecuencia y precio medio por comprador y tabla de autoconsumo.
+
+## v79 - 2026-12-14
+
+### Cambiado
+
+- Salidas: frescura de los huevos al salir (chip en el listado y días de los huevos en la ventana).
+
+## v78 - 2026-12-14
+
+### Cambiado
+
+- Salidas: desglose del total del listado entre huevos propios y recibidos.
+
+## v77 - 2026-12-14
+
+### Cambiado
+
+- Ranking: flechas ‹ › para ver la clasificación de semanas, meses y años anteriores.
+
+## v76 - 2026-12-14
+
+### Añadido
+
+- Ranking: medalla «Huevo centenario» para quien recoge el huevo 100, 200, 300… del gallinero.
+
+## v75 - 2026-12-13
+
+### Cambiado
+
+- Salidas: «Gratis (regalo)» como primera opción del precio, también desde + Salida y al editar.
+
+## v74 - 2026-12-13
+
+### Cambiado
+
+- Informes: balance de dinero en dos cajas (caja y según consumo) con resumen arriba y signos coherentes.
+
+## v73 - 2026-12-13
+
+### Añadido
+
+- Curiosidades: 15 nuevas revisadas (87 en total).
+
+## v72 - 2026-12-13
+
+### Cambiado
+
+- Inicio: caja «Ventas del mes» para administradores (propios + recibidos) en lugar de «Esta semana».
+
+## v71 - 2026-12-12
+
+### Añadido
+
+- Curiosidad del día en Inicio, debajo de los encargos.
+
+## v70 - 2026-12-12
+
+### Añadido
+
+- Curiosidad del día sobre gallinas y huevos, en Inicio y en la ventana de la apuesta.
+
+## v69 - 2026-12-12
+
+### Añadido
+
+- Gallina-bot (Gallinator) en las apuestas, con nombre editable y duelo familia contra el bot.
+
+## v68 - 2026-12-12
+
+### Añadido
+
+- Descartes de huevos (también desde las hueveras y en el diario) y calendario con mínima en azul, máxima en rojo y luz en horas y minutos.
+
+## v67 - 2026-12-12
+
+### Añadido
+
+- Censo de gallinas con tasa de puesta, frescura del stock en las hueveras y diario del gallinero.
+
+## Sin número de versión - 2026-12-11
+
+### Cambiado
+
+- Informes: título «Coste huevos propios por docena».
+
+## v66 - 2026-12-11
+
+### Cambiado
+
+- Balance según consumo y gastos de sacos por categoría.
+
+## v65 - 2026-12-11
+
+### Cambiado
+
+- Balance: gasto en sacos comprados y aún sin consumir.
+
+## v64 - 2026-12-11
+
+### Cambiado
+
+- Stock: hueveras de recibidos por día de recepción, más pequeñas y de dos en dos.
+
+## v63 - 2026-12-11
+
+### Cambiado
+
+- Informes por origen de los huevos, filtro de tipos en el listado de Salidas, Inicio sin salidas y gráficas sin «Ver datos».
+
+## Sin número de versión - 2026-12-10
+
+### Cambiado
+
+- Salidas con antigüedad y origen de los huevos; stock separado por origen con hueveras azules para los recibidos.
+
+## Sin número de versión - 2026-12-08
+
+### Cambiado
+
+- Stock: hueveras con 12 huevos y cartón lleno por filas con fechas.
+
+## v60 - 2026-12-08
+
+### Añadido
+
+- Vista gráfica del stock en hueveras; créditos del easter egg.
+
+## Sin número de versión - 2026-12-07
+
+### Cambiado
+
+- Casilla Gratis solo en los regalos; tipo Regalo en el calendario.
+
+## Sin número de versión - 2026-12-07
+
+### Cambiado
+
+- Observaciones en las salidas; sin precio en regalos y autoconsumo.
+
+## Sin número de versión - 2026-12-07
+
+### Cambiado
+
+- Autoconsumo para todos: botón «Para casa» en Inicio, tipo en el calendario y corregir o borrar lo propio.
+
+## Sin número de versión - 2026-12-07
+
+### Cambiado
+
+- Inicio: el botón «+ Venta» pasa a «+ Salida».
+
+## Sin número de versión - 2026-12-06
+
+### Cambiado
+
+- Detalles de la interfaz.
+
+## Sin número de versión - 2026-12-06
+
+### Cambiado
+
+- Ventas pasa a ser Salidas: botones de regalo y autoconsumo, gráfica en docenas con tres barras.
+
+## Sin número de versión - 2026-12-06
+
+### Añadido
+
+- Acceso directo «Añadir autoconsumo»: apuntar los huevos que se quedan en casa.
+
+## Sin número de versión - 2026-12-05
+
+### Cambiado
+
+- Menos carga en el servidor: esquema versionado, límite de peticiones y caché ante errores 5xx.
+
+## Sin número de versión - 2026-12-05
+
+### Añadido
+
+- Chicken Run: app para gestionar un gallinero familiar.

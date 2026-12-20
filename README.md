@@ -1,5 +1,7 @@
 # 🐔 Chicken Run
 
+> Chicken Run ayuda a una familia a llevar su gallinero: huevos, ventas, gastos y coste por docena, con un juego para que todos apunten.
+
 **Chicken Run** es una aplicación web para llevar un gallinero familiar: cuántos huevos se recogen cada día, a quién se venden o se regalan, cuánto cuesta el pienso y si las gallinas salen a cuenta. Además convierte la tarea de recoger huevos en un juego para toda la familia, con ranking, medallas, rachas y apuestas.
 
 Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el móvil como una app** (PWA). No necesita base de datos externa: todo se guarda en un único fichero SQLite, así que funciona en casi cualquier hosting con PHP, incluidos los gratuitos.
@@ -12,10 +14,33 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 
 > Las capturas usan datos inventados de una familia de ejemplo.
 
+Estado: en uso diario por una familia desde noviembre de 2026. La versión actual está en el [changelog](CHANGELOG.md).
+
+## Empezar
+
+1. Instala PHP 8.1 o superior con la extensión `pdo_sqlite`.
+2. Crea el primer administrador: `cd app && php tools/crear_usuario.php`.
+3. Arranca desde la raíz del proyecto: `php -S 127.0.0.1:8099`.
+4. Abre `http://127.0.0.1:8099/app/` y comprueba que sale la pantalla de inicio de sesión.
+
+Para instalarla en un hosting, sigue [Instalación](#instalación).
+
+## Documentos del proyecto
+
+- Lee el [Brief](docs/product/product.brief.md) para conocer el alcance del producto.
+- Consulta el [Blueprint](docs/programming/programming.blueprint.md) para el diseño técnico.
+- Sigue el [Playbook](docs/process/process.playbook.md) para hacer un cambio.
+- Lee [AGENTS.md](AGENTS.md) para las instrucciones de los agentes.
+
+> [!TIP]
+> Los objetivos previstos están en el [Roadmap](ROADMAP.md) y los problemas abiertos en el [registro de problemas](ISSUELOG.md).
+
 ---
 
 ## Índice
 
+- [Empezar](#empezar)
+- [Documentos del proyecto](#documentos-del-proyecto)
 - [Qué hace](#qué-hace)
 - [Capturas](#capturas)
 - [Tecnología](#tecnología)

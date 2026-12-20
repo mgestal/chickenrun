@@ -1024,3 +1024,8 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .clima-rel { margin: .2rem 0 .4rem; padding-left: 1.2rem; }
 .clima-rel li { margin: .15rem 0; }
 .grafico-clima + .g-leyenda { flex-wrap: wrap; margin-left: 0; gap: .3rem .9rem; }
+
+/* Ajustes → Administración: documentación del proyecto */
+.docs-enlaces { list-style: none; padding: 0; margin: .3rem 0 .5rem; }
+.docs-enlaces li { padding: .3rem 0; border-bottom: 1px solid var(--borde, #eee); }
+.docs-enlaces a { font-weight: 600; margin-right: .3rem; }

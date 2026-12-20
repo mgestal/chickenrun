@@ -1,0 +1,20 @@
+Notas de sesión
+===============
+Cómo usarlas: process.playbook.md (sección Registros de sesión).
+
+NEXT
+----
+- Revisar con el propietario el ROADMAP y el ISSUELOG propuestos al documentar con AIDD.
+
+BLOCK
+-----
+- Ninguno.
+
+LAST
+----
+- 2026-12-20: documentación AIDD (README fusionado, AGENTS, Brief, glosario, Features F01-F03, Blueprint, Playbook, ROADMAP, ISSUELOG, CHANGELOG) y enlaces en Ajustes → Administración (v125).
+- 2026-12-20: Informes, gráfica de puestas por gallina con temperatura y luz; Arcade, el gallinero ya no tiembla (v124).
+
+QUESTION
+--------
+- ¿Se arregla el límite de inicio de sesión por IP (I1) o se acepta como está?

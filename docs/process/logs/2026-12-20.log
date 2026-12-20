@@ -1,0 +1,6 @@
+10:00 WARN  Publicada v123: Arcade con 5 juegos nuevos; Informes con explicaciones del coste plegadas y gráfica de puestas, temperatura y luz.
+10:00 INFO  Verificado v123: php -l y node --check sin errores; partidas de los 5 juegos sin errores en Chromium sin interfaz; API de Arcade con récord, medalla y rechazo de puntuaciones imposibles en la copia aislada.
+12:00 WARN  Publicada v124: gráfica de puestas por gallina con tres escalas, al final de Informes y con correlación de 12 meses; el gallinero de Arcade ya no tiembla.
+12:00 INFO  Verificado v124: informes.php?tipo=clima con huevos y gallinas por día; tabla de correlación sin desplazamiento a 360 y 390 px; periodo «Todo» sin errores.
+13:00 INFO  Documentación AIDD: README fusionado, AGENTS.md, Brief, glosario, Features F01-F03, Blueprint, Playbook, flujo de trabajo, ROADMAP, ISSUELOG, CHANGELOG y notas de sesión.
+13:00 INFO  Ajustes → Administración: enlaces a la documentación en GitHub (v125).
