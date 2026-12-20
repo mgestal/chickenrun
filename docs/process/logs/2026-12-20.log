@@ -10,3 +10,5 @@
 19:10 INFO  I2 cerrado: hucha eliminada a petición del propietario (con_hucha, hucha_pct, ranking, resumen del mes y Ajustes → Gamificación); el esquema 12 borra el ajuste guardado.
 19:10 INFO  Verificado v127: juego.php (estado, periodo y resumen) sin datos de hucha; PUT ajustes con hucha_pct rechazado y con oro_prob aceptado; ranking y ventana de Gamificación sin hucha en Chromium; php -l y node --check sin errores.
 19:15 WARN  Publicada v127: sin hucha.
+19:45 INFO  Verificado v128: Ajustes muestra 📚 Documentación como sección propia (solo administradores) y Administración ya solo tiene usuarios; capturas en Chromium a 1100 y 400 px; node --check sin errores.
+19:45 WARN  Publicada v128: la documentación pasa a su propia sección de Ajustes.

@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v128 - 2026-12-20
+
+### Cambiado
+
+- Ajustes: la documentación del proyecto tiene su propia sección, 📚 Documentación. Antes estaba dentro de Administración.
+
 ## v127 - 2026-12-20
 
 ### Quitado
