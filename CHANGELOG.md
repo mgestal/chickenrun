@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v133 - 2026-12-21
+
+### Añadido
+
+- Arcade: 🚜 Tractor a la feria, un juego de conducción visto desde arriba. La gallina esquiva coches, ovejas y barro, y coge sacos de pienso y gasolina. Se juega con un joystick analógico (girar, acelerar y frenar), las flechas o arrastrando el dedo. Medalla única 🚜 Tractorista.
+
 ## v132 - 2026-12-21
 
 ### Cambiado

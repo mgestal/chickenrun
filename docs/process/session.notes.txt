@@ -13,6 +13,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-21: Arcade, Tractor a la feria con joystick analógico (v133).
 - 2026-12-21: Tirachinas con sonido, niveles infinitos y aplastamiento (v132).
 - 2026-12-21: Arcade, Tirachinas del corral con Matter.js local (v131).
 - 2026-12-21: Arcade, Invasores del corral y Duelo al amanecer; apuestas cerradas con la primera recogida del día (v130).

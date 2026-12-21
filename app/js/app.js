@@ -1726,6 +1726,12 @@ const ARCADE = {
     bien: 1000,
     apaisado: true,   // ventana ancha (dialog.arcade.apaisado)
   },
+  tractor: {
+    titulo: '🚜 Tractor a la feria',
+    texto: 'La gallina lleva su tractor por la carretera hacia la feria. Con el joystick, a los lados giras, arriba aceleras y abajo frenas (también con las flechas o arrastrando el dedo por la carretera). Esquiva los coches (algunos cambian de carril) y las ovejas que cruzan; en el barro se resbala. Cada metro es un punto y cada saco de pienso suma 25 m; coge bidones para no quedarte sin gasolina. 3 vidas; sin gasolina se acaba.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'saco' : 'sacos'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 1500,
+  },
 };
 
 /** Arcade: minijuegos, dos por fila. Cada uno con tu récord, el botón de jugar, la descripción plegada y la clasificación (de siempre y de la semana). */
@@ -1769,7 +1775,7 @@ async function cargarArcade(juego) {
     document.head.appendChild(s);
   });
   if (!window.Arcade?.atrapa) await cargar('arcade.js');
-  if (!window.Arcade?.tirachinas) await cargar('arcade-granja.js');
+  if (!window.Arcade?.tractor) await cargar('arcade-granja.js');
   if (juego === 'tirachinas' && !window.Matter) await cargar('matter.min.js');   // motor de física, solo para este
 }
 

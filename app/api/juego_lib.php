@@ -31,6 +31,7 @@ const MEDALLAS = [
     'invasores'     => ['emoji' => '🛡️', 'nombre' => 'Defensora del corral', 'texto' => 'Ten la mejor puntuación de Invasores del corral (Juegos → Arcade)', 'unica' => true],
     'duelo'         => ['emoji' => '🤠', 'nombre' => 'Pistolera más rápida', 'texto' => 'Ten la mejor puntuación de Duelo al amanecer (Juegos → Arcade)', 'unica' => true],
     'tirachinas'    => ['emoji' => '🪵', 'nombre' => 'Tiradora certera',   'texto' => 'Ten la mejor puntuación de Tirachinas del corral (Juegos → Arcade)', 'unica' => true],
+    'tractor'       => ['emoji' => '🚜', 'nombre' => 'Tractorista',        'texto' => 'Ten la mejor puntuación de Tractor a la feria (Juegos → Arcade)', 'unica' => true],
 ];
 
 // Minijuegos de Juegos → Arcade (arcade.php). El mejor récord de cada juego da su medalla única
@@ -38,10 +39,10 @@ const MEDALLAS = [
 const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos', 'carrera' => 'Carrera de la gallina',
     'gallinero' => 'Guarda el gallinero', 'picotea' => 'Picotea', 'pollitos' => 'Pollitos en fila',
     'bomba' => 'Huevo bomba', 'vuela' => 'Vuela, pollito', 'invasores' => 'Invasores del corral', 'duelo' => 'Duelo al amanecer',
-    'tirachinas' => 'Tirachinas del corral'];
+    'tirachinas' => 'Tirachinas del corral', 'tractor' => 'Tractor a la feria'];
 const ARCADE_MEDALLAS = ['atrapa' => 'arcade', 'carrera' => 'carrera', 'gallinero' => 'zorros',
     'picotea' => 'picotea', 'pollitos' => 'pollitos', 'bomba' => 'bomba', 'vuela' => 'vuela', 'invasores' => 'invasores', 'duelo' => 'duelo',
-    'tirachinas' => 'tirachinas'];
+    'tirachinas' => 'tirachinas', 'tractor' => 'tractor'];
 
 const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no madrugar
 // Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):

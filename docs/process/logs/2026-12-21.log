@@ -11,3 +11,6 @@
 18:40 INFO  Tirachinas actualizado desde la nueva versión del artefacto: efectos de sonido con Web Audio (comparten el silencio con el Duelo; botón 🔊 en el canvas), niveles infinitos generados con semilla fija y daño por aplastamiento. Ya no hay vueltas.
 18:40 INFO  Verificado v132: node --check sin errores; en una copia aislada, partidas en Chromium a 820 × 380 desde los niveles 1, 6, 10, 15 y 31: sin excepciones, torres de 3 pisos visibles y la cola de 7 gallinas cabe.
 18:40 WARN  Publicada v132.
+19:30 INFO  Arcade: Tractor a la feria, traído de un artefacto del propietario. Mando nuevo 'analogico' (joystick que da [x, y] de −1 a 1); teclado combinado propio; arrastre con def.mover. Medalla 🚜.
+19:30 INFO  Verificado v133: php -l y node --check sin errores; en una copia aislada, partida completa en Chromium a 400 × 820 con teclado (guardada y con medalla) y prueba del joystick analógico (gira y acelera).
+19:30 WARN  Publicada v133.

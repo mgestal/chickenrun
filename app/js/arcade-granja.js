@@ -1,10 +1,11 @@
-// Juegos → Arcade: ocho minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
+// Juegos → Arcade: nueve minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
 // junto a js/arcade.js (cargarArcade() en app.js) y los añade a window.Arcade con la misma interfaz:
 //   window.Arcade.<juego>(canvas, {record, velocidad}) → {fin: Promise<{puntos, huevos, segundos} | null>, parar()}
 //   gallinero: Guarda el gallinero (tocar zorros) · picotea: Picotea (laberinto) · pollitos: Pollitos en fila
 //   (serpiente) · bomba: Huevo bomba (huevos que explotan) · vuela: Vuela, pollito (aletear entre vallas) ·
 //   invasores: Invasores del corral (disparar huevos a los zorros) · duelo: Duelo al amanecer (reflejos, con sonido) ·
-//   tirachinas: Tirachinas del corral (física con js/matter.min.js, que cargarArcade() carga solo para este juego).
+//   tirachinas: Tirachinas del corral (física con js/matter.min.js, que cargarArcade() carga solo para este juego) ·
+//   tractor: Tractor a la feria (conducción con joystick analógico).
 // Arrastrar: def.tocar al pulsar, def.mover mientras se arrastra y def.levantar al soltar.
 // Los que se mueven con el dedo añaden debajo del canvas un mando (joystick y, en Huevo bomba, botones):
 // `.arcade-mando` dentro del diálogo, que se quita al parar o al empezar otra partida.
@@ -57,7 +58,7 @@
 
   // ---------------------------------------------------------------- Mando táctil (joystick y botones)
   /**
-   * tipo: 'joy' (joystick), 'bomba' (joystick, 🥚 Huevo y 💥 Boom), 'disparo' (joystick y 🥚 Disparar, que se puede
+   * tipo: 'joy' (joystick de 4 direcciones), 'analogico' (joystick que da [x, y, true] de −1 a 1), 'bomba' (joystick, 🥚 Huevo y 💥 Boom), 'disparo' (joystick y 🥚 Disparar, que se puede
    * mantener) o 'duelo' (un botón ancho ¡Disparar! y 🔊). alBoton(b) al pulsar un botón y alSoltar(b) al soltarlo.
    */
   function crearMando(tipo, alDir, alBoton, alSoltar = () => {}) {
@@ -92,7 +93,10 @@
       const R = r.width / 2 - 26, m = Math.hypot(dx, dy);
       if (m > R) { dx *= R / m; dy *= R / m; }
       bola.style.transform = `translate(${dx}px, ${dy}px)`;
-      fijar(m < 12 ? null : Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
+      if (tipo === 'analogico') {   // [x, y, true] de −1 a 1, con zona muerta
+        const x = Math.abs(dx) < 6 ? 0 : dx / R, y = Math.abs(dy) < 10 ? 0 : dy / R;
+        fijar(x || y ? [x, y, true] : null);
+      } else fijar(m < 12 ? null : Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
     };
     const acabar = (ev) => {
       if (ev.pointerId !== id) return;
@@ -2052,5 +2056,225 @@
     });
   }
 
-  window.Arcade = Object.assign(window.Arcade || {}, { gallinero, picotea, pollitos, bomba, vuela, invasores, duelo, tirachinas });
+
+  // ---------------------------------------------------------------- Tractor a la feria
+  // Conducción vista desde arriba: la gallina lleva el tractor por una carretera de cuatro carriles esquivando coches
+  // (algunos cambian de carril), ovejas que cruzan y charcos de barro (resbala); los sacos de pienso dan 25 m y los
+  // bidones, gasolina. Joystick analógico (a los lados gira, arriba acelera, abajo frena), flechas o arrastrar el dedo.
+  // Puntos = metros. 3 vidas; sin gasolina se acaba.
+  function tractor(canvas, op) {
+    const VW = 360, RL = 60, RR = 300;
+    let VH = 560, esc = 1, t = 0, tr, cosas = [], deco = [], parts = [], dist = 0, scroll = 0, gasolina = 100;
+    let est = 'listo', pausa = 0, jx = 0, jy = 0, kx = 0, ky = 0, genT = 1, itemT = 2, decoT = 0, sacos = 0, G;
+    let dedo = null;   // arrastre por la carretera: x anterior del dedo
+    const teclas = {};
+    const MAPA = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
+    const kAct = () => { kx = (teclas.r || 0) - (teclas.l || 0); ky = (teclas.d || 0) - (teclas.u || 0); };
+    const kd = (ev) => { const k = MAPA[ev.code]; if (k) { teclas[k] = 1; kAct(); } };
+    const ku = (ev) => { const k = MAPA[ev.code]; if (k) { teclas[k] = 0; kAct(); } };
+    window.addEventListener('keydown', kd);
+    window.addEventListener('keyup', ku);
+
+    function nuevaDeco(y) {
+      const izq = Math.random() < 0.5;
+      deco.push({ x: izq ? 8 + Math.random() * 40 : RR + 12 + Math.random() * 40, y, k: Math.random() < 0.6 ? 'arbol' : Math.random() < 0.5 ? 'mata' : 'flor' });
+    }
+    const base = () => Math.min(470, 230 + dist / 40);
+    function generar() {
+      const nivel = Math.min(1, dist / 6000), r = Math.random();
+      if (r < 0.62) {
+        const x = RL + 30 + Math.floor(Math.random() * 4) * 60;
+        if (cosas.some((o) => o.k === 'coche' && Math.abs(o.x - x) < 40 && o.y < 60)) return;
+        cosas.push({ k: 'coche', x, y: -60, w: 30, h: 52, v: 90 + Math.random() * 90, col: ['#3A86C8', '#E8B820', '#5E9F4A', '#8E5BB5', '#E8792F'][Math.floor(Math.random() * 5)],
+          cambia: Math.random() < 0.15 + nivel * 0.3 ? (Math.random() < 0.5 ? -1 : 1) : 0, tx: x });
+      } else if (r < 0.8) {
+        const izq = Math.random() < 0.5;
+        cosas.push({ k: 'oveja', x: izq ? RL - 10 : RR + 10, y: -30, w: 30, h: 22, vx: (izq ? 1 : -1) * (40 + Math.random() * 40), v: 0 });
+      } else cosas.push({ k: 'barro', x: RL + 40 + Math.random() * (RR - RL - 80), y: -40, w: 54, h: 34, v: 0 });
+    }
+    function objeto() {
+      const k = gasolina < 55 && Math.random() < 0.6 ? 'bidon' : Math.random() < 0.25 ? 'bidon' : 'saco';
+      cosas.push({ k, x: RL + 24 + Math.random() * (RR - RL - 48), y: -30, w: 24, h: 24, v: 0 });
+    }
+    function chispas(x, y, col, n = 10) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 40 + Math.random() * 120; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0.6, col }); } }
+    const toca = (o) => Math.abs(o.x - tr.x) < (o.w + 26) / 2 - 4 && Math.abs(o.y - tr.y) < (o.h + 44) / 2 - 6;
+    function choque(o) {
+      G.vidas--;
+      tr.muerto = 1; est = 'choque'; pausa = 1.5; tr.vel *= 0.2;
+      chispas(tr.x, tr.y, '#FFFFFF', 14); chispas(tr.x, tr.y, '#C8402A', 10);
+      if (o.k === 'oveja') o.vx *= -3;
+      if (G.vidas > 0) G.decir(o.k === 'oveja' ? '¡Beee!' : '¡Choque!', 1.2);
+      vibrar(180);
+    }
+
+    function rTractor(ctx) {
+      if (tr.inv > 0 && Math.sin(t * 25) > 0.3) return;
+      ctx.save(); ctx.translate(tr.x, tr.y);
+      ctx.rotate(Math.max(-0.35, Math.min(0.35, tr.vx / 700)) + (tr.muerto ? Math.sin(t * 30) * 0.2 : 0));
+      ctx.lineWidth = 2; ctx.strokeStyle = '#2A1C10';
+      ctx.fillStyle = '#2A2A2A'; rr(ctx, -24, 4, 12, 26, 4); ctx.fill(); rr(ctx, 12, 4, 12, 26, 4); ctx.fill();
+      rr(ctx, -19, -24, 8, 14, 3); ctx.fill(); rr(ctx, 11, -24, 8, 14, 3); ctx.fill();
+      ctx.fillStyle = '#555';
+      for (let i = 0; i < 4; i++) { const yy = 6 + ((i * 7 + scroll * 0.6) % 26); ctx.fillRect(-24, yy, 12, 2); ctx.fillRect(12, yy, 12, 2); }
+      ctx.fillStyle = '#C8402A'; rr(ctx, -11, -28, 22, 30, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#A33A1A'; rr(ctx, -8, -26, 16, 6, 2); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.fillRect(4, -22, 4, 8);
+      ctx.fillStyle = '#E8B820'; rr(ctx, -13, 0, 26, 26, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 12, 9, 0, TAU); ctx.fill(); ctx.stroke();   // la gallina
+      ctx.fillStyle = '#D8402A'; ctx.beginPath(); ctx.arc(-2, 6, 3, 0, TAU); ctx.arc(2, 5, 3, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#F2A23A'; ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(3, 4); ctx.lineTo(0, -1); ctx.fill();
+      ctx.restore();
+    }
+    function rCoche(ctx, o) {
+      ctx.save(); ctx.translate(o.x, o.y); ctx.lineWidth = 2; ctx.strokeStyle = '#2A1C10';
+      ctx.fillStyle = '#222'; rr(ctx, -17, -20, 5, 11, 2); ctx.fill(); rr(ctx, 12, -20, 5, 11, 2); ctx.fill(); rr(ctx, -17, 10, 5, 11, 2); ctx.fill(); rr(ctx, 12, 10, 5, 11, 2); ctx.fill();
+      ctx.fillStyle = o.col; rr(ctx, -15, -26, 30, 52, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#BFE3F2'; rr(ctx, -11, -14, 22, 10, 3); ctx.fill(); rr(ctx, -11, 10, 22, 8, 3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; rr(ctx, -9, -2, 18, 10, 3); ctx.fill();
+      ctx.fillStyle = '#FFE36B'; ctx.fillRect(-12, 22, 6, 3); ctx.fillRect(6, 22, 6, 3);
+      if (o.tx !== o.x) { ctx.fillStyle = Math.sin(t * 12) > 0 ? '#F2902A' : '#7A4B20'; ctx.fillRect(o.tx > o.x ? 10 : -14, -27, 4, 3); ctx.fillRect(o.tx > o.x ? 10 : -14, 24, 4, 3); }
+      ctx.restore();
+    }
+    function rOveja(ctx, o) {
+      ctx.save(); ctx.translate(o.x, o.y); if (o.vx < 0) ctx.scale(-1, 1); ctx.lineWidth = 2; ctx.strokeStyle = TINTA;
+      const pata = Math.sin(t * 16) * 3;
+      ctx.fillStyle = TINTA; ctx.fillRect(-9, 6 + pata, 3, 6); ctx.fillRect(5, 6 - pata, 3, 6); ctx.fillRect(-9, -12 - pata, 3, 6); ctx.fillRect(5, -12 + pata, 3, 6);
+      ctx.fillStyle = '#F4F1EA'; for (const [x, y] of [[-8, -4], [0, -6], [8, -3], [-6, 4], [4, 5]]) { ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); }
+      ctx.beginPath(); ctx.ellipse(0, 0, 14, 10, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = TINTA; ctx.beginPath(); ctx.ellipse(16, 0, 6, 5, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(18, -2, 1.3, 0, TAU); ctx.arc(18, 2, 1.3, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    function rBarro(ctx, o) {
+      ctx.fillStyle = '#6B4A2A'; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.w / 2, o.h / 2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#7D5833'; ctx.beginPath(); ctx.ellipse(o.x - 6, o.y - 3, o.w / 3, o.h / 4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(o.x + 8, o.y - 5, 6, 2, 0, 0, TAU); ctx.fill();
+    }
+    function rSaco(ctx, o) {
+      ctx.save(); ctx.translate(o.x, o.y); ctx.lineWidth = 2; ctx.strokeStyle = '#5A3414';
+      ctx.fillStyle = '#E3C089'; rr(ctx, -10, -10, 20, 22, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5A3414'; ctx.fillRect(-7, -13, 14, 4);
+      ctx.fillStyle = '#FFD43B'; ctx.beginPath(); ctx.arc(0, 2, 4, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    function rBidon(ctx, o) {
+      ctx.save(); ctx.translate(o.x, o.y); ctx.lineWidth = 2; ctx.strokeStyle = '#5A1E10';
+      ctx.fillStyle = '#C8402A'; rr(ctx, -10, -11, 20, 24, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = TINTA; ctx.fillRect(2, -15, 6, 5);
+      ctx.strokeStyle = '#FFE36B'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, 8); ctx.moveTo(6, -6); ctx.lineTo(-6, 8); ctx.stroke();
+      ctx.restore();
+    }
+    function rDeco(ctx, d) {
+      if (d.k === 'arbol') {
+        ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(d.x + 5, d.y + 6, 17, 12, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#3E7A3A'; ctx.beginPath(); ctx.arc(d.x, d.y, 16, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#4E9046'; ctx.beginPath(); ctx.arc(d.x - 4, d.y - 4, 9, 0, TAU); ctx.fill();
+      } else if (d.k === 'mata') { ctx.fillStyle = '#5E9F4A'; ctx.beginPath(); ctx.arc(d.x, d.y, 8, 0, TAU); ctx.arc(d.x + 8, d.y + 2, 7, 0, TAU); ctx.fill(); }
+      else { ctx.fillStyle = '#F2C661'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(d.x + (i % 2) * 10, d.y + (i >> 1) * 9, 2.5, 0, TAU); ctx.fill(); } }
+    }
+
+    return partida(canvas, op, {
+      icono: '🚜', titulo: '🚜 Tractor a la feria', vidas: 3, mando: 'analogico',
+      lineas: ['Joystick: a los lados giras,', 'arriba aceleras y abajo frenas.', 'Esquiva coches, ovejas y barro.', 'Los sacos dan 25 m; los bidones,', 'gasolina. ¡Que no se acabe!'],
+      iniciar(g) {
+        G = g;
+        tr = { x: VW / 2, y: VH - 90, vx: 0, resbala: 0, inv: 0, muerto: 0, vel: 0 };
+        deco = []; for (let y = -40; y < VH + 40; y += 60) nuevaDeco(y);
+      },
+      medir(g) { esc = g.W / VW; VH = (g.H - HUD) / esc; if (tr) tr.y = VH - 90; },
+      empezar(g) { est = 'juega'; g.decir('¡A la feria!', 1.2); },
+      dir(g, d) { if (!d) { jx = 0; jy = 0; } else if (d[2]) { jx = d[0]; jy = d[1]; } },   // d[2]: del joystick analógico (el teclado va aparte)
+      tocar(g, x) { dedo = x; },
+      mover(g, x) {
+        if (dedo === null || !tr || tr.muerto || tr.resbala > 0 || est !== 'juega') return;
+        tr.x = Math.max(RL + 14, Math.min(RR - 14, tr.x + (x - dedo) / esc * 1.1));
+        tr.vx = (x - dedo) / esc * 30;
+        dedo = x;
+      },
+      levantar() { if (dedo !== null && tr) tr.vx = 0; dedo = null; },
+      paso(g, dt) {
+        t += dt;
+        for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; }
+        parts = parts.filter((p) => p.t > 0);
+        if (est === 'choque') {
+          if ((pausa -= dt) <= 0) {
+            if (g.vidas <= 0 || gasolina <= 0) { est = 'fin'; g.acabar(0); return; }
+            tr.muerto = 0; tr.inv = 2; tr.x = VW / 2; tr.vx = 0; tr.resbala = 0;
+            cosas = cosas.filter((o) => o.y < tr.y - 160 || o.k !== 'coche');
+            est = 'juega';
+          }
+        }
+        if (est !== 'juega' && est !== 'choque') return;
+        const ay = Math.max(-1, Math.min(1, jy + ky));
+        const objetivo = est === 'juega' ? base() * (ay < 0 ? 1 - ay * 0.35 : 1 - ay * 0.45) : 0;
+        tr.vel += (objetivo - tr.vel) * Math.min(1, dt * 2.2);
+        const v = tr.vel;
+        dist += v * dt / 10; scroll = (scroll + v * dt) % 40;
+        g.puntos = Math.floor(dist);
+        const ax = Math.max(-1, Math.min(1, jx + kx));
+        if (!tr.muerto) {
+          if (tr.resbala > 0) { tr.resbala -= dt; tr.vx += (Math.random() - 0.5) * 900 * dt; tr.vx += ax * 300 * dt; tr.vx *= 0.99; }
+          else if (dedo === null || ax) tr.vx += (ax * 260 - tr.vx) * Math.min(1, dt * 10);
+          tr.x += tr.vx * dt;
+          if (tr.x < RL + 14 || tr.x > RR - 14) { tr.x = Math.max(RL + 14, Math.min(RR - 14, tr.x)); tr.vx *= -0.3; if (Math.random() < dt * 20) chispas(tr.x, tr.y + 20, '#8A6A3A', 2); }
+          if (tr.inv > 0) tr.inv -= dt;
+          gasolina -= dt * (2.4 + v / 300);
+          if (gasolina <= 0) { gasolina = 0; tr.muerto = 1; est = 'choque'; pausa = 1.6; g.vidas = 0; g.decir('¡Sin gasolina!', 1.6); vibrar(180); }
+          if (est === 'juega' && Math.random() < 0.3) parts.push({ x: tr.x + 6, y: tr.y - 22, vx: (Math.random() - 0.5) * 20, vy: 30 + Math.random() * 30, t: 0.6, col: 'rgba(90,90,90,.5)' });
+        }
+        if ((genT -= dt * v / 300) <= 0) { generar(); genT = Math.max(0.45, 1.5 - dist / 5000) * (0.7 + Math.random() * 0.6); }
+        if ((itemT -= dt * v / 300) <= 0) { objeto(); itemT = 1.8 + Math.random() * 1.6; }
+        if ((decoT -= dt * v) <= 0) { nuevaDeco(-40); decoT = 60; }
+        for (const d of deco) d.y += v * dt;
+        deco = deco.filter((d) => d.y < VH + 60);
+        for (const o of cosas) {
+          o.y += (v - (o.v || 0)) * dt;
+          if (o.k === 'oveja') { o.x += o.vx * dt; if (o.x < RL - 20 || o.x > RR + 20) o.fuera = 1; }
+          if (o.k === 'coche' && o.cambia && o.y > 60 && !o.movido) { o.movido = 1; o.tx = Math.max(RL + 30, Math.min(RR - 30, o.x + o.cambia * 60)); }
+          if (o.k === 'coche' && o.tx !== o.x) o.x += Math.sign(o.tx - o.x) * Math.min(Math.abs(o.tx - o.x), 70 * dt);
+        }
+        if (!tr.muerto) {
+          for (const o of cosas) {
+            if (o.fuera || !toca(o)) continue;
+            if (o.k === 'saco') { o.fuera = 1; sacos++; dist += 25; chispas(o.x, o.y, '#E3C089', 8); g.decir('+25 m', 0.6); }
+            else if (o.k === 'bidon') { o.fuera = 1; gasolina = Math.min(100, gasolina + 38); chispas(o.x, o.y, '#C8402A', 8); g.decir('¡Gasolina!', 0.7); }
+            else if (o.k === 'barro') { if (tr.resbala <= 0) { tr.resbala = 1.1; g.decir('¡Barro!', 0.7); } }
+            else if (tr.inv <= 0) { choque(o); break; }
+          }
+        }
+        cosas = cosas.filter((o) => !o.fuera && o.y < VH + 80 && o.y > -120);
+      },
+      dibujar(g) {
+        const { ctx, W } = g;
+        ctx.save(); ctx.translate(0, HUD); ctx.scale(esc, esc);
+        ctx.fillStyle = '#7DB561'; ctx.fillRect(0, -HUD / esc, VW, VH + HUD / esc);
+        ctx.fillStyle = '#76AE5B'; for (let y = -40 + scroll; y < VH; y += 40) ctx.fillRect(0, y, VW, 20);
+        ctx.fillStyle = '#C79A5B'; ctx.fillRect(RL - 10, -HUD / esc, RR - RL + 20, VH + HUD / esc);
+        ctx.fillStyle = '#5D5F63'; ctx.fillRect(RL, -HUD / esc, RR - RL, VH + HUD / esc);
+        ctx.fillStyle = '#FFF8EA'; ctx.fillRect(RL + 3, -HUD / esc, 3, VH + HUD / esc); ctx.fillRect(RR - 6, -HUD / esc, 3, VH + HUD / esc);
+        for (let l = 1; l < 4; l++) { const x = RL + l * 60 - 1.5; for (let y = -40 + scroll; y < VH; y += 40) ctx.fillRect(x, y, 3, 20); }
+        ctx.fillStyle = '#A8743D'; for (let y = -40 + scroll; y < VH; y += 40) { ctx.fillRect(RL - 16, y, 5, 12); ctx.fillRect(RR + 11, y, 5, 12); }
+        ctx.fillStyle = '#8A5A2B'; ctx.fillRect(RL - 15, -HUD / esc, 3, VH + HUD / esc); ctx.fillRect(RR + 12, -HUD / esc, 3, VH + HUD / esc);
+        for (const d of deco) rDeco(ctx, d);
+        for (const o of cosas) if (o.k === 'barro') rBarro(ctx, o);
+        for (const o of cosas) { if (o.k === 'saco') rSaco(ctx, o); else if (o.k === 'bidon') rBidon(ctx, o); }
+        for (const o of cosas) { if (o.k === 'coche') rCoche(ctx, o); else if (o.k === 'oveja') rOveja(ctx, o); }
+        for (const p of parts) { ctx.globalAlpha = Math.max(0, p.t * 1.6); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, TAU); ctx.fill(); }
+        ctx.globalAlpha = 1;
+        rTractor(ctx);
+        ctx.restore();
+        // Gasolina y velocidad, bajo el marcador (a la derecha queda el ✕ del diálogo)
+        const bx = 12, by = HUD + 6, bw = Math.max(80, W - 150);
+        ctx.fillStyle = 'rgba(255,248,234,.92)'; rr(ctx, bx - 4, by - 3, bw + 76, 22, 9); ctx.fill();
+        texto(ctx, '⛽', bx + 8, by + 8, 13);
+        ctx.fillStyle = '#E9DDC6'; rr(ctx, bx + 20, by + 2, bw - 22, 12, 6); ctx.fill();
+        ctx.fillStyle = gasolina < 25 ? '#C8402A' : '#3E7A3A'; rr(ctx, bx + 20, by + 2, Math.max(0, (bw - 22) * gasolina / 100), 12, 6); ctx.fill();
+        texto(ctx, `${Math.round((tr?.vel || 0) / 4)} km/h`, bx + bw + 36, by + 8, 12, TINTA, 'center', 800);
+      },
+      parar() { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); },
+      huevos: () => sacos,
+    });
+  }
+
+  window.Arcade = Object.assign(window.Arcade || {}, { gallinero, picotea, pollitos, bomba, vuela, invasores, duelo, tirachinas, tractor });
 })();
