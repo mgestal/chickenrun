@@ -1633,7 +1633,7 @@ function htmlRecordatorioApuestas(j) {
   const lineas = [];
   if (a?.objetivo && a.mia === null) {
     const esHoy = a.objetivo === hoy();
-    lineas.push(`🔮 Aún no has apostado por los huevos de <b>${esHoy ? 'hoy' : 'mañana'}</b> <span class="suave">(cierra ${esHoy ? 'hoy' : `el ${esc(fd(a.objetivo))}`} a las ${esc(a.reglas.cierre)})</span>`);
+    lineas.push(`🔮 Aún no has apostado por los huevos de <b>${esHoy ? 'hoy' : 'mañana'}</b> <span class="suave">(cierra ${esHoy ? 'hoy' : `el ${esc(fd(a.objetivo))}`} a las ${esc(a.reglas.cierre)} o con la primera recogida)</span>`);
   }
   if (s?.objetivo && s.mia === null) {
     lineas.push(`🗓️ Aún no has apostado por la <b>semana ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}</b> <span class="suave">(cierra el domingo a las ${esc(s.reglas.cierre)})</span>`);
@@ -1707,6 +1707,18 @@ const ARCADE = {
     resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'valla' : 'vallas'} en ${fmtDuracionSeg(r.segundos)}`,
     bien: 10,
   },
+  invasores: {
+    titulo: '🛡️ Invasores del corral',
+    texto: 'Los zorros bajan en formación hacia el corral. Mueve la gallina con el joystick (o las flechas) y dispara huevos con el botón (o espacio; mantén pulsado para disparar seguido). Cada zorro vale de 10 a 40 puntos y el halcón que cruza, hasta 300. Escóndete tras las pacas de paja. 3 vidas; si los zorros llegan al corral, se acaba.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'zorro espantado' : 'zorros espantados'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 1000,
+  },
+  duelo: {
+    titulo: '🤠 Duelo al amanecer',
+    texto: 'Duelo de reflejos contra el zorro: cuando salga ¡YA! (y suene la campana), dispara antes que él tocando la pantalla, el botón o el espacio. Si disparas antes de tiempo o el zorro es más rápido, pierdes una vida (3). Cada duelo ganado vale 50 puntos más los milisegundos que le sacas. El zorro es más rápido cada ronda y a veces hace trampas. Tiene sonido (botón 🔊).',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'duelo ganado' : 'duelos ganados'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 1500,
+  },
 };
 
 /** Arcade: minijuegos, dos por fila. Cada uno con tu récord, el botón de jugar, la descripción plegada y la clasificación (de siempre y de la semana). */
@@ -1750,7 +1762,7 @@ async function cargarArcade() {
     document.head.appendChild(s);
   });
   if (!window.Arcade?.atrapa) await cargar('arcade.js');
-  if (!window.Arcade?.vuela) await cargar('arcade-granja.js');
+  if (!window.Arcade?.duelo) await cargar('arcade-granja.js');
 }
 
 /** Partida de un juego de Arcade a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
@@ -1829,14 +1841,14 @@ function htmlAdivina(a) {
   const titulo = !a.objetivo ? 'Adivina los huevos' : `¿Cuántos huevos habrá ${esHoy ? 'hoy' : 'mañana'}?`;
   let cuerpo;
   if (!a.objetivo) {
-    cuerpo = `<p>Apuestas cerradas. 🏆 Ganadores a las <b>${r.resultado}</b>; a las <b>${r.apertura}</b> se abren las de mañana.</p>`;
+    cuerpo = `<p>Apuestas cerradas${a.cerrada_recogida ? ': ya se ha apuntado la primera recogida de hoy' : ''}. 🏆 Ganadores a las <b>${r.resultado}</b>; a las <b>${r.apertura}</b> se abren las de mañana.</p>`;
   } else if (a.mia === null) {
     cuerpo = `
       <form class="filtro" data-form="adivina">
         <label>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))} <input type="number" name="huevos" min="0" max="1000" inputmode="numeric" required placeholder="¿?"></label>
         <button class="btn btn-puesta" type="submit">Apostar</button>
       </form>
-      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta las ${r.cierre} del ${esc(fd(a.objetivo))}.</p>`;
+      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta las ${r.cierre} del ${esc(fd(a.objetivo))} o hasta que se apunte la primera recogida de ese día.</p>`;
   } else {
     cuerpo = `<p>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))}: <b>${huevosTxt(a.mia)}</b>. ¡Suerte! 🍀</p>`;
   }
@@ -1849,7 +1861,7 @@ function htmlAdivina(a) {
       ${a.hoy.bot_razon && a.bot ? `<p class="pequeno suave razon-bot">${esc(a.bot.emoji)} Cómo lo calculó ${esc(a.bot.nombre)}: ${esc(textoRazonBot(a.hoy.bot_razon))}.</p>` : ''}
       ${u && u.apuestas.length ? (() => { const g = ganadoresAdivina(u); return `<p class="ganador-adivina">🏆 ${g.puntos ? `${g.personas.length > 1 ? 'Ganaron' : 'Ganó'}` : 'Nadie acertó; lo más cerca,'} ${g.personas.map((p) => `${esc(p.emoji)} <b>${esc(p.nombre)}</b>`).join(' y ')}${g.puntos ? ` (+${g.puntos}${g.puntos === r.exacto ? ' 🎯' : ''})` : ''}</p>`; })() : ''}
       ${u ? `<p class="pequeno">El ${esc(fd(u.fecha))} hubo <b>${huevosTxt(u.total)}</b>: ${u.apuestas.map((p) => `${esc(p.emoji)} ${esc(p.nombre)} dijo ${p.huevos}${p.puntos ? ` <b class="positivo">+${p.puntos}${p.puntos === a.reglas.exacto ? ' 🎯' : ''}</b>` : ''}`).join(' · ')}${dueloBot(u) ? `. ${dueloBot(u)}` : ''}</p>` : ''}
-      <p class="pequeno suave">${textoPuntos(r)}. Por los huevos de cada día se apuesta desde las ${r.apertura} del día anterior hasta las ${r.cierre} de ese día. <b>Anuncio de ganadores: a las ${r.resultado}</b> de ese día.</p>
+      <p class="pequeno suave">${textoPuntos(r)}. Por los huevos de cada día se apuesta desde las ${r.apertura} del día anterior hasta las ${r.cierre} de ese día o hasta que se apunte su primera recogida. <b>Anuncio de ganadores: a las ${r.resultado}</b> de ese día.</p>
     </section>`;
 }
 
@@ -1863,7 +1875,7 @@ function htmlAdivinos(a) {
           <span class="sub">${p.exactos} ${p.exactos === 1 ? 'acierto exacto' : 'aciertos exactos'} · ${p.total} ${p.total === 1 ? 'punto' : 'puntos'} en total</span></div>
           <div class="der"><span class="importe">${p.mes} pts</span><span class="sub">este mes</span></div></li>`).join('')}</ul>`
         : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Juegos → Apuestas cuántos huevos habrá mañana!</p>'}
-      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día. Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
+      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día (o hasta que se apunte su primera recogida). Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
     </section>`;
 }
 

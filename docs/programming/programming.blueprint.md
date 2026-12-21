@@ -28,7 +28,7 @@ Las reglas de negocio están abajo, en [Reglas de negocio](#reglas-de-negocio). 
 - Interfaz: llama a la API con `api(ruta, {method, body})`, que envía la cabecera CSRF `X-Ponedero: 1`.
 
 ### Minijuegos (`app/js/arcade.js`, `app/js/arcade-granja.js`)
-- Responsabilidad: siete juegos de canvas. Se cargan solo al jugar.
+- Responsabilidad: nueve juegos de canvas. Se cargan solo al jugar.
 - Interfaz: `Arcade.<juego>(canvas, {record, velocidad})` devuelve `{fin, parar()}`. `fin` da `{puntos, huevos, segundos}` o `null`.
 
 ### API (`app/api/*.php`)

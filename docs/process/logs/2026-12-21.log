@@ -1,3 +1,7 @@
 10:00 INFO  Salidas: las tarjetas Por comprador y Frescura de lo entregado pasan de Informes a Salidas (htmlCompradoresInforme, htmlFrescuraInforme sin comparación).
 10:00 INFO  Verificado v129: node --check sin errores; en una copia aislada, Salidas muestra las dos tarjetas bajo el listado e Informes ya no las tiene; captura en Chromium a 400 px sin desplazamiento horizontal.
 10:00 WARN  Publicada v129: Por comprador y Frescura de lo entregado en Salidas.
+16:10 INFO  Arcade: Invasores del corral y Duelo al amanecer, traídos de dos artefactos del propietario y adaptados al motor común (mando con disparo mantenido, botón ancho y botón de sonido). Medallas 🛡️ y 🤠.
+16:10 INFO  Apuestas: adivina_objetivo() cierra el día en cuanto hay una recogida con fecha de hoy; puestas.php hace que Gallinator apueste antes de la primera recogida.
+16:10 INFO  Verificado v130: php -l y node --check sin errores; en una copia aislada, partidas completas de los dos juegos en Chromium a 400 px, guardadas y con medalla; apuesta abierta, recogida de hoy, apuesta cerrada (POST 409) y bot apostado.
+16:10 WARN  Publicada v130.

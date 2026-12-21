@@ -28,20 +28,23 @@ const MEDALLAS = [
     'pollitos'      => ['emoji' => '🐤', 'nombre' => 'Mamá gallina',       'texto' => 'Ten la mejor puntuación de Pollitos en fila (Juegos → Arcade)', 'unica' => true],
     'bomba'         => ['emoji' => '💥', 'nombre' => 'Dinamitera',         'texto' => 'Ten la mejor puntuación de Huevo bomba (Juegos → Arcade)', 'unica' => true],
     'vuela'         => ['emoji' => '🪶', 'nombre' => 'Pollito volador',    'texto' => 'Ten la mejor puntuación de Vuela, pollito (Juegos → Arcade)', 'unica' => true],
+    'invasores'     => ['emoji' => '🛡️', 'nombre' => 'Defensora del corral', 'texto' => 'Ten la mejor puntuación de Invasores del corral (Juegos → Arcade)', 'unica' => true],
+    'duelo'         => ['emoji' => '🤠', 'nombre' => 'Pistolera más rápida', 'texto' => 'Ten la mejor puntuación de Duelo al amanecer (Juegos → Arcade)', 'unica' => true],
 ];
 
 // Minijuegos de Juegos → Arcade (arcade.php). El mejor récord de cada juego da su medalla única
 // (ARCADE_MEDALLAS: juego → código de medalla); no cuentan en el ranking de huevos.
 const ARCADE_JUEGOS = ['atrapa' => 'Atrapa huevos', 'carrera' => 'Carrera de la gallina',
     'gallinero' => 'Guarda el gallinero', 'picotea' => 'Picotea', 'pollitos' => 'Pollitos en fila',
-    'bomba' => 'Huevo bomba', 'vuela' => 'Vuela, pollito'];
+    'bomba' => 'Huevo bomba', 'vuela' => 'Vuela, pollito', 'invasores' => 'Invasores del corral', 'duelo' => 'Duelo al amanecer'];
 const ARCADE_MEDALLAS = ['atrapa' => 'arcade', 'carrera' => 'carrera', 'gallinero' => 'zorros',
-    'picotea' => 'picotea', 'pollitos' => 'pollitos', 'bomba' => 'bomba', 'vuela' => 'vuela'];
+    'picotea' => 'picotea', 'pollitos' => 'pollitos', 'bomba' => 'bomba', 'vuela' => 'vuela', 'invasores' => 'invasores', 'duelo' => 'duelo'];
 
 const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no madrugar
 // Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):
 //   «adivina»: por los huevos de un día se apuesta desde adivina_apertura (20:30) del anterior hasta
-//   adivina_cierre (18:00) de ese día; entre medias no se puede. Una apuesta por persona y día, sin cambios.
+//   adivina_cierre (18:00) de ese día o hasta que se apunta la primera recogida de ese día, lo que llegue antes;
+//   entre medias no se puede. Una apuesta por persona y día, sin cambios.
 //   Se resuelven a adivina_resultado (20:00). Puntos según la diferencia: exacto, a uno y a dos.
 //   oro_prob: huevo de oro, 1 de cada N tiradas (una por persona y día, solo hoy); 0 = desactivado.
 /** Reglas del juego leídas de los ajustes: cierre, apertura, resultado, puntos [dif => puntos] y oro. */
@@ -63,11 +66,22 @@ function adivina_limite(): string
     return date('H:i') < reglas_juego()['resultado'] ? date('Y-m-d') : date('Y-m-d', strtotime('+1 day'));
 }
 
-/** Día por el que se puede apostar ahora mismo (null si está cerrado, entre el cierre y la apertura). */
+/** ¿Hay ya alguna recogida apuntada con fecha de hoy? Desde ese momento no se puede apostar por hoy. */
+function hay_recogida_hoy(): bool
+{
+    $st = db()->prepare('SELECT 1 FROM puestas WHERE fecha = ? LIMIT 1');
+    $st->execute([date('Y-m-d')]);
+    return (bool) $st->fetchColumn();
+}
+
+/**
+ * Día por el que se puede apostar ahora mismo: hoy hasta la hora de cierre, salvo que ya se haya apuntado alguna
+ * recogida de hoy (entonces se cierra en ese momento); mañana desde la apertura. null si está cerrado.
+ */
 function adivina_objetivo(): ?string
 {
     $h = date('H:i');
-    if ($h < reglas_juego()['cierre']) return date('Y-m-d');
+    if ($h < reglas_juego()['cierre']) return hay_recogida_hoy() ? null : date('Y-m-d');
     if ($h >= reglas_juego()['apertura']) return date('Y-m-d', strtotime('+1 day'));
     return null;
 }
@@ -293,6 +307,8 @@ function adivina_estado(int $uid, array $usuarios): array
 
     return [
         'objetivo' => $objetivo,
+        // Cerrada antes de la hora porque ya hay recogidas de hoy (para explicarlo en la tarjeta).
+        'cerrada_recogida' => $objetivo === null && date('H:i') < reglas_juego()['cierre'],
         'mia' => $paraObjetivo[$uid] ?? null,
         'apostado' => array_map($persona, array_keys($paraObjetivo)),        // quién ha apostado (sin cifras)
         'hoy' => ['fecha' => $hoy, 'llevamos' => $llevamos,
@@ -455,6 +471,8 @@ function semana_estado(int $uid, array $usuarios): array
     foreach (SEMANA_PUNTOS as $d => $p) $puntosTxt[] = ['dif' => $d, 'puntos' => $p];
     return [
         'objetivo' => $objetivo,
+        // Cerrada antes de la hora porque ya hay recogidas de hoy (para explicarlo en la tarjeta).
+        'cerrada_recogida' => $objetivo === null && date('H:i') < reglas_juego()['cierre'],
         'objetivo_domingo' => $objetivo ? date('Y-m-d', strtotime("$objetivo +6 days")) : null,
         'mia' => $paraObjetivo[$uid] ?? null,
         'apostado' => array_map($persona, array_keys($paraObjetivo)),

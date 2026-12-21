@@ -53,6 +53,8 @@ switch (metodo()) {
     case 'POST':
         [$fecha, $huevos, $nota] = leer(cuerpo_json());
         $antes = medallas_de($yo['id']);
+        // La primera recogida de hoy cierra las apuestas de hoy: la gallina-bot apuesta antes, si aún no lo ha hecho.
+        if ($fecha === date('Y-m-d') && adivina_objetivo() === $fecha) bot_apostar($fecha);
         db()->prepare('INSERT INTO puestas(fecha, huevos, usuario_id, creado, nota) VALUES (?, ?, ?, ?, ?)')
             ->execute([$fecha, $huevos, $yo['id'], date('Y-m-d H:i:s'), $nota]);
         $id = (int) db()->lastInsertId();

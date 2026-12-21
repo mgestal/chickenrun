@@ -67,7 +67,7 @@ Medalla que solo tiene quien tiene la mejor marca. En empate, quien llegó antes
 Ejemplo: «🪶 Pollito volador: mejor puntuación de Vuela, pollito».
 
 ### Adivina
-Apuesta diaria sobre los huevos del día. También hay una apuesta semanal.
+Apuesta diaria sobre los huevos del día. Se cierra a la hora de cierre o con la primera recogida del día, lo que llegue antes. También hay una apuesta semanal.
 Ejemplo: «Leo apostó 5 y salieron 5: +3 puntos».
 
 ### Gallinator

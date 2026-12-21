@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v130 - 2026-12-21
+
+### Añadido
+
+- Arcade: dos juegos nuevos. 🛡️ Invasores del corral: la gallina dispara huevos a filas de zorros que bajan hacia el corral. 🤠 Duelo al amanecer: reflejos contra el zorro, con sonido. Cada uno tiene su medalla única (🛡️ Defensora del corral y 🤠 Pistolera más rápida).
+
+### Cambiado
+
+- Apuestas: las de un día se cierran en cuanto se apunta la primera recogida de ese día, aunque no haya llegado la hora de cierre. Gallinator apuesta antes de que se cierren.
+
 ## v129 - 2026-12-21
 
 ### Cambiado

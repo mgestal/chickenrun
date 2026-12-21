@@ -980,7 +980,7 @@ dialog.arcade canvas { display: block; width: 100%; height: 100%; touch-action: 
 .coste-docena:not(.ver-explica) .explica, .coste-docena:not(.ver-explica) .explica-det { display: none; }
 .coste-docena .btn-explica { margin-top: .7rem; }
 
-/* Arcade: mando táctil bajo el canvas (js/arcade-granja.js: joystick y, en Huevo bomba, botones) */
+/* Arcade: mando táctil bajo el canvas (js/arcade-granja.js: joystick y, en Huevo bomba e Invasores, botones) */
 dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .arcade-mando { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; display: flex; align-items: center; justify-content: center; gap: 1rem;
   padding: 8px 18px calc(8px + env(safe-area-inset-bottom, 0px)); background: #4E7A39; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -998,6 +998,11 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .arcade-boom span { font-size: .75rem; }
 .arcade-botones button.on { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
 .arcade-botones button[hidden] { display: none; }
+/* Duelo al amanecer: un botón ancho para disparar y el del sonido, sobre tierra del oeste */
+.arcade-mando:has(.arcade-duelo) { background: #5C3820; }
+.arcade-duelo { flex: 1; }
+.arcade-botones .arcade-ancho { flex: 1; width: auto; height: 84px; border-radius: 20px; font: 900 1.7rem Georgia, "Times New Roman", serif !important; }
+.arcade-sonido { width: 56px; height: 56px; flex: none; font-size: 1.5rem !important; background: #FFF8EA; color: var(--tinta); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
 .arcade-juego .vacio { padding: .3rem 0; margin: 0; text-align: left; }
 .arcade-tops h3 { margin: .4rem 0 .2rem; }
 

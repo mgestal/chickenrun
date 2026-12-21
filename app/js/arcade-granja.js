@@ -1,8 +1,9 @@
-// Juegos → Arcade: cinco minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
+// Juegos → Arcade: siete minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
 // junto a js/arcade.js (cargarArcade() en app.js) y los añade a window.Arcade con la misma interfaz:
 //   window.Arcade.<juego>(canvas, {record, velocidad}) → {fin: Promise<{puntos, huevos, segundos} | null>, parar()}
 //   gallinero: Guarda el gallinero (tocar zorros) · picotea: Picotea (laberinto) · pollitos: Pollitos en fila
-//   (serpiente) · bomba: Huevo bomba (huevos que explotan) · vuela: Vuela, pollito (aletear entre vallas).
+//   (serpiente) · bomba: Huevo bomba (huevos que explotan) · vuela: Vuela, pollito (aletear entre vallas) ·
+//   invasores: Invasores del corral (disparar huevos a los zorros) · duelo: Duelo al amanecer (reflejos, con sonido).
 // Los que se mueven con el dedo añaden debajo del canvas un mando (joystick y, en Huevo bomba, botones):
 // `.arcade-mando` dentro del diálogo, que se quita al parar o al empezar otra partida.
 'use strict';
@@ -53,17 +54,27 @@
   }
 
   // ---------------------------------------------------------------- Mando táctil (joystick y botones)
-  function crearMando(tipo, alDir, alBoton) {
+  /**
+   * tipo: 'joy' (joystick), 'bomba' (joystick, 🥚 Huevo y 💥 Boom), 'disparo' (joystick y 🥚 Disparar, que se puede
+   * mantener) o 'duelo' (un botón ancho ¡Disparar! y 🔊). alBoton(b) al pulsar un botón y alSoltar(b) al soltarlo.
+   */
+  function crearMando(tipo, alDir, alBoton, alSoltar = () => {}) {
     const el = document.createElement('div');
     el.className = 'arcade-mando';
-    el.innerHTML = `
+    const joystick = `
       <div class="arcade-joy" aria-label="Joystick: arrastra para moverte (también las flechas del teclado)">
         <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6l7 8H43zM50 94l7-8H43zM6 50l8-7v14zM94 50l-8-7v14z"/></svg>
         <div class="arcade-joy-bola"></div>
-      </div>
+      </div>`;
+    el.innerHTML = tipo === 'duelo' ? `<div class="arcade-botones arcade-duelo">
+        <button type="button" class="arcade-sonido" data-b="sonido" aria-label="Sonido">🔊</button>
+        <button type="button" class="arcade-poner arcade-ancho" data-b="principal">¡Disparar!</button>
+      </div>` : `${joystick}
       ${tipo === 'bomba' ? `<div class="arcade-botones">
         <button type="button" class="arcade-boom" data-b="boom" hidden>💥<span>Boom</span></button>
         <button type="button" class="arcade-poner" data-b="principal">🥚<span>Huevo</span></button>
+      </div>` : ''}${tipo === 'disparo' ? `<div class="arcade-botones">
+        <button type="button" class="arcade-poner" data-b="principal">🥚<span>Disparar</span></button>
       </div>` : ''}`;
     const joy = el.querySelector('.arcade-joy'), bola = el.querySelector('.arcade-joy-bola');
     let id = null, actual = null, activo = true;
@@ -88,32 +99,43 @@
       bola.style.transform = '';
       fijar(null);
     };
-    joy.addEventListener('pointerdown', (ev) => {
+    joy?.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       id = ev.pointerId;
       try { joy.setPointerCapture(ev.pointerId); } catch { /* nada */ }
       joy.classList.add('on');
       mover(ev);
     });
-    joy.addEventListener('pointermove', (ev) => { if (ev.pointerId === id) mover(ev); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => joy.addEventListener(t, acabar));
+    joy?.addEventListener('pointermove', (ev) => { if (ev.pointerId === id) mover(ev); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => joy?.addEventListener(t, acabar));
     el.querySelectorAll('[data-b]').forEach((b) => {
-      b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); b.classList.add('on'); if (activo) alBoton(b.dataset.b); });
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, () => b.classList.remove('on')));
+      b.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        try { b.setPointerCapture(ev.pointerId); } catch { /* nada */ }
+        b.classList.add('on');
+        if (activo) alBoton(b.dataset.b);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => b.addEventListener(t, () => {
+        if (!b.classList.contains('on')) return;
+        b.classList.remove('on');
+        if (activo) alSoltar(b.dataset.b);
+      }));
     });
     el.addEventListener('contextmenu', (ev) => ev.preventDefault());
     return {
       el,
       mostrar(b, si) { const x = el.querySelector(`[data-b="${b}"]`); if (x) x.hidden = !si; },
+      etiqueta(b, html, aria) { const x = el.querySelector(`[data-b="${b}"]`); if (x) { x.innerHTML = html; if (aria) x.setAttribute('aria-label', aria); } },
       desactivar() { activo = false; },
     };
   }
 
-  // ---------------------------------------------------------------- Partida (común a los cinco juegos)
+  // ---------------------------------------------------------------- Partida (común a los juegos de este fichero)
   /**
-   * def: {icono, titulo, lineas, vidas, mando ('joy' | 'bomba' | null), deslizar, iniciar(g), medir(g),
+   * def: {icono, titulo, lineas, vidas, mando ('joy' | 'bomba' | 'disparo' | 'duelo' | null), deslizar, iniciar(g), medir(g),
    *       empezar(g), paso(g, dt), dibujar(g), tocar(g, x, y), dir(g, [dx, dy] | null), actual(g),
-   *       accion(g, 'principal' | 'boom'), huevos(g)}
+   *       accion(g, 'principal' | 'boom' | 'sonido'), soltar(g, 'principal'), parar(g), huevos(g)}
+   * 'sonido' llega en cualquier fase (no empieza la partida); soltar, al soltar el botón o el espacio; parar, al acabar o salir.
    * g: {ctx, W, H, t, real, puntos, vidas, record, fase, mando, sumar(n), decir(s, seg), acabar(retraso)}.
    * paso recibe el tiempo del juego (× velocidad); real cuenta los segundos de verdad.
    */
@@ -135,7 +157,8 @@
     if (def.mando) {
       g.mando = crearMando(def.mando,
         (d) => { if (d) empezar(); if (g.fase === 'jugando') def.dir?.(g, d); },
-        (b) => { if (!empezar() && g.fase === 'jugando') def.accion?.(g, b); });
+        (b) => { if (b === 'sonido') def.accion?.(g, b); else if (!empezar() && g.fase === 'jugando') def.accion?.(g, b); },
+        (b) => def.soltar?.(g, b));
       dlg.appendChild(g.mando.el);
       dlg.classList.add('con-mando');
     } else dlg.classList.remove('con-mando');
@@ -178,12 +201,13 @@
       }
     };
     const ku = (ev) => {
+      if (ev.code === 'Space' || ev.code === 'Enter') { def.soltar?.(g, 'principal'); return; }
       if (!DIRS[ev.code]) return;
       teclas = teclas.filter((k) => k !== ev.code);
       if (g.fase === 'jugando') def.dir?.(g, teclas.length ? DIRS[teclas[teclas.length - 1]] : null);
     };
     const oculto = () => {
-      if (document.hidden && g.fase === 'jugando' && finT < 0) { g.fase = 'pausa'; teclas = []; def.dir?.(g, null); }
+      if (document.hidden && g.fase === 'jugando' && finT < 0) { g.fase = 'pausa'; teclas = []; def.dir?.(g, null); def.soltar?.(g, 'principal'); }
     };
     canvas.addEventListener('pointerdown', pd);
     canvas.addEventListener('pointermove', pm);
@@ -205,6 +229,7 @@
       window.removeEventListener('keyup', ku);
       document.removeEventListener('visibilitychange', oculto);
       g.mando?.desactivar();
+      def.parar?.(g);
     }
 
     function marcador() {
@@ -1100,5 +1125,481 @@
     });
   }
 
-  window.Arcade = Object.assign(window.Arcade || {}, { gallinero, picotea, pollitos, bomba, vuela });
+  // ---------------------------------------------------------------- Invasores del corral
+  // Filas de zorros que bajan en formación; la gallina dispara huevos hacia arriba desde detrás de las pacas de paja.
+  // Un halcón cruza a veces (puntos extra). 3 vidas; si los zorros llegan al corral, se acaba.
+  function invasores(canvas, op) {
+    const VW = 360, COLS = 7, ROWS = 5, GX = 40, GY = 34;
+    let VH = 560, esc = 1, gallina, huevos, zorros, tiros, pacas, halcon, chispas, oleada, est, pausaT, dirX, pasoT, enfria, disparando, mover, espantados;
+    const vivos = () => zorros.filter((f) => f.vivo);
+    function nuevaOleada() {
+      zorros = [];
+      const arriba = 30 + Math.min(5, oleada - 1) * 14;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) zorros.push({ x: 40 + c * GX, y: arriba + r * GY, r, vivo: true, pts: [40, 30, 20, 20, 10][r] });
+      dirX = 1; pasoT = 0; tiros = []; huevos = []; halcon = null; pacas = [];
+      const py = VH - 110;
+      for (let i = 0; i < 3; i++) {
+        const px = 60 + i * 120;
+        for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < 5; xx++) pacas.push({ x: px - 25 + xx * 10, y: py + yy * 10, hp: 2 });
+      }
+    }
+    function disparar() {
+      if (est !== 'juego' || gallina.muerta || enfria > 0 || huevos.length >= 2) return;
+      huevos.push({ x: gallina.x, y: gallina.y - 18 });
+      enfria = 0.32;
+    }
+    function estallido(x, y, col, n = 10) {
+      for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 40 + Math.random() * 120; chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.5, col }); }
+    }
+    function tocado(g) {
+      gallina.muerta = true; g.vidas--; estallido(gallina.x, gallina.y, '#FFFFFF', 16); vibrar(150);
+      if (g.vidas <= 0) { est = 'fin'; g.acabar(1.4); return; }
+      est = 'muerta'; pausaT = 1.4; g.decir('¡Ay!', 1.2);
+    }
+    const enPaca = (o, b) => b.hp > 0 && Math.abs(o.x - (b.x + 5)) < 6 && Math.abs(o.y - (b.y + 5)) < 7;
+    function zorro(ctx, f, t) {
+      const s = 26;
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate((Math.round(t * 4) % 2 ? 1 : -1) * 0.06);
+      ctx.lineWidth = 2; ctx.strokeStyle = TINTA;
+      ctx.fillStyle = ['#C9471B', '#D9581F', '#E8792F', '#E8792F', '#F08A3A'][f.r];
+      ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.15); ctx.lineTo(-s * 0.3, -s * 0.48); ctx.lineTo(-s * 0.1, -s * 0.26); ctx.lineTo(s * 0.1, -s * 0.26); ctx.lineTo(s * 0.3, -s * 0.48); ctx.lineTo(s * 0.4, -s * 0.15);
+      ctx.quadraticCurveTo(s * 0.4, s * 0.24, 0, s * 0.42); ctx.quadraticCurveTo(-s * 0.4, s * 0.24, -s * 0.4, -s * 0.15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFF3E0'; ctx.beginPath(); ctx.moveTo(-s * 0.2, s * 0.1); ctx.quadraticCurveTo(0, 0, s * 0.2, s * 0.1); ctx.quadraticCurveTo(s * 0.1, s * 0.36, 0, s * 0.4); ctx.quadraticCurveTo(-s * 0.1, s * 0.36, -s * 0.2, s * 0.1); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(-s * 0.14, -s * 0.06, 2.2, 0, TAU); ctx.arc(s * 0.14, -s * 0.06, 2.2, 0, TAU); ctx.arc(0, s * 0.28, 2, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    function pintarGallina(ctx, t) {
+      if (gallina.muerta || (gallina.inv > 0 && Math.sin(t * 25) > 0.3)) return;
+      const s = 30;
+      ctx.save(); ctx.translate(gallina.x, gallina.y); ctx.lineWidth = 2.2; ctx.strokeStyle = TINTA;
+      ctx.fillStyle = '#D8402A'; ctx.beginPath(); ctx.arc(-4, -s * 0.52, 5, 0, TAU); ctx.arc(3, -s * 0.56, 5, 0, TAU); ctx.arc(9, -s * 0.5, 4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.45, s * 0.42, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#F3EBDD'; ctx.beginPath(); ctx.ellipse(-s * 0.3, s * 0.05, s * 0.14, s * 0.24, 0.3, 0, TAU); ctx.ellipse(s * 0.3, s * 0.05, s * 0.14, s * 0.24, -0.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(-5, -5, 2.4, 0, TAU); ctx.arc(5, -5, 2.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#F2A23A'; ctx.beginPath(); ctx.moveTo(-4, 1); ctx.lineTo(4, 1); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    function pintarHalcon(ctx, t) {
+      if (!halcon) return;
+      ctx.save(); ctx.translate(halcon.x, halcon.y); if (halcon.v < 0) ctx.scale(-1, 1);
+      const al = Math.sin(t * 14) * 6;
+      ctx.fillStyle = '#7A4B20'; ctx.strokeStyle = TINTA; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-18, 0); ctx.quadraticCurveTo(-8, -10 - al, 4, -2); ctx.quadraticCurveTo(14, -10 - al, 22, 0); ctx.quadraticCurveTo(4, 6, -18, 0); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#F2E6D0'; ctx.beginPath(); ctx.arc(14, -2, 5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#F2A23A'; ctx.beginPath(); ctx.moveTo(18, -3); ctx.lineTo(24, 0); ctx.lineTo(18, 1); ctx.fill();
+      ctx.restore();
+    }
+    return partida(canvas, op, {
+      icono: '🥚', titulo: '🛡️ Invasores del corral', vidas: 3, mando: 'disparo',
+      lineas: ['Los zorros bajan en formación hacia el corral.', 'Muévete con el joystick y dispara huevos', '(mantén pulsado para disparar seguido).', 'Escóndete tras la paja. El halcón da puntos extra.'],
+      iniciar() {
+        oleada = 1; espantados = 0; chispas = []; est = 'juego'; disparando = false; mover = 0; enfria = 0;
+        gallina = { x: VW / 2, y: VH - 38, inv: 0, muerta: false };
+        nuevaOleada();
+      },
+      medir(g) { esc = g.W / VW; VH = Math.max(320, (g.H - HUD) / esc); if (gallina) gallina.y = VH - 38; },
+      empezar(g) { g.decir('¡Defiende el corral!', 1.3); },
+      dir(g, d) { mover = d ? d[0] : 0; },
+      accion(g, b) { if (b === 'principal') { disparando = true; disparar(); } },
+      soltar() { disparando = false; },
+      tocar() { disparar(); },
+      paso(g, dt) {
+        for (const p of chispas) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; p.t -= dt; }
+        chispas = chispas.filter((p) => p.t > 0);
+        if (est === 'fin') return;
+        if (est === 'muerta' || est === 'limpia') {
+          if ((pausaT -= dt) > 0) return;
+          if (est === 'muerta') { gallina.muerta = false; gallina.inv = 2; gallina.x = VW / 2; tiros = []; }
+          else { oleada++; nuevaOleada(); g.decir(`Oleada ${oleada}`, 1.2); }
+          est = 'juego';
+          return;
+        }
+        gallina.x = Math.max(18, Math.min(VW - 18, gallina.x + mover * 190 * dt));
+        if (gallina.inv > 0) gallina.inv -= dt;
+        if (enfria > 0) enfria -= dt;
+        if (disparando) disparar();
+        for (const e of huevos) e.y -= 420 * dt;
+        huevos = huevos.filter((e) => e.y > -10);
+        // La formación avanza a saltos, más deprisa cuantos menos quedan y en cada oleada.
+        const a = vivos(), n = a.length;
+        const intervalo = Math.max(0.06, 0.55 * (n / (COLS * ROWS)) + 0.04) / (1 + (oleada - 1) * 0.12);
+        if ((pasoT += dt) >= intervalo) {
+          pasoT = 0;
+          let minX = 1e9, maxX = -1e9;
+          for (const f of a) { minX = Math.min(minX, f.x); maxX = Math.max(maxX, f.x); }
+          const dx = 8 * dirX;
+          if (maxX + dx > VW - 16 || minX + dx < 16) { dirX *= -1; for (const f of a) f.y += 14; } else for (const f of a) f.x += dx;
+        }
+        // Disparan los zorros de abajo de cada columna; la mitad de las veces, el que está encima de la gallina.
+        if (n && Math.random() < dt * (0.9 + oleada * 0.25)) {
+          const cols = {};
+          for (const f of a) { const k = Math.round(f.x / 4); if (!cols[k] || cols[k].y < f.y) cols[k] = f; }
+          const bajos = Object.values(cols).sort((p, q) => Math.abs(p.x - gallina.x) - Math.abs(q.x - gallina.x));
+          const f = Math.random() < 0.5 ? bajos[0] : bajos[Math.floor(Math.random() * bajos.length)];
+          tiros.push({ x: f.x, y: f.y + 12, v: 150 + oleada * 12 });
+        }
+        for (const s of tiros) s.y += s.v * dt;
+        if (!halcon && Math.random() < dt * 0.06) { const izq = Math.random() < 0.5; halcon = { x: izq ? -30 : VW + 30, y: 8, v: izq ? 95 : -95 }; }
+        if (halcon) { halcon.x += halcon.v * dt; if (halcon.x < -40 || halcon.x > VW + 40) halcon = null; }
+        for (const e of huevos) {
+          for (const f of a) {
+            if (f.vivo && Math.abs(e.x - f.x) < 15 && Math.abs(e.y - f.y) < 14) { f.vivo = false; e.hit = true; g.sumar(f.pts); espantados++; estallido(f.x, f.y, '#E8792F'); break; }
+          }
+          if (e.hit) continue;
+          if (halcon && Math.abs(e.x - halcon.x) < 20 && Math.abs(e.y - halcon.y) < 12) {
+            const pts = [50, 100, 150, 300][Math.floor(Math.random() * 4)];
+            g.sumar(pts); estallido(halcon.x, halcon.y, '#8A5A2B', 16); g.decir(`+${pts}`, 0.9); halcon = null; e.hit = true; continue;
+          }
+          for (const b of pacas) if (enPaca(e, b)) { b.hp--; e.hit = true; break; }
+          for (const s of tiros) if (!s.hit && Math.abs(e.x - s.x) < 6 && Math.abs(e.y - s.y) < 10) { s.hit = true; e.hit = true; estallido(s.x, s.y, '#FFF7E6', 5); }
+        }
+        huevos = huevos.filter((e) => !e.hit);
+        for (const s of tiros) {
+          if (s.hit) continue;
+          for (const b of pacas) if (enPaca(s, b)) { b.hp--; s.hit = true; break; }
+          if (!s.hit && !gallina.muerta && gallina.inv <= 0 && Math.abs(s.x - gallina.x) < 15 && Math.abs(s.y - gallina.y) < 14) { s.hit = true; tocado(g); }
+        }
+        tiros = tiros.filter((s) => !s.hit && s.y < VH + 10);
+        if (est !== 'juego') return;
+        // Los zorros se comen la paja que tocan; si llegan a la gallina, se acaba.
+        for (const f of a) {
+          for (const b of pacas) if (b.hp > 0 && Math.abs(f.x - (b.x + 5)) < 16 && Math.abs(f.y - (b.y + 5)) < 14) b.hp = 0;
+          if (f.y > gallina.y - 20) { g.vidas = 0; gallina.muerta = true; est = 'fin'; g.decir('¡Han llegado al corral!', 1.4); g.acabar(1.4); return; }
+        }
+        if (!vivos().length) { g.sumar(100 * oleada); est = 'limpia'; pausaT = 1.6; g.decir('¡Oleada superada!', 1.6); }
+      },
+      dibujar(g) {
+        const { ctx, W, H } = g, t = g.t;
+        ctx.fillStyle = '#BFE3F2'; ctx.fillRect(0, 0, W, H);
+        ctx.save(); ctx.translate(0, HUD); ctx.scale(esc, esc);
+        const cielo = ctx.createLinearGradient(0, 0, 0, VH);
+        cielo.addColorStop(0, '#BFE3F2'); cielo.addColorStop(0.55, '#E9F5E9'); cielo.addColorStop(0.56, '#93C47A'); cielo.addColorStop(1, '#6EA553');
+        ctx.fillStyle = cielo; ctx.fillRect(0, 0, VW, VH);
+        ctx.fillStyle = '#A8743D'; for (let x = 0; x < VW; x += 24) ctx.fillRect(x + 8, VH - 14, 8, 14);
+        ctx.fillRect(0, VH - 10, VW, 4);
+        for (const b of pacas) if (b.hp > 0) { ctx.fillStyle = b.hp > 1 ? '#E6C15A' : '#C9A443'; ctx.fillRect(b.x, b.y, 10, 10); ctx.fillStyle = '#B8902E'; ctx.fillRect(b.x, b.y + 4, 10, 1.5); }
+        for (const f of zorros) if (f.vivo) zorro(ctx, f, t);
+        pintarHalcon(ctx, t);
+        ctx.fillStyle = '#FFF7E6'; ctx.strokeStyle = TINTA; ctx.lineWidth = 1.5;
+        for (const e of huevos) { ctx.beginPath(); ctx.ellipse(e.x, e.y, 4.5, 6, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
+        ctx.fillStyle = '#7A4B20'; for (const s of tiros) { ctx.beginPath(); ctx.ellipse(s.x, s.y, 3.5, 5, 0, 0, TAU); ctx.fill(); }
+        pintarGallina(ctx, t);
+        for (const p of chispas) { ctx.globalAlpha = Math.max(0, p.t * 2); ctx.fillStyle = p.col; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+        ctx.globalAlpha = 1;
+        if (oleada > 1 || est === 'limpia') texto(ctx, `Oleada ${oleada}`, VW - 8, VH - 24, 12, 'rgba(59,42,26,.7)', 'right', 700);
+        ctx.restore();
+      },
+      huevos: () => espantados,
+    });
+  }
+
+  // ---------------------------------------------------------------- Duelo al amanecer
+  // Reflejos: cuando sale ¡YA! gana quien dispare antes. Disparar antes de tiempo o dejar que el zorro dispare primero
+  // quita una vida (3). El zorro es más rápido cada ronda y desde la 3.ª hace amagos (palabras parecidas).
+  // Puntos por duelo ganado: 50 + los milisegundos que le sacas al zorro. Sonido sintetizado (Web Audio) con botón 🔊.
+  const sonido = {
+    ac: null, viento: null, disparos: null, eco: null,
+    callado: (() => { try { return localStorage.getItem('ponedero-arcade-sonido') === '0'; } catch { return false; } })(),
+    abrir() {
+      if (this.callado) return null;
+      if (!this.ac) { try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+      if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+      return this.ac;
+    },
+    callar(si) {
+      this.callado = si;
+      try { localStorage.setItem('ponedero-arcade-sonido', si ? '0' : '1'); } catch { /* nada */ }
+      if (si) this.vientoOn(false);
+    },
+    ruido(a, seg) { const b = a.createBuffer(1, a.sampleRate * seg, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; },
+    preparar(a) {
+      if (this.disparos) return;
+      // Tres disparos distintos, muestra a muestra: chasquido + fogonazo + retumbo grave, saturados.
+      const sr = a.sampleRate, len = Math.floor(sr * 0.9);
+      this.disparos = [];
+      for (let v = 0; v < 3; v++) {
+        const b = a.createBuffer(1, len, sr), d = b.getChannelData(0);
+        let lp1 = 0, lp2 = 0, ph = 0;
+        const k1 = 1 - Math.exp(-2 * Math.PI * 1400 / sr), k2 = 1 - Math.exp(-2 * Math.PI * 380 / sr);
+        const cr = 0.004 + Math.random() * 0.002, bt = 0.035 + Math.random() * 0.015, f0 = 95 + Math.random() * 25;
+        for (let i = 0; i < len; i++) {
+          const t = i / sr, n = Math.random() * 2 - 1;
+          lp1 += k1 * (n - lp1); lp2 += k2 * (n - lp2);
+          const f = 45 + (f0 - 45) * Math.exp(-t / 0.05); ph += 2 * Math.PI * f / sr;
+          const x = n * Math.exp(-t / cr) * 2.2 + lp1 * Math.exp(-t / bt) * 2.6 + lp2 * Math.exp(-t / 0.11) * 1.6 + Math.sin(ph) * Math.exp(-t / 0.08) * 0.8;
+          d[i] = Math.tanh(2.2 * Math.min(1, t / 0.0004) * x) * 0.95;
+        }
+        this.disparos.push(b);
+      }
+      // Eco de cañón: una cola corta que se oscurece al apagarse.
+      const le = Math.floor(sr * 2.4);
+      this.eco = a.createBuffer(2, le, sr);
+      for (let c = 0; c < 2; c++) {
+        const d = this.eco.getChannelData(c);
+        let lp = 0;
+        for (let i = 0; i < le; i++) {
+          const t = i / sr, k = 1 - Math.exp(-2 * Math.PI * (4000 * Math.exp(-t / 0.5) + 300) / sr);
+          lp += k * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.exp(-t / 0.55) * (t < 0.012 ? 0 : 1);
+        }
+      }
+    },
+    disparo() {
+      const a = this.abrir(); if (!a) return;
+      this.preparar(a);
+      const t0 = a.currentTime;
+      const src = a.createBufferSource(); src.buffer = this.disparos[Math.floor(Math.random() * 3)]; src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      const comp = a.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.attack.value = 0.001; comp.release.value = 0.2; comp.connect(a.destination);
+      const seco = a.createGain(); seco.gain.value = 0.9; src.connect(seco).connect(comp);
+      const rev = a.createConvolver(); rev.buffer = this.eco; const hum = a.createGain(); hum.gain.value = 0.45; src.connect(rev).connect(hum).connect(comp);
+      const dl = a.createDelay(1); dl.delayTime.value = 0.32;
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      const eg = a.createGain(); eg.gain.value = 0.28; const fb = a.createGain(); fb.gain.value = 0.3;
+      src.connect(dl); dl.connect(lp).connect(eg).connect(comp); lp.connect(fb).connect(dl);
+      src.start(t0);
+      setTimeout(() => { try { fb.gain.value = 0; } catch { /* nada */ } }, 2500);
+    },
+    martillo() {
+      const a = this.abrir(); if (!a) return;
+      const t0 = a.currentTime;
+      for (const [dt, v] of [[0, 0.5], [0.07, 0.35]]) {
+        const n = a.createBufferSource(); n.buffer = this.ruido(a, 0.03);
+        const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3000;
+        const g = a.createGain(); g.gain.setValueAtTime(v, t0 + dt); g.gain.exponentialRampToValueAtTime(0.001, t0 + dt + 0.025);
+        n.connect(f).connect(g).connect(a.destination); n.start(t0 + dt);
+      }
+    },
+    campana() {
+      const a = this.abrir(); if (!a) return;
+      const t0 = a.currentTime;
+      for (const [fr, v] of [[880, 0.35], [1320, 0.18], [2200, 0.08]]) {
+        const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = fr;
+        const g = a.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9);
+        o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + 0.95);
+      }
+    },
+    golpe() {   // amago: un golpe seco de madera
+      const a = this.abrir(); if (!a) return;
+      const t0 = a.currentTime;
+      const o = a.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(300, t0 + 0.08);
+      const g = a.createGain(); g.gain.setValueAtTime(0.4, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15);
+      o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + 0.18);
+    },
+    triste() {
+      const a = this.abrir(); if (!a) return;
+      const t0 = a.currentTime + 0.35;
+      [392, 370, 349, 330].forEach((fr, i) => {
+        const o = a.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(fr, t0 + i * 0.22);
+        if (i === 3) o.frequency.linearRampToValueAtTime(300, t0 + i * 0.22 + 0.5);
+        const g = a.createGain(); g.gain.setValueAtTime(0.0001, t0 + i * 0.22); g.gain.exponentialRampToValueAtTime(0.18, t0 + i * 0.22 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.22 + (i === 3 ? 0.6 : 0.2));
+        o.connect(g).connect(a.destination); o.start(t0 + i * 0.22); o.stop(t0 + i * 0.22 + 0.65);
+      });
+    },
+    vientoOn(si) {
+      const a = si ? this.abrir() : this.ac;
+      if (!a) return;
+      if (si && !this.viento) {
+        const n = a.createBufferSource(); n.buffer = this.ruido(a, 3); n.loop = true;
+        const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.7;
+        const g = a.createGain(); g.gain.value = 0;
+        n.connect(f).connect(g).connect(a.destination); n.start();
+        this.viento = { n, g };
+      }
+      if (this.viento) this.viento.g.gain.setTargetAtTime(si && !this.callado ? 0.05 : 0, a.currentTime, si ? 0.4 : 0.05);
+    },
+  };
+
+  function duelo(canvas, op) {
+    const VW = 360, vel = Math.max(0.5, Math.min(2, op?.velocidad || 1));
+    const AMAGOS = ['¡YAK!', '¡YATE!', '¡YAYO!', '¡YOGUR!', '¡YESO!', '¡YEGUA!'];
+    let VH = 520, esc = 1, est = 'listo', ronda = 1, ganadas = 0, espera = 0, goAt = 0, zorroMs = 0, amagos = [], amagoT = 0, stT = 0,
+      anim = null, rodador = { x: -40, v: 0 }, tiembla = 0, llamada = '', grande = false, linea = '', ultimoPaso = 0, finPedido = false, tt = 0;
+    const llamar = (s, big = false) => { llamada = s; grande = big; };
+    function nuevaRonda() {
+      est = 'espera'; anim = null; linea = ''; llamar(`Ronda ${ronda} · Prepárate…`);
+      espera = 1.8 + Math.random() * 2.6 + Math.min(1.5, ronda * 0.08);
+      amagos = [];
+      if (ronda >= 3 && Math.random() < Math.min(0.85, 0.35 + ronda * 0.06)) amagos.push(0.6 + Math.random() * (espera - 1.2));
+      if (ronda >= 7 && Math.random() < 0.5) amagos.push(0.6 + Math.random() * (espera - 1.2));
+      amagos.sort((a, b) => a - b);
+      zorroMs = (Math.max(215, 640 - ronda * 32) + Math.random() * 70) / vel;
+      stT = 0; amagoT = 0; ultimoPaso = performance.now();
+      sonido.martillo(); sonido.vientoOn(true);
+    }
+    function perder(g) { g.vidas--; stT = 0; vibrar(160); }
+    function disparar(g) {
+      if (est === 'espera') {
+        est = 'res'; anim = { quien: 'pronto', t: 0 }; llamar('¡Muy pronto!'); linea = 'Has disparado antes de tiempo';
+        sonido.vientoOn(false); sonido.disparo(); sonido.triste(); perder(g);
+      } else if (est === 'ya') {
+        const ms = performance.now() - goAt;
+        if (ms >= zorroMs) return;
+        est = 'res'; anim = { quien: 'gallina', t: 0 }; llamar('¡Bang!', true); sonido.disparo();
+        linea = `${Math.round(ms)} ms · el zorro tardaba ${Math.round(zorroMs)} ms`;
+        ganadas++; ronda++; stT = 0;
+        g.sumar(50 + Math.round(zorroMs - ms));
+      } else if (est === 'res' && stT > 1.1 && g.vidas > 0) nuevaRonda();
+    }
+    function rr2(ctx, x, y, w, h, r) { rr(ctx, x, y, w, h, r); }
+    function revolver(ctx, apunta, retroceso) {
+      ctx.save(); ctx.rotate(apunta ? -retroceso : 1.15); ctx.scale(0.82, 0.82);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = '#1E2226';
+      ctx.fillStyle = '#7A4B20'; ctx.beginPath(); ctx.moveTo(-4, -2); ctx.quadraticCurveTo(-8, 10, -14, 20); ctx.lineTo(-6, 22); ctx.quadraticCurveTo(-2, 12, 4, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(4, 4, 5, 0, Math.PI); ctx.stroke();
+      ctx.fillStyle = '#5B6670'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(12, -6); ctx.lineTo(12, 2); ctx.lineTo(-4, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3E464E'; ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(-11, -10); ctx.lineTo(-8, -11); ctx.lineTo(-3, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7C8893'; rr2(ctx, 0, -8, 11, 11, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4B5560'; rr2(ctx, 11, -7, 28, 5, 1.2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1E2226'; ctx.fillRect(36, -9, 2, 2.5);
+      ctx.restore();
+    }
+    function fogonazo(ctx, x, y, dir, k) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = '#FFE36B'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(10, -10); ctx.lineTo(8, -3); ctx.lineTo(22, 0); ctx.lineTo(8, 3); ctx.lineTo(10, 10); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(3, 0, 4, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    function sombrero(ctx, col) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 20, 5, 0, 0, TAU); ctx.fill();
+      rr2(ctx, -10, -14, 20, 15, 5); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.fillRect(-10, -4, 20, 3);
+    }
+    function pintarGallina(ctx, x, y, cae) {
+      ctx.save(); ctx.translate(x, y); if (cae) ctx.rotate(-Math.min(1.5, cae * 4));
+      ctx.lineWidth = 2.4; ctx.strokeStyle = TINTA;
+      ctx.fillStyle = '#F2A23A'; ctx.fillRect(-8, 26, 4, 16); ctx.fillRect(4, 26, 4, 16);
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(0, 8, 24, 26, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(10, -22, 15, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#D8402A'; ctx.beginPath(); ctx.moveTo(16, -10); ctx.quadraticCurveTo(22, -2, 15, -2); ctx.fill();
+      ctx.fillStyle = '#F2A23A'; ctx.beginPath(); ctx.moveTo(23, -24); ctx.lineTo(34, -20); ctx.lineTo(23, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(15, -25, 2.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#C8402A'; ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(24, -8); ctx.lineTo(9, 4); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.translate(10, -36); ctx.rotate(-0.1); sombrero(ctx, '#8A5A2B'); ctx.restore();
+      const arriba = est === 'ya' || anim?.quien === 'gallina' || anim?.quien === 'pronto';
+      const rc = anim && (anim.quien === 'gallina' || anim.quien === 'pronto') && anim.t < 0.22 ? 0.55 * (1 - anim.t / 0.22) : 0;
+      ctx.save(); ctx.translate(8, 10); revolver(ctx, arriba && !cae, rc); ctx.restore();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = TINTA; ctx.fillStyle = '#F3EBDD';
+      ctx.beginPath(); ctx.ellipse(-2, 10, 14, 9, arriba ? -0.15 : -0.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    function pintarZorro(ctx, x, y, cae) {
+      ctx.save(); ctx.translate(x, y); if (cae) ctx.rotate(Math.min(1.5, cae * 4));
+      if (tiembla > 0) ctx.translate(Math.sin(tt * 90) * 2, 0);
+      ctx.lineWidth = 2.4; ctx.strokeStyle = TINTA;
+      ctx.fillStyle = '#E8792F'; ctx.beginPath(); ctx.moveTo(18, 20); ctx.quadraticCurveTo(48, 10, 44, -14); ctx.quadraticCurveTo(36, 10, 16, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFF3E0'; ctx.beginPath(); ctx.arc(44, -14, 5, 0, TAU); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.fillRect(-9, 26, 5, 16); ctx.fillRect(4, 26, 5, 16);
+      ctx.fillStyle = '#E8792F'; ctx.beginPath(); ctx.ellipse(0, 8, 20, 26, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFF3E0'; ctx.beginPath(); ctx.ellipse(-3, 12, 10, 16, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#E8792F'; ctx.beginPath(); ctx.moveTo(-26, -20); ctx.lineTo(-10, -36); ctx.lineTo(-4, -46); ctx.lineTo(2, -34); ctx.lineTo(10, -36); ctx.quadraticCurveTo(14, -14, -2, -10); ctx.quadraticCurveTo(-18, -8, -26, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFF3E0'; ctx.beginPath(); ctx.moveTo(-26, -20); ctx.quadraticCurveTo(-14, -12, -4, -14); ctx.quadraticCurveTo(-14, -22, -26, -20); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(-27, -20, 2.6, 0, TAU); ctx.arc(-8, -26, 2.4, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(-2, -40); ctx.rotate(0.15); sombrero(ctx, '#4A3320'); ctx.restore();
+      const arriba = est === 'ya' || anim?.quien === 'zorro' || anim?.quien === 'pronto';
+      const rc = anim && anim.quien === 'zorro' && anim.t < 0.22 ? 0.55 * (1 - anim.t / 0.22) : 0;
+      ctx.save(); ctx.translate(-8, 10); ctx.scale(-1, 1); revolver(ctx, arriba && !cae, rc); ctx.restore();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = TINTA; ctx.fillStyle = '#E8792F'; ctx.beginPath(); ctx.ellipse(-4, 10, 8, 6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    function letrero(ctx, s, x, y, tam, color) {
+      ctx.font = `900 ${tam}px Georgia, "Times New Roman", serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(3, tam * 0.14); ctx.strokeStyle = TINTA; ctx.strokeText(s, x, y);
+      ctx.fillStyle = color; ctx.fillText(s, x, y);
+    }
+    return partida(canvas, op, {
+      icono: '🤠', titulo: '🤠 Duelo al amanecer', vidas: 3, mando: 'duelo',
+      lineas: ['Cuando salga ¡YA!, dispara antes que el zorro:', 'toca la pantalla, el botón o el espacio.', 'Si te adelantas, pierdes una vida.', 'Suena la campana con el ¡YA!; los golpes', 'secos y las palabras parecidas son trampas.'],
+      iniciar(g) {
+        g.mando?.etiqueta('sonido', sonido.callado ? '🔇' : '🔊', sonido.callado ? 'Activar el sonido' : 'Quitar el sonido');
+      },
+      medir(g) { esc = g.W / VW; VH = Math.max(300, (g.H - HUD) / esc); },
+      empezar() { const a = sonido.abrir(); if (a) sonido.preparar(a); nuevaRonda(); },
+      tocar(g) { disparar(g); },
+      accion(g, b) {
+        if (b === 'sonido') {
+          sonido.callar(!sonido.callado);
+          if (!sonido.callado) { sonido.abrir(); if (est === 'espera') sonido.vientoOn(true); }
+          g.mando?.etiqueta('sonido', sonido.callado ? '🔇' : '🔊', sonido.callado ? 'Activar el sonido' : 'Quitar el sonido');
+        } else disparar(g);
+      },
+      parar() { sonido.vientoOn(false); },
+      paso(g, dt) {
+        tt += dt; stT += dt;
+        // Si la app estuvo en pausa (o se atascó) en plena espera, la ronda vuelve a empezar sin castigo.
+        const ahora = performance.now();
+        if ((est === 'espera' || est === 'ya') && ahora - ultimoPaso > 300) { nuevaRonda(); return; }
+        ultimoPaso = ahora;
+        if (tiembla > 0) tiembla -= dt; else if (est === 'espera' && Math.random() < dt * 0.5) tiembla = 0.18;
+        if (rodador.v === 0 && Math.random() < dt * 0.08) { rodador.x = -30; rodador.v = 60 + Math.random() * 50; }
+        if (rodador.v) { rodador.x += rodador.v * dt; if (rodador.x > VW + 40) rodador.v = 0; }
+        if (anim) anim.t += dt;
+        if (est === 'espera') {
+          if (amagos.length && stT >= amagos[0]) { amagos.shift(); amagoT = 0.55; llamar(AMAGOS[Math.floor(Math.random() * AMAGOS.length)], true); sonido.golpe(); }
+          if (amagoT > 0 && (amagoT -= dt) <= 0) llamar(`Ronda ${ronda} · Prepárate…`);
+          if (stT >= espera) { est = 'ya'; goAt = performance.now(); llamar('¡YA!', true); amagoT = 0; sonido.vientoOn(false); sonido.campana(); }
+        } else if (est === 'ya') {
+          if (performance.now() - goAt >= zorroMs) {
+            est = 'res'; anim = { quien: 'zorro', t: 0 }; llamar('¡Bang!', true); sonido.disparo(); sonido.triste();
+            linea = `El zorro ha sido más rápido (${Math.round(zorroMs)} ms)`; perder(g);
+          }
+        } else if (est === 'res') {
+          if (g.vidas <= 0) { if (!finPedido) { finPedido = true; sonido.vientoOn(false); g.acabar(1.6); } } else if (stT > 2.2) nuevaRonda();
+        }
+      },
+      dibujar(g) {
+        const { ctx, W, H } = g;
+        ctx.fillStyle = '#4C5E9B'; ctx.fillRect(0, 0, W, H);
+        ctx.save(); ctx.translate(0, HUD); ctx.scale(esc, esc);
+        const hz = VH * 0.58;
+        const cielo = ctx.createLinearGradient(0, -HUD / esc, 0, hz);
+        cielo.addColorStop(0, '#4C5E9B'); cielo.addColorStop(0.55, '#E9876A'); cielo.addColorStop(1, '#F7D27A');
+        ctx.fillStyle = cielo; ctx.fillRect(0, -HUD / esc, VW, hz + HUD / esc);
+        ctx.fillStyle = '#FFE7A3'; ctx.beginPath(); ctx.arc(VW / 2, hz, 62, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = 'rgba(255,231,163,.35)'; ctx.beginPath(); ctx.arc(VW / 2, hz, 86, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#A75C45'; ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(0, hz - 40); ctx.lineTo(30, hz - 48); ctx.lineTo(70, hz - 48); ctx.lineTo(84, hz - 18); ctx.lineTo(260, hz - 14);
+        ctx.lineTo(276, hz - 56); ctx.lineTo(330, hz - 60); ctx.lineTo(344, hz - 30); ctx.lineTo(VW, hz - 30); ctx.lineTo(VW, hz); ctx.fill();
+        ctx.fillStyle = '#6E3F24';
+        ctx.fillRect(0, hz - 110, 58, 110); ctx.fillRect(0, hz - 128, 40, 18);
+        ctx.fillRect(VW - 62, hz - 100, 62, 100); ctx.fillRect(VW - 46, hz - 118, 46, 18);
+        ctx.fillStyle = '#4A2A16'; ctx.fillRect(14, hz - 60, 26, 60); ctx.fillRect(VW - 44, hz - 58, 24, 58);
+        ctx.fillStyle = '#F2C661'; ctx.font = '700 11px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('SALOON', 29, hz - 90); ctx.fillText('GRANJA', VW - 31, hz - 82);
+        const suelo = ctx.createLinearGradient(0, hz, 0, VH); suelo.addColorStop(0, '#D9A35F'); suelo.addColorStop(1, '#B67D3E');
+        ctx.fillStyle = suelo; ctx.fillRect(0, hz, VW, VH - hz);
+        ctx.fillStyle = 'rgba(122,75,32,.35)';
+        for (let i = 0; i < 14; i++) ctx.fillRect((i * 53) % VW, hz + 20 + (i * 37) % Math.max(20, VH - hz - 30), 18, 3);
+        if (rodador.v) {
+          ctx.save(); ctx.translate(rodador.x, hz + 40); ctx.rotate(rodador.x / 12); ctx.strokeStyle = '#8A6A3A'; ctx.lineWidth = 2;
+          for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(0, 0, 10 - i, i, i + 4); ctx.stroke(); }
+          ctx.restore();
+        }
+        const gy = hz + Math.min(110, (VH - hz) * 0.55);
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(86, gy + 44, 30, 6, 0, 0, TAU); ctx.ellipse(VW - 86, gy + 44, 30, 6, 0, 0, TAU); ctx.fill();
+        const caeG = anim && (anim.quien === 'zorro' || anim.quien === 'pronto') && anim.t > 0.12 ? anim.t - 0.12 : 0;
+        const caeZ = anim && anim.quien === 'gallina' && anim.t > 0.12 ? anim.t - 0.12 : 0;
+        pintarGallina(ctx, 86, gy, caeG); pintarZorro(ctx, VW - 86, gy, caeZ);
+        if (anim) {
+          const by = gy + 5, deG = anim.quien !== 'zorro', mx = deG ? 126 : VW - 126, dir = deG ? 1 : -1;
+          if (anim.t < 0.09) fogonazo(ctx, mx, by, dir, anim.t / 0.09);
+          if (anim.t < 0.12) {
+            const k = anim.t / 0.12, x = mx + dir * (VW - 252) * k;
+            ctx.strokeStyle = 'rgba(255,240,170,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - dir * 26, by); ctx.lineTo(x, by); ctx.stroke();
+            ctx.fillStyle = '#C9A24A'; ctx.fillRect(x - 3, by - 1.5, 6, 3);
+          }
+          for (let i = 0; i < 4; i++) {
+            const k = Math.max(0, anim.t - 0.04 * i);
+            if (k > 0 && k < 1.2) { ctx.fillStyle = `rgba(235,230,220,${0.5 * (1 - k / 1.2)})`; ctx.beginPath(); ctx.arc(mx + dir * (4 + i * 5) + Math.sin(k * 3 + i) * 3, by - k * 26 - i * 3, 4 + k * 9, 0, TAU); ctx.fill(); }
+          }
+        }
+        if (llamada) letrero(ctx, llamada, VW / 2, VH * 0.13, grande ? (llamada === '¡YA!' ? 72 : 56) : 24, grande && llamada === '¡YA!' ? '#FFE14D' : '#FFFFFF');
+        if (linea) texto(ctx, linea, VW / 2, VH * 0.27, 15, '#FFFFFF', 'center', 800);
+        if (ganadas) texto(ctx, `${ganadas} ${ganadas === 1 ? 'duelo ganado' : 'duelos ganados'}`, VW / 2, VH - 16, 13, 'rgba(59,42,26,.8)', 'center', 800);
+        ctx.restore();
+      },
+      huevos: () => ganadas,
+    });
+  }
+
+  window.Arcade = Object.assign(window.Arcade || {}, { gallinero, picotea, pollitos, bomba, vuela, invasores, duelo });
 })();

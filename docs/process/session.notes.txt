@@ -13,6 +13,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-21: Arcade, Invasores del corral y Duelo al amanecer; apuestas cerradas con la primera recogida del día (v130).
 - 2026-12-21: Salidas, las tarjetas Por comprador y Frescura de lo entregado pasan de Informes a Salidas (v129).
 - 2026-12-20: Ajustes, la documentación pasa de Administración a su propia sección 📚 Documentación (v128).
 - 2026-12-20: hucha eliminada, I2 cerrado (v127, esquema 12).
