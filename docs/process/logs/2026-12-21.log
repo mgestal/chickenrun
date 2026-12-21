@@ -14,3 +14,6 @@
 19:30 INFO  Arcade: Tractor a la feria, traído de un artefacto del propietario. Mando nuevo 'analogico' (joystick que da [x, y] de −1 a 1); teclado combinado propio; arrastre con def.mover. Medalla 🚜.
 19:30 INFO  Verificado v133: php -l y node --check sin errores; en una copia aislada, partida completa en Chromium a 400 × 820 con teclado (guardada y con medalla) y prueba del joystick analógico (gira y acelera).
 19:30 WARN  Publicada v133.
+19:50 INFO  Tirachinas: tensar() solo suena cuando cambia la tensión y se apaga a los 70 ms; con la goma quieta, silencio. El chasquido al soltar no cambia.
+19:50 INFO  Verificado v134: node --check sin errores; dos tiros en Chromium en una copia aislada, sin excepciones.
+19:50 WARN  Publicada v134.

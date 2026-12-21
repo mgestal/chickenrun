@@ -1730,8 +1730,12 @@
       const a = sonido.abrir();
       if (a) SFX[nombre](a, a.currentTime, ...args);
     }
-    /** Crujido de la goma, más agudo cuanto más se tensa (k de 0 a 1). */
+    /** Crujido de la goma, más agudo cuanto más se tensa (k de 0 a 1). Solo suena mientras cambia la tensión: con la goma quieta, calla. */
+    let kAnt = 0;
     function tensar(k) {
+      const cambio = Math.abs(k - kAnt);
+      if (cambio < 0.01) return;
+      kAnt = k;
       const a = sonido.abrir();
       if (!a) return;
       if (!goma) {
@@ -1742,9 +1746,11 @@
       }
       const t0 = a.currentTime;
       goma.o.frequency.setTargetAtTime(60 + k * 90, t0, 0.03); goma.f.frequency.setTargetAtTime(500 + k * 900, t0, 0.03);
-      goma.ga.gain.setTargetAtTime(k > 0 ? 0.04 + k * 0.05 : 0, t0, 0.04);
+      goma.ga.gain.cancelScheduledValues(t0);
+      goma.ga.gain.setTargetAtTime(k > 0 ? 0.04 + k * 0.05 : 0, t0, 0.015);
+      goma.ga.gain.setTargetAtTime(0, t0 + 0.07, 0.03);   // se apaga enseguida si el dedo deja de moverse
     }
-    const soltarGoma = () => { if (goma && sonido.ac) goma.ga.gain.setTargetAtTime(0, sonido.ac.currentTime, 0.02); };
+    const soltarGoma = () => { kAnt = 0; if (goma && sonido.ac) { goma.ga.gain.cancelScheduledValues(sonido.ac.currentTime); goma.ga.gain.setTargetAtTime(0, sonido.ac.currentTime, 0.02); } };
     const BOTON_SONIDO = { x: 30, y: HUD + 24, r: 18 };
 
     let G, esc = 1, ox = 0, oy = 0, t = 0, acum = 0;

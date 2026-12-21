@@ -3,16 +3,16 @@
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v133';
+const CACHE = 'ponedero-v134';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=133',
-  'js/curiosidades.js?v=133',
-  'js/app.js?v=133',
-  'js/arcade.js?v=133',
-  'js/arcade-granja.js?v=133',
-  'js/matter.min.js?v=133',
+  'css/styles.css?v=134',
+  'js/curiosidades.js?v=134',
+  'js/app.js?v=134',
+  'js/arcade.js?v=134',
+  'js/arcade-granja.js?v=134',
+  'js/matter.min.js?v=134',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',

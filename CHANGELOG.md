@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v134 - 2026-12-21
+
+### Cambiado
+
+- Tirachinas del corral: la goma solo cruje mientras se tensa o se afloja, no mientras se mantiene tensa. Al soltarla suena el chasquido.
+
 ## v133 - 2026-12-21
 
 ### Añadido
