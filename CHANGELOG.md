@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v129 - 2026-12-21
+
+### Cambiado
+
+- Salidas: las tarjetas «Por comprador» y «🥚 Frescura de lo entregado» pasan de Informes a Salidas, bajo el listado. Usan el periodo del filtro, pero no el filtro de comprador. La frescura ya no se compara con el periodo anterior.
+
 ## v128 - 2026-12-20
 
 ### Cambiado

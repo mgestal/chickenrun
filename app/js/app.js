@@ -2578,10 +2578,13 @@ function filtroInicial() {
 // ---------------------------------------------------------------- Ventas
 async function vistaVentas(el) {
   const f = estado.filtroVentas ??= { ...filtroInicial(), comprador: '' };
-  const [ventas, , pedidos] = await Promise.all([
-    api(`ventas.php?desde=${f.desde}&hasta=${f.hasta}${f.comprador ? `&comprador_id=${f.comprador}` : ''}`),
+  const q = `desde=${f.desde}&hasta=${f.hasta}`;
+  const [ventas, , pedidos, comp, bal] = await Promise.all([
+    api(`ventas.php?${q}${f.comprador ? `&comprador_id=${f.comprador}` : ''}`),
     cargarCompradores(),
     api('pedidos.php'),
+    api(`informes.php?tipo=compradores&${q}`),
+    api(`informes.php?tipo=balance&${q}`),
   ]);
   const sel = `<label>Comprador <select name="comprador"><option value="">Todos</option>
     ${estado.compradores.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.comprador) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
@@ -2624,7 +2627,9 @@ async function vistaVentas(el) {
           <span>Propios: ${docenas(tot.hProp)} · <b class="positivo">${euros(tot.propios)}</b></span>
           <span>Recibidos: ${docenas(tot.hRec)} · <b class="positivo">${euros(tot.total - tot.propios)}</b></span>
         </div>` : `<p class="vacio">${ventas.length ? 'No hay salidas de los tipos marcados en este periodo.' : 'No hay salidas en este periodo.'}</p>`}
-    </section>`;
+    </section>
+    ${htmlCompradoresInforme(comp)}
+    ${htmlFrescuraInforme(bal.frescura)}`;
 }
 
 // ---------------------------------------------------------------- Gastos
@@ -2829,6 +2834,26 @@ const chipRango = (rMin, rMax) => (rMin == null ? '—'
   : rMin === rMax ? chipEdad(rMin)
   : `<span class="chip-fr chip-rango ${claseGrado(rMax)}"><span class="${claseGrado(rMin)}">${decEdad(rMin)}</span>–<span class="${claseGrado(rMax)}">${decEdad(rMax)} d</span></span>`);
 
+/** Tarjeta «Por comprador» (Salidas): docenas, regalos, frecuencia, precio medio e ingresos de informes.php?tipo=compradores. */
+function htmlCompradoresInforme(comp) {
+  const t = comp.totales;
+  return `<section class="tarjeta bloque">
+        <h2>Por comprador</h2>
+        ${comp.compradores.length ? `<div class="tabla-scroll"><table class="tabla-compacta">
+          <thead><tr><th>Comprador</th><th class="col-ancho">Última</th><th>Docenas</th><th class="col-ancho">Gratis</th><th title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>Ingresos</th></tr></thead>
+          <tbody>${comp.compradores.map((c) => `<tr>
+            <td>${esc(c.comprador)}<span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span></td>
+            <td class="col-ancho" title="Última compra o entrega gratuita">${fechaTabla(c.ultima)}</td><td>${docenas(c.huevos)}${c.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(c.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
+            <td title="${c.entregas} ${c.entregas === 1 ? 'entrega' : 'entregas'} en el periodo">${cadaDias(c.frecuencia_dias)}</td>
+            <td>${c.precio_medio_cent === null ? '—' : euros(c.precio_medio_cent)}</td>
+            <td class="positivo">${euros(c.ingresos_cent)}</td></tr>`).join('')}
+          </tbody>
+          <tfoot><tr><td>Total</td><td class="col-ancho"></td><td>${docenas(t.huevos)}${t.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(t.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td></tr></tfoot>
+        </table></div>
+        <p class="pequeno suave">«Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
+      </section>`;
+}
+
 function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
   if (!fr?.huevos) return `<section class="tarjeta bloque"><h2>🥚 Frescura de lo entregado</h2><p class="vacio">Sin ventas ni regalos en este periodo.</p></section>`;
   const pct = (n) => Math.round(n / fr.huevos * 100);
@@ -2854,7 +2879,7 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
             <td class="celda-chip col-ancho">${chipEdad(c.edad_max, edadTxt(c.edad_max))}</td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en su propia tabla y los descartes no cuentan.</p>
+      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en Informes y los descartes no cuentan.</p>
     </section>`;
 }
 
@@ -3067,7 +3092,6 @@ async function vistaInformes(el) {
   };
   const conVar = (valor, v) => (v ? `<span class="con-var">${valor}${v}</span>` : valor);
   const maxCat = Math.max(1, ...gas.categorias.map((c) => c.total_cent));
-  const t = comp.totales;
   // Coste por docena sin la amortización del inmovilizado (interruptor): fuera del coste según consumo.
   const hayAmort = !!(bal.amortizacion_cent || B?.amortizacion_cent);
   const sinAmort = estado.costeSinAmort && hayAmort;
@@ -3280,24 +3304,6 @@ async function vistaInformes(el) {
         <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
         <li><b>Costes autoconsumo:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
       </ul>`}
-    </section>
-
-    ${htmlFrescuraInforme(bal.frescura, B?.frescura, cmpMedia)}
-
-    <section class="tarjeta bloque">
-      <h2>Por comprador</h2>
-      ${comp.compradores.length ? `<div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Comprador</th><th class="col-ancho">Última</th><th>Docenas</th><th class="col-ancho">Gratis</th><th title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>Ingresos</th></tr></thead>
-        <tbody>${comp.compradores.map((c) => `<tr>
-          <td>${esc(c.comprador)}<span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span></td>
-          <td class="col-ancho" title="Última compra o entrega gratuita">${fechaTabla(c.ultima)}</td><td>${docenas(c.huevos)}${c.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(c.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
-          <td title="${c.entregas} ${c.entregas === 1 ? 'entrega' : 'entregas'} en el periodo">${cadaDias(c.frecuencia_dias)}</td>
-          <td>${c.precio_medio_cent === null ? '—' : euros(c.precio_medio_cent)}</td>
-          <td class="positivo">${euros(c.ingresos_cent)}</td></tr>`).join('')}
-        </tbody>
-        <tfoot><tr><td>Total</td><td class="col-ancho"></td><td>${docenas(t.huevos)}${t.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(t.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td></tr></tfoot>
-      </table></div>
-      <p class="pequeno suave">«Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
     </section>
 
     <section class="tarjeta bloque">

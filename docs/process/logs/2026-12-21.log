@@ -1,0 +1,3 @@
+10:00 INFO  Salidas: las tarjetas Por comprador y Frescura de lo entregado pasan de Informes a Salidas (htmlCompradoresInforme, htmlFrescuraInforme sin comparación).
+10:00 INFO  Verificado v129: node --check sin errores; en una copia aislada, Salidas muestra las dos tarjetas bajo el listado e Informes ya no las tiene; captura en Chromium a 400 px sin desplazamiento horizontal.
+10:00 WARN  Publicada v129: Por comprador y Frescura de lo entregado en Salidas.
