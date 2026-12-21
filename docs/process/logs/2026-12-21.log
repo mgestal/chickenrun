@@ -5,3 +5,6 @@
 16:10 INFO  Apuestas: adivina_objetivo() cierra el día en cuanto hay una recogida con fecha de hoy; puestas.php hace que Gallinator apueste antes de la primera recogida.
 16:10 INFO  Verificado v130: php -l y node --check sin errores; en una copia aislada, partidas completas de los dos juegos en Chromium a 400 px, guardadas y con medalla; apuesta abierta, recogida de hoy, apuesta cerrada (POST 409) y bot apostado.
 16:10 WARN  Publicada v130.
+17:50 INFO  Arcade: Tirachinas del corral, traído de un artefacto del propietario. Matter.js 0.20.0 copiado en app/js (MIT), cargado solo para este juego y en la caché del service worker. Motor común: def.mover y def.levantar para arrastrar. Medalla 🪵.
+17:50 INFO  Verificado v131: php -l y node --check sin errores; en una copia aislada, partidas completas en Chromium a 400 × 820 y a 820 × 380: nivel 1 superado, nivel 2 cargado, vidas perdidas con los puntos del nivel devueltos, partida guardada y con medalla.
+17:50 WARN  Publicada v131.

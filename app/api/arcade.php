@@ -15,9 +15,11 @@ $yo = requerir_sesion();
 
 // Puntos por segundo de media imposibles de superar jugando limpio (con margen).
 const ARCADE_MAX_POR_SEGUNDO = ['atrapa' => 8, 'carrera' => 40, 'gallinero' => 6, 'picotea' => 700, 'pollitos' => 6,
-    'bomba' => 150, 'vuela' => 2, 'invasores' => 100, 'duelo' => 250];
+    'bomba' => 150, 'vuela' => 2, 'invasores' => 100, 'duelo' => 250,
+    'tirachinas' => 200];
 // picotea: cazar 4 zorros asustados da 3000 en pocos segundos; invasores: el halcón da hasta 300 de golpe;
-// duelo: cada ronda dura 4 s o más y da como mucho unos 760 (50 + lo que tarda el zorro en la 1.ª)
+// duelo: cada ronda dura 4 s o más y da como mucho unos 760 (50 + lo que tarda el zorro en la 1.ª);
+// tirachinas: el nivel 1 de un tiro da unos 315 (2 zorros, 3 bloques y 2 gallinas sobrantes) en 3 s
 
 /** Velocidad de los juegos en % (Ajustes → Gamificación), 50-200. */
 function arcade_velocidad(): int

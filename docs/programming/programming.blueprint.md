@@ -28,7 +28,7 @@ Las reglas de negocio están abajo, en [Reglas de negocio](#reglas-de-negocio). 
 - Interfaz: llama a la API con `api(ruta, {method, body})`, que envía la cabecera CSRF `X-Ponedero: 1`.
 
 ### Minijuegos (`app/js/arcade.js`, `app/js/arcade-granja.js`)
-- Responsabilidad: nueve juegos de canvas. Se cargan solo al jugar.
+- Responsabilidad: diez juegos de canvas. Se cargan solo al jugar. Tirachinas usa Matter.js (`js/matter.min.js`, licencia MIT en `js/matter.LICENSE.txt`), que solo se carga para ese juego.
 - Interfaz: `Arcade.<juego>(canvas, {record, velocidad})` devuelve `{fin, parar()}`. `fin` da `{puntos, huevos, segundos}` o `null`.
 
 ### API (`app/api/*.php`)

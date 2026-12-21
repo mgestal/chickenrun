@@ -1,9 +1,11 @@
-// Juegos → Arcade: siete minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
+// Juegos → Arcade: ocho minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
 // junto a js/arcade.js (cargarArcade() en app.js) y los añade a window.Arcade con la misma interfaz:
 //   window.Arcade.<juego>(canvas, {record, velocidad}) → {fin: Promise<{puntos, huevos, segundos} | null>, parar()}
 //   gallinero: Guarda el gallinero (tocar zorros) · picotea: Picotea (laberinto) · pollitos: Pollitos en fila
 //   (serpiente) · bomba: Huevo bomba (huevos que explotan) · vuela: Vuela, pollito (aletear entre vallas) ·
-//   invasores: Invasores del corral (disparar huevos a los zorros) · duelo: Duelo al amanecer (reflejos, con sonido).
+//   invasores: Invasores del corral (disparar huevos a los zorros) · duelo: Duelo al amanecer (reflejos, con sonido) ·
+//   tirachinas: Tirachinas del corral (física con js/matter.min.js, que cargarArcade() carga solo para este juego).
+// Arrastrar: def.tocar al pulsar, def.mover mientras se arrastra y def.levantar al soltar.
 // Los que se mueven con el dedo añaden debajo del canvas un mando (joystick y, en Huevo bomba, botones):
 // `.arcade-mando` dentro del diálogo, que se quita al parar o al empezar otra partida.
 'use strict';
@@ -177,13 +179,15 @@
       if (empezar() || g.fase !== 'jugando') return;
       abajo = true; sx = ev.clientX; sy = ev.clientY;
       def.tocar?.(g, ...enCanvas(ev));
+      if (def.mover) try { canvas.setPointerCapture(ev.pointerId); } catch { /* sin captura */ }
     };
     const pm = (ev) => {
+      if (abajo && def.mover && g.fase === 'jugando') { def.mover(g, ...enCanvas(ev)); return; }
       if (!abajo || !def.deslizar || g.fase !== 'jugando') return;
       const dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (Math.hypot(dx, dy) > 18) { def.dir?.(g, eje(dx, dy, def.actual?.(g))); sx = ev.clientX; sy = ev.clientY; }
     };
-    const pu = () => { abajo = false; };
+    const pu = () => { if (abajo) def.levantar?.(g); abajo = false; };
     const kd = (ev) => {
       const d = DIRS[ev.code];
       if (d) {
@@ -1601,5 +1605,309 @@
     });
   }
 
-  window.Arcade = Object.assign(window.Arcade || {}, { gallinero, picotea, pollitos, bomba, vuela, invasores, duelo });
+
+  // ---------------------------------------------------------------- Tirachinas del corral
+  // Física con Matter.js (js/matter.min.js, que cargarArcade() trae solo para este juego): se tensa la goma
+  // arrastrando hacia atrás y la gallina derriba construcciones de madera, paja y piedra con zorros dentro.
+  // Las marrones aceleran y las negras explotan si se toca en pleno vuelo. Cinco niveles que se repiten (desde la
+  // 2.ª vuelta, una gallina menos si hay 4 o más). 3 vidas: sin gallinas y con zorros en pie, pierdes una y repites
+  // el nivel con los puntos que tenías al empezarlo.
+  function tirachinas(canvas, op) {
+    const M = window.Matter;
+    const WW = 760, GY = 380, SX = 120, SY = 300, MAXPULL = 80, POWER = 0.175, VX0 = 20, VX1 = 740, VY0 = 120, VY1 = 420;
+    const MAT = {
+      wood: { density: 0.0016, hp: 6, fill: '#C08A4E', line: '#8A5A2B', pts: 5 },
+      hay: { density: 0.0007, hp: 3, fill: '#E6C15A', line: '#B8902E', pts: 3 },
+      stone: { density: 0.004, hp: 16, fill: '#9AA3AB', line: '#6E7A85', pts: 8 },
+    };
+    const P_ZORRO = 50, P_GALLINA = 100;
+    // [material, x, y, ancho, alto] (centro) o ['f', x, y, radio] (zorro); gallinas: w blanca, b marrón, k negra
+    const NIVELES = [
+      { hens: 'www', parts: [['wood', 540, 340, 14, 80], ['wood', 620, 340, 14, 80], ['wood', 580, 293, 110, 14], ['f', 580, 272, 13], ['f', 580, 366, 12]] },
+      { hens: 'wwb', parts: [['hay', 520, 355, 40, 40], ['hay', 520, 315, 40, 40], ['hay', 600, 355, 40, 40], ['hay', 600, 315, 40, 40], ['wood', 560, 288, 140, 14], ['f', 560, 268, 13], ['wood', 650, 340, 14, 80], ['wood', 700, 340, 14, 80], ['wood', 675, 293, 70, 14], ['f', 675, 366, 12], ['f', 675, 272, 12]] },
+      { hens: 'wbk', parts: [['stone', 500, 360, 30, 40], ['stone', 620, 360, 30, 40], ['wood', 560, 333, 160, 14], ['f', 560, 366, 12], ['wood', 515, 290, 14, 72], ['wood', 605, 290, 14, 72], ['wood', 560, 247, 110, 14], ['f', 560, 312, 12], ['hay', 560, 227, 36, 26], ['f', 560, 200, 12]] },
+      { hens: 'wkbw', parts: [['wood', 480, 355, 40, 40], ['wood', 520, 355, 40, 40], ['wood', 560, 355, 40, 40], ['wood', 600, 355, 40, 40], ['wood', 640, 355, 40, 40], ['wood', 500, 315, 40, 40], ['f', 540, 320, 13], ['wood', 580, 315, 40, 40], ['wood', 620, 315, 40, 40], ['wood', 520, 275, 40, 40], ['wood', 600, 275, 40, 40], ['f', 560, 280, 13], ['wood', 560, 235, 40, 40], ['f', 560, 205, 12], ['f', 690, 366, 12]] },
+      { hens: 'wbkkw', parts: [['stone', 460, 340, 20, 80], ['stone', 540, 340, 20, 80], ['stone', 500, 293, 120, 14], ['f', 500, 366, 12], ['wood', 620, 340, 14, 80], ['wood', 700, 340, 14, 80], ['wood', 660, 293, 110, 14], ['f', 660, 366, 12], ['stone', 475, 252, 20, 68], ['stone', 525, 252, 20, 68], ['stone', 500, 212, 80, 14], ['f', 500, 270, 12], ['hay', 660, 266, 40, 40], ['f', 660, 236, 12], ['wood', 580, 260, 14, 60], ['f', 580, 215, 12]] },
+    ];
+    let G, esc = 1, ox = 0, oy = 0, t = 0, acum = 0;
+    let motor = null, bloques = [], zorros = [], gallinas = [], cola = [], vuela = null, especial = false;
+    let est = 'apunta', nivel = 0, vuelta = 1, asentar = 0, gracia = 0, espera = 0, siguiente = null;
+    let parts = [], tirar = null, inicio = null, ptsNivel = 0, espantados = 0, espNivel = 0, pista = '';
+
+    function construir(n) {
+      if (motor) { M.Events.off(motor); M.Engine.clear(motor); }
+      nivel = n;
+      motor = M.Engine.create();
+      motor.gravity.y = 1;
+      M.Composite.add(motor.world, M.Bodies.rectangle(WW / 2 + 400, GY + 60, WW + 1200, 120, { isStatic: true, friction: 0.9, label: 'ground' }));
+      bloques = []; zorros = []; gallinas = []; parts = []; vuela = null; asentar = 0; gracia = 1; especial = false; tirar = null;
+      for (const p of NIVELES[n].parts) {
+        let b;
+        if (p[0] === 'f') {
+          b = M.Bodies.circle(p[1], p[2], p[3], { density: 0.0012, friction: 0.6, restitution: 0.2, label: 'fox' });
+          b.hp = 2.2; b.r = p[3]; zorros.push(b);
+        } else {
+          const m = MAT[p[0]];
+          b = M.Bodies.rectangle(p[1], p[2], p[3], p[4], { density: m.density, friction: 0.8, restitution: 0.05, label: 'block' });
+          b.mat = p[0]; b.hp = m.hp; b.w = p[3]; b.h = p[4]; bloques.push(b);
+        }
+        M.Composite.add(motor.world, b);
+      }
+      cola = [...NIVELES[n].hens];
+      if (vuelta > 1 && cola.length >= 4) cola.pop();
+      M.Events.on(motor, 'collisionStart', golpe);
+      ptsNivel = G.puntos; espNivel = espantados;
+      est = 'apunta'; pista = 'Arrastra hacia atrás y suelta';
+    }
+    function golpe(ev) {
+      if (gracia > 0) return;
+      for (const pr of ev.pairs) {
+        const a = pr.bodyA, b = pr.bodyB;
+        const v = M.Vector.magnitude(M.Vector.sub(a.velocity, b.velocity));
+        if (v < 1.4) continue;
+        for (const [x, o] of [[a, b], [b, a]]) {
+          if (x.hp === undefined) continue;
+          const mf = o.isStatic ? 1.2 : Math.min(2.5, Math.max(0.5, o.mass / 3));   // lo pesado hace más daño
+          x.hp -= (v - 1) * mf * (x.label === 'fox' ? 0.55 : 0.32);
+        }
+      }
+    }
+    function polvo(x, y, col, n = 12, tam = 4) {
+      for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 1 + Math.random() * 3; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, t: 1, col, tam }); }
+    }
+    function sumar(n, x, y) { G.sumar(n); if (x !== undefined) parts.push({ x, y, vx: 0, vy: -0.6, t: 1.2, txt: '+' + n }); }
+    function lanzar(v) {
+      const k = cola.shift();
+      const b = M.Bodies.circle(SX, SY, 14, { density: 0.004, friction: 0.5, restitution: 0.35, frictionAir: 0.002, label: 'hen' });
+      b.kind = k;
+      M.Body.setVelocity(b, v);
+      M.Composite.add(motor.world, b);
+      gallinas.push(b); vuela = b; especial = k !== 'w';
+      est = 'vuela'; asentar = 0;
+      pista = especial ? (k === 'b' ? 'Toca para acelerar' : 'Toca para explotar') : '';
+    }
+    function usarEspecial() {
+      if (!vuela || !especial) return;
+      especial = false; pista = '';
+      const c = vuela.position;
+      if (vuela.kind === 'b') {
+        const m = M.Vector.magnitude(vuela.velocity) || 1;
+        M.Body.setVelocity(vuela, M.Vector.mult(vuela.velocity, Math.max(1.9, 16 / m)));
+        polvo(c.x, c.y, '#FFF7E6', 8, 3); G.decir('¡Acelerón!', 0.6);
+      } else if (vuela.kind === 'k') {
+        polvo(c.x, c.y, '#F2902A', 30, 6); polvo(c.x, c.y, TINTA, 16, 5); G.decir('¡Bum!', 0.6); vibrar(80);
+        for (const b of [...bloques, ...zorros]) {
+          const d = M.Vector.sub(b.position, c), dist = M.Vector.magnitude(d);
+          if (dist < 120) {
+            const f = 1 - dist / 120;
+            M.Body.applyForce(b, b.position, M.Vector.mult(M.Vector.normalise(d), f * 0.06 * b.mass));
+            b.hp -= f * (b.label === 'fox' ? 4 : 9);
+          }
+        }
+        M.Composite.remove(motor.world, vuela);
+        gallinas = gallinas.filter((h) => h !== vuela);
+        vuela = null;
+      }
+    }
+    function acabarNivel(gana) {
+      est = 'fin'; pista = ''; tirar = null;
+      if (gana) {
+        for (let i = 0; i < cola.length; i++) sumar(P_GALLINA);
+        G.decir(cola.length ? `¡Nivel superado! +${cola.length * P_GALLINA}` : '¡Nivel superado!', 1.4);
+        espera = 1.5;
+        siguiente = () => {
+          if (nivel + 1 < NIVELES.length) { construir(nivel + 1); G.decir(`Nivel ${nivel + 1}`, 1); }
+          else { vuelta++; construir(0); G.decir(`¡Vuelta ${vuelta}!`, 1.2); }
+        };
+      } else {
+        G.vidas--;
+        vibrar(150);
+        if (G.vidas <= 0) { G.decir('¡Se escaparon los zorros!', 2); G.acabar(1.5); siguiente = null; return; }
+        G.decir('Sin gallinas: −1 vida', 1.4);
+        espera = 1.5;
+        siguiente = () => { G.puntos = ptsNivel; espantados = espNivel; construir(nivel); G.decir(`Nivel ${nivel + 1}`, 1); };
+      }
+    }
+    function paso60() {
+      M.Engine.update(motor, 1000 / 60);
+      if (gracia > 0) gracia -= 1 / 60;
+      for (const b of [...bloques]) {
+        if (b.hp <= 0 || b.position.y > 620) {
+          M.Composite.remove(motor.world, b);
+          bloques = bloques.filter((x) => x !== b);
+          if (b.hp <= 0) { polvo(b.position.x, b.position.y, MAT[b.mat].fill, 12, 5); sumar(MAT[b.mat].pts, b.position.x, b.position.y); }
+        }
+      }
+      for (const f of [...zorros]) {
+        if (f.hp <= 0 || f.position.y > 520 || f.position.x < -100 || f.position.x > WW + 300) {
+          M.Composite.remove(motor.world, f);
+          zorros = zorros.filter((x) => x !== f);
+          polvo(f.position.x, f.position.y, '#E8792F', 16, 5);
+          sumar(P_ZORRO, f.position.x, f.position.y - 10);
+          espantados++;
+        }
+      }
+      for (const h of [...gallinas]) {
+        if (h.position.x > WW + 400 || h.position.x < -200 || h.position.y > 620) {
+          M.Composite.remove(motor.world, h);
+          gallinas = gallinas.filter((x) => x !== h);
+          if (h === vuela) vuela = null;
+        }
+      }
+      for (const p of parts) { p.x += p.vx; p.y += p.vy; if (!p.txt) p.vy += 0.12; p.t -= 1 / 60; }
+      parts = parts.filter((p) => p.t > 0);
+      if (est === 'vuela') {
+        asentar += 1 / 60;
+        const quieto = ![...bloques, ...zorros, ...gallinas].some((b) => b.speed > 0.25);
+        if (!zorros.length && asentar > 0.8) { acabarNivel(true); return; }
+        if ((asentar > 1.5 && quieto) || asentar > 9) {
+          if (!zorros.length) acabarNivel(true);
+          else if (!cola.length) acabarNivel(false);
+          else { est = 'apunta'; vuela = null; especial = false; pista = ''; }
+        }
+      }
+    }
+
+    function gallina(ctx, x, y, ang, kind, r = 14) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.lineWidth = 2; ctx.strokeStyle = TINTA;
+      ctx.fillStyle = '#D8402A'; ctx.beginPath(); ctx.arc(-3, -r + 1, 4.5, 0, TAU); ctx.arc(3, -r, 4.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = kind === 'b' ? '#B9773A' : kind === 'k' ? '#2E2A2A' : '#FFFFFF';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(4, -4, 4.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(5, -4, 2, 0, TAU); ctx.fill();
+      ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(8, -7); ctx.stroke();
+      ctx.fillStyle = '#F2A23A'; ctx.beginPath(); ctx.moveTo(r - 2, -1); ctx.lineTo(r + 7, 2); ctx.lineTo(r - 2, 5); ctx.closePath(); ctx.fill();
+      if (kind === 'k') {
+        ctx.strokeStyle = '#E8B820'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r + 2, -6); ctx.quadraticCurveTo(-r - 6, -12, -r - 2, -18); ctx.stroke();
+        ctx.fillStyle = '#F2902A'; ctx.beginPath(); ctx.arc(-r - 2, -18, 2.5 + Math.sin(t * 20), 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+    function zorro(ctx, b) {
+      const r = b.r;
+      ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle); ctx.lineWidth = 2; ctx.strokeStyle = TINTA;
+      ctx.fillStyle = '#E8792F'; ctx.beginPath();
+      ctx.moveTo(-r * 0.9, -r * 0.2); ctx.lineTo(-r * 0.75, -r * 1.15); ctx.lineTo(-r * 0.25, -r * 0.7); ctx.lineTo(r * 0.25, -r * 0.7); ctx.lineTo(r * 0.75, -r * 1.15); ctx.lineTo(r * 0.9, -r * 0.2);
+      ctx.arc(0, 0, r * 0.92, -0.2, Math.PI + 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFF3E0'; ctx.beginPath(); ctx.ellipse(0, r * 0.4, r * 0.45, r * 0.38, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = TINTA;
+      if (b.hp < 1.2) {
+        ctx.lineWidth = 1.8; ctx.beginPath();
+        for (const sx of [-1, 1]) { ctx.moveTo(sx * r * 0.38 - 3, -r * 0.2 - 3); ctx.lineTo(sx * r * 0.38 + 3, -r * 0.2 + 3); ctx.moveTo(sx * r * 0.38 + 3, -r * 0.2 - 3); ctx.lineTo(sx * r * 0.38 - 3, -r * 0.2 + 3); }
+        ctx.stroke();
+      } else { ctx.beginPath(); ctx.arc(-r * 0.38, -r * 0.2, 2.2, 0, TAU); ctx.arc(r * 0.38, -r * 0.2, 2.2, 0, TAU); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, r * 0.25, 2.2, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    function bloque(ctx, b) {
+      const m = MAT[b.mat];
+      ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
+      ctx.fillStyle = m.fill; ctx.strokeStyle = m.line; ctx.lineWidth = 2;
+      rr(ctx, -b.w / 2, -b.h / 2, b.w, b.h, b.mat === 'stone' ? 3 : 2); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 1; ctx.beginPath();
+      if (b.mat === 'wood') {
+        if (b.w >= b.h) for (let y = -b.h / 2 + 5; y < b.h / 2; y += 6) { ctx.moveTo(-b.w / 2 + 3, y); ctx.lineTo(b.w / 2 - 3, y); }
+        else for (let x = -b.w / 2 + 5; x < b.w / 2; x += 6) { ctx.moveTo(x, -b.h / 2 + 3); ctx.lineTo(x, b.h / 2 - 3); }
+      }
+      if (b.mat === 'hay') for (let y = -b.h / 2 + 6; y < b.h / 2; y += 7) { ctx.moveTo(-b.w / 2 + 2, y); ctx.lineTo(b.w / 2 - 2, y); }
+      if (b.mat === 'stone') { ctx.moveTo(-b.w / 2 + 4, -2); ctx.lineTo(0, 3); ctx.lineTo(b.w / 2 - 6, -1); }
+      ctx.stroke();
+      const dmg = 1 - b.hp / m.hp;   // grietas según el daño
+      if (dmg > 0.35) {
+        ctx.strokeStyle = 'rgba(40,25,10,.7)'; ctx.lineWidth = 1.5; ctx.beginPath();
+        ctx.moveTo(-b.w * 0.3, -b.h * 0.3); ctx.lineTo(0, 0); ctx.lineTo(b.w * 0.2, -b.h * 0.1);
+        if (dmg > 0.65) { ctx.moveTo(0, 0); ctx.lineTo(-b.w * 0.1, b.h * 0.35); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function horquilla(ctx, detras) {
+      ctx.lineCap = 'round'; ctx.lineWidth = 9; ctx.beginPath();
+      if (detras) { ctx.strokeStyle = '#7A4B20'; ctx.moveTo(SX + 4, GY); ctx.lineTo(SX + 4, SY + 30); ctx.lineTo(SX + 14, SY - 6); }
+      else { ctx.strokeStyle = '#8A5A2B'; ctx.moveTo(SX, SY + 30); ctx.lineTo(SX - 10, SY - 6); }
+      ctx.stroke(); ctx.lineCap = 'butt';
+    }
+
+    return partida(canvas, op, {
+      icono: '🪵', titulo: '🪵 Tirachinas del corral', vidas: 3,
+      lineas: ['Arrastra hacia atrás y suelta', 'para lanzar la gallina.', 'Derriba a todos los zorros.', 'Marrón: toca en vuelo y acelera.', 'Negra: toca en vuelo y explota.', 'Mejor con el móvil en horizontal.'],
+      iniciar(g) { G = g; vuelta = 1; espantados = 0; construir(0); },
+      medir(g) {
+        esc = Math.min(g.W / (VX1 - VX0), (g.H - HUD - 6) / (VY1 - VY0));
+        ox = (g.W - (VX1 - VX0) * esc) / 2 - VX0 * esc;
+        oy = g.H - VY1 * esc;
+      },
+      empezar(g) { g.decir('Nivel 1', 1); },
+      tocar(g, x, y) {
+        if (est === 'vuela') { usarEspecial(); return; }
+        if (est === 'apunta' && cola.length) { inicio = [x, y]; tirar = { x: 0, y: 0 }; }
+      },
+      mover(g, x, y) {
+        if (!tirar) return;
+        let dx = (x - inicio[0]) / esc, dy = (y - inicio[1]) / esc;
+        const m = Math.hypot(dx, dy);
+        if (m > MAXPULL) { dx *= MAXPULL / m; dy *= MAXPULL / m; }
+        tirar = { x: dx, y: dy };
+      },
+      levantar(g) {
+        if (tirar && g.fase === 'jugando' && est === 'apunta' && Math.hypot(tirar.x, tirar.y) > 14) lanzar({ x: -tirar.x * POWER, y: -tirar.y * POWER });
+        tirar = null;
+      },
+      accion(g, b) { if (b === 'principal') usarEspecial(); },
+      paso(g, dt) {
+        t += dt;
+        if (espera > 0 && (espera -= dt) <= 0 && siguiente) { const s = siguiente; siguiente = null; s(); }
+        acum = Math.min(acum + dt, 0.2);
+        while (acum >= 1 / 60) { paso60(); acum -= 1 / 60; }
+      },
+      dibujar(g) {
+        const { ctx, W, H } = g;
+        const cielo = ctx.createLinearGradient(0, 0, 0, H);
+        cielo.addColorStop(0, '#8FCBEA'); cielo.addColorStop(1, '#E6F4EC');
+        ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, H);
+        ctx.save(); ctx.translate(ox, oy); ctx.scale(esc, esc);
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        for (const [x, y, s] of [[120, 150, 1], [380, 125, 0.8], [620, 165, 1.1]]) { rr(ctx, x - 40 * s + ((t * 4) % 900) - 100, y, 90 * s, 24 * s, 12 * s); ctx.fill(); }
+        ctx.fillStyle = '#A9D18E'; ctx.beginPath(); ctx.ellipse(160, GY + 10, 300, 90, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#93C47A'; ctx.beginPath(); ctx.ellipse(640, GY + 10, 320, 70, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#A8743D';
+        for (let x = -200; x < SX - 50; x += 22) ctx.fillRect(x, GY - 26, 6, 26);
+        ctx.fillRect(-200, GY - 20, SX - 30 + 200, 4); ctx.fillRect(-200, GY - 10, SX - 30 + 200, 4);
+        ctx.fillStyle = '#7DB561'; ctx.fillRect(-2000, GY, WW + 4000, 400);
+        ctx.fillStyle = '#6EA553'; ctx.fillRect(-2000, GY, WW + 4000, 6);
+        horquilla(ctx, true);
+        const cargada = est === 'apunta' && cola.length;
+        let hx = SX, hy = SY;
+        if (cargada && tirar) {
+          hx = SX + tirar.x; hy = SY + tirar.y;
+          let px = SX, py = SY, vx = -tirar.x * POWER, vy = -tirar.y * POWER;
+          const gp = motor.gravity.y * 0.001 * (1000 / 60) ** 2;
+          ctx.fillStyle = 'rgba(255,255,255,.9)';
+          for (let i = 0; i < 40; i++) { vy += gp; px += vx; py += vy; if (i % 4 === 3) { ctx.beginPath(); ctx.arc(px, py, 3 - i / 30, 0, TAU); ctx.fill(); } }
+        }
+        if (cargada) { ctx.strokeStyle = '#4A2A16'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(SX + 14, SY - 6); ctx.lineTo(hx, hy); ctx.stroke(); gallina(ctx, hx, hy, 0, cola[0]); }
+        for (const b of bloques) bloque(ctx, b);
+        for (const f of zorros) zorro(ctx, f);
+        for (const h of gallinas) gallina(ctx, h.position.x, h.position.y, h.angle, h.kind);
+        if (cargada) { ctx.strokeStyle = '#4A2A16'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(SX - 10, SY - 6); ctx.lineTo(hx, hy); ctx.stroke(); }
+        horquilla(ctx, false);
+        cola.slice(cargada ? 1 : 0).forEach((k, i) => gallina(ctx, SX - 34 - i * 24, GY - 12, 0, k, 11));
+        for (const p of parts) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, p.t));
+          if (p.txt) {
+            ctx.font = '900 16px system-ui, -apple-system, "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.strokeStyle = TINTA; ctx.lineWidth = 3; ctx.strokeText(p.txt, p.x, p.y); ctx.fillStyle = '#FFFFFF'; ctx.fillText(p.txt, p.x, p.y);
+          } else { ctx.fillStyle = p.col; ctx.fillRect(p.x - p.tam / 2, p.y - p.tam / 2, p.tam, p.tam); }
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        texto(ctx, `Nivel ${nivel + 1}${vuelta > 1 ? ` · vuelta ${vuelta}` : ''}`, 14, HUD + 16, 13, 'rgba(59,42,26,.8)', 'left', 800);
+        if (pista) texto(ctx, pista, W / 2, H - 14, 14, TINTA, 'center', 800);
+      },
+      parar() { if (motor) { M.Events.off(motor); M.Engine.clear(motor); } },
+      huevos: () => espantados,
+    });
+  }
+
+  window.Arcade = Object.assign(window.Arcade || {}, { gallinero, picotea, pollitos, bomba, vuela, invasores, duelo, tirachinas });
 })();

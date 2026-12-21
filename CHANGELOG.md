@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v131 - 2026-12-21
+
+### Añadido
+
+- Arcade: 🪵 Tirachinas del corral, un juego de física. Se tensa la goma y la gallina derriba construcciones con zorros dentro. Cinco niveles que se repiten y 3 vidas. Medalla única 🪵 Tiradora certera. Se juega en una ventana ancha y, con el móvil en horizontal, a pantalla completa.
+
 ## v130 - 2026-12-21
 
 ### Añadido

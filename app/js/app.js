@@ -1719,6 +1719,13 @@ const ARCADE = {
     resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'duelo ganado' : 'duelos ganados'} en ${fmtDuracionSeg(r.segundos)}`,
     bien: 1500,
   },
+  tirachinas: {
+    titulo: '🪵 Tirachinas del corral',
+    texto: 'Arrastra el dedo hacia atrás para tensar la goma y suelta para lanzar la gallina contra las construcciones de madera, paja y piedra donde se esconden los zorros. Las gallinas marrones aceleran y las negras explotan si tocas la pantalla en pleno vuelo. Zorro 50, bloques de 3 a 8 y cada gallina que sobra al acabar el nivel, 100. Cinco niveles que se repiten (desde la segunda vuelta, con una gallina menos). Si te quedas sin gallinas, pierdes una vida (3) y repites el nivel. Mejor con el móvil en horizontal.',
+    resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'zorro derribado' : 'zorros derribados'} en ${fmtDuracionSeg(r.segundos)}`,
+    bien: 1000,
+    apaisado: true,   // ventana ancha (dialog.arcade.apaisado)
+  },
 };
 
 /** Arcade: minijuegos, dos por fila. Cada uno con tu récord, el botón de jugar, la descripción plegada y la clasificación (de siempre y de la semana). */
@@ -1752,7 +1759,7 @@ function htmlJuegoArcade(a) {
 }
 
 /** Carga js/arcade.js y js/arcade-granja.js (solo la primera vez que se juega), con la misma versión que app.js. */
-async function cargarArcade() {
+async function cargarArcade(juego) {
   const v = new URL($('script[src*="js/app.js"]').src).searchParams.get('v') ?? '';
   const cargar = (f) => new Promise((ok, mal) => {
     const s = document.createElement('script');
@@ -1762,19 +1769,20 @@ async function cargarArcade() {
     document.head.appendChild(s);
   });
   if (!window.Arcade?.atrapa) await cargar('arcade.js');
-  if (!window.Arcade?.duelo) await cargar('arcade-granja.js');
+  if (!window.Arcade?.tirachinas) await cargar('arcade-granja.js');
+  if (juego === 'tirachinas' && !window.Matter) await cargar('matter.min.js');   // motor de física, solo para este
 }
 
 /** Partida de un juego de Arcade a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
 async function jugarArcade(juego) {
   const cfg = ARCADE[juego];
   if (!cfg) return;
-  await cargarArcade();
+  await cargarArcade(juego);
   const ini = await api(`arcade.php?juego=${juego}`);
   let record = ini.mio.record ?? 0;
   const velocidad = (ini.velocidad ?? 100) / 100;
   const dlg = document.createElement('dialog');
-  dlg.className = 'arcade';
+  dlg.className = cfg.apaisado ? 'arcade apaisado' : 'arcade';
   dlg.innerHTML = `<canvas aria-label="${esc(ini.nombre)}"></canvas>
     <button type="button" class="arcade-salir" aria-label="Salir">✕</button>
     <div class="arcade-fin" hidden></div>`;
