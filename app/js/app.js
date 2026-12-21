@@ -1721,7 +1721,7 @@ const ARCADE = {
   },
   tirachinas: {
     titulo: '🪵 Tirachinas del corral',
-    texto: 'Arrastra el dedo hacia atrás para tensar la goma y suelta para lanzar la gallina contra las construcciones de madera, paja y piedra donde se esconden los zorros. Las gallinas marrones aceleran y las negras explotan si tocas la pantalla en pleno vuelo. Zorro 50, bloques de 3 a 8 y cada gallina que sobra al acabar el nivel, 100. Cinco niveles que se repiten (desde la segunda vuelta, con una gallina menos). Si te quedas sin gallinas, pierdes una vida (3) y repites el nivel. Mejor con el móvil en horizontal.',
+    texto: 'Arrastra el dedo hacia atrás para tensar la goma y suelta para lanzar la gallina contra las construcciones de madera, paja y piedra donde se esconden los zorros. Las gallinas marrones aceleran y las negras explotan si tocas la pantalla en pleno vuelo. Zorro 50, bloques de 3 a 8 y cada gallina que sobra al acabar el nivel, 100. Lo que cae encima de un zorro lo aplasta. Tras los cinco primeros niveles vienen niveles infinitos, cada vez más difíciles. Si te quedas sin gallinas, pierdes una vida (3) y repites el nivel. Tiene sonido (botón 🔊). Mejor con el móvil en horizontal.',
     resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'zorro derribado' : 'zorros derribados'} en ${fmtDuracionSeg(r.segundos)}`,
     bien: 1000,
     apaisado: true,   // ventana ancha (dialog.arcade.apaisado)

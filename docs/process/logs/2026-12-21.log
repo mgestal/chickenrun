@@ -8,3 +8,6 @@
 17:50 INFO  Arcade: Tirachinas del corral, traído de un artefacto del propietario. Matter.js 0.20.0 copiado en app/js (MIT), cargado solo para este juego y en la caché del service worker. Motor común: def.mover y def.levantar para arrastrar. Medalla 🪵.
 17:50 INFO  Verificado v131: php -l y node --check sin errores; en una copia aislada, partidas completas en Chromium a 400 × 820 y a 820 × 380: nivel 1 superado, nivel 2 cargado, vidas perdidas con los puntos del nivel devueltos, partida guardada y con medalla.
 17:50 WARN  Publicada v131.
+18:40 INFO  Tirachinas actualizado desde la nueva versión del artefacto: efectos de sonido con Web Audio (comparten el silencio con el Duelo; botón 🔊 en el canvas), niveles infinitos generados con semilla fija y daño por aplastamiento. Ya no hay vueltas.
+18:40 INFO  Verificado v132: node --check sin errores; en una copia aislada, partidas en Chromium a 820 × 380 desde los niveles 1, 6, 10, 15 y 31: sin excepciones, torres de 3 pisos visibles y la cola de 7 gallinas cabe.
+18:40 WARN  Publicada v132.

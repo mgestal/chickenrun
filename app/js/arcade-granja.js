@@ -1609,12 +1609,13 @@
   // ---------------------------------------------------------------- Tirachinas del corral
   // Física con Matter.js (js/matter.min.js, que cargarArcade() trae solo para este juego): se tensa la goma
   // arrastrando hacia atrás y la gallina derriba construcciones de madera, paja y piedra con zorros dentro.
-  // Las marrones aceleran y las negras explotan si se toca en pleno vuelo. Cinco niveles que se repiten (desde la
-  // 2.ª vuelta, una gallina menos si hay 4 o más). 3 vidas: sin gallinas y con zorros en pie, pierdes una y repites
-  // el nivel con los puntos que tenías al empezarlo.
+  // Las marrones aceleran y las negras explotan si se toca en pleno vuelo; lo que cae encima de un zorro lo aplasta.
+  // Cinco niveles fijos y luego infinitos, generados con módulos al azar (semilla fija por nivel), cada vez más
+  // difíciles. 3 vidas: sin gallinas y con zorros en pie, pierdes una y repites el nivel con los puntos que tenías al
+  // empezarlo. Efectos de sonido con Web Audio (el mismo `sonido` y el mismo 🔊/🔇 que el Duelo, en el canvas).
   function tirachinas(canvas, op) {
     const M = window.Matter;
-    const WW = 760, GY = 380, SX = 120, SY = 300, MAXPULL = 80, POWER = 0.175, VX0 = 20, VX1 = 740, VY0 = 120, VY1 = 420;
+    const WW = 760, GY = 380, SX = 120, SY = 300, MAXPULL = 80, POWER = 0.175, VX0 = 20, VX1 = 740, VY0 = 70, VY1 = 420;   // a la vista: x 20-740, y 70-420 (torres de 3 pisos)
     const MAT = {
       wood: { density: 0.0016, hp: 6, fill: '#C08A4E', line: '#8A5A2B', pts: 5 },
       hay: { density: 0.0007, hp: 3, fill: '#E6C15A', line: '#B8902E', pts: 3 },
@@ -1629,9 +1630,122 @@
       { hens: 'wkbw', parts: [['wood', 480, 355, 40, 40], ['wood', 520, 355, 40, 40], ['wood', 560, 355, 40, 40], ['wood', 600, 355, 40, 40], ['wood', 640, 355, 40, 40], ['wood', 500, 315, 40, 40], ['f', 540, 320, 13], ['wood', 580, 315, 40, 40], ['wood', 620, 315, 40, 40], ['wood', 520, 275, 40, 40], ['wood', 600, 275, 40, 40], ['f', 560, 280, 13], ['wood', 560, 235, 40, 40], ['f', 560, 205, 12], ['f', 690, 366, 12]] },
       { hens: 'wbkkw', parts: [['stone', 460, 340, 20, 80], ['stone', 540, 340, 20, 80], ['stone', 500, 293, 120, 14], ['f', 500, 366, 12], ['wood', 620, 340, 14, 80], ['wood', 700, 340, 14, 80], ['wood', 660, 293, 110, 14], ['f', 660, 366, 12], ['stone', 475, 252, 20, 68], ['stone', 525, 252, 20, 68], ['stone', 500, 212, 80, 14], ['f', 500, 270, 12], ['hay', 660, 266, 40, 40], ['f', 660, 236, 12], ['wood', 580, 260, 14, 60], ['f', 580, 215, 12]] },
     ];
+    const NL = NIVELES.length;
+    const nombreNivel = (n) => (n < NL ? `Nivel ${n + 1}` : `Infinito ${n - NL + 1}`);
+    function azar(semilla) {   // mulberry32: el mismo nivel infinito sale igual al repetirlo
+      return () => {
+        semilla = (semilla + 0x6D2B79F5) | 0;
+        let x = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla);
+        x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    /** Nivel infinito n (≥ NL): arcos, pilas y búnkeres de izquierda a derecha; más piedra, más pisos y más gallinas especiales con d. */
+    function generar(n) {
+      const d = n - NL + 1, R = azar(n * 7919 + 13), ps = [];
+      const mat = () => { const r = R(), st = Math.min(0.45, 0.04 + d * 0.05), hy = Math.max(0.12, 0.35 - d * 0.03); return r < st ? 'stone' : r < st + hy ? 'hay' : 'wood'; };
+      const maxPisos = Math.min(3, 1 + Math.floor(d / 3));
+      let x = 430 + R() * 30;
+      for (;;) {
+        const k = R(), tipo = k < 0.45 ? 'arco' : k < 0.75 ? 'pila' : 'bunker', w = tipo === 'arco' ? 110 : tipo === 'pila' ? 40 : 84;
+        if (x + w > 740) break;
+        const cx = x + w / 2;
+        if (tipo === 'arco') {
+          const pisos = Math.min(maxPisos, Math.max(1 + Math.floor(d / 6), 1 + Math.floor(R() * maxPisos)));
+          let base = GY;
+          for (let f = 0; f < pisos; f++) {
+            const m = mat(), techo = mat();
+            ps.push([m, cx - 40, base - 40, 14, 80], [m, cx + 40, base - 40, 14, 80], [techo, cx, base - 87, 110, 14]);
+            if (R() < 0.75) ps.push(['f', cx, base - 13, 12]);
+            base -= 94;
+          }
+          ps.push(['f', cx, base - 13, 12]);
+        } else if (tipo === 'pila') {
+          const h = 2 + Math.floor(R() * Math.min(3, 1 + d / 2));
+          for (let i = 0; i < h; i++) ps.push([mat(), cx, GY - 18 - 36 * i, 36, 36]);
+          ps.push(['f', cx, GY - 36 * h - 13, 12]);
+        } else {
+          const m = R() < 0.6 ? 'stone' : mat();
+          ps.push([m, cx - 32, GY - 25, 20, 50], [m, cx + 32, GY - 25, 20, 50], [mat(), cx, GY - 57, 84, 14], ['f', cx, GY - 13, 12]);
+          if (R() < 0.5) ps.push([mat(), cx, GY - 82, 36, 36]);
+        }
+        x += w + 14 + R() * 16;
+      }
+      const nz = ps.filter((q) => q[0] === 'f').length, bolsa = 'wwbk' + (d > 3 ? 'kb' : '');
+      const cuantas = Math.min(8, Math.max(3, nz + (d < 4 ? 1 : 0)));
+      let hens = '';
+      for (let i = 0; i < cuantas; i++) hens += i === 0 ? 'w' : bolsa[Math.floor(R() * bolsa.length)];
+      return { hens, parts: ps };
+    }
+
+    // Efectos de sonido (Web Audio, con `sonido` del Duelo: mismo contexto y mismo ajuste de silencio)
+    let goma = null, ultSfx = 0, nSfx = 0;
+    const ruidos = {};
+    const ruidoBuf = (a) => ruidos[a.sampleRate] || (ruidos[a.sampleRate] = sonido.ruido(a, 1));
+    function env(a, nodo, t0, pico, ata, cae) {
+      const ga = a.createGain();
+      ga.gain.setValueAtTime(0.0001, t0); ga.gain.exponentialRampToValueAtTime(pico, t0 + ata); ga.gain.exponentialRampToValueAtTime(0.0001, t0 + ata + cae);
+      nodo.connect(ga).connect(a.destination);
+    }
+    function nz(a, t0, seg, tipo, f, q, pico, ata, cae, f2) {
+      const n = a.createBufferSource(); n.buffer = ruidoBuf(a);
+      const bq = a.createBiquadFilter(); bq.type = tipo; bq.frequency.setValueAtTime(f, t0);
+      if (f2) bq.frequency.exponentialRampToValueAtTime(f2, t0 + ata + cae);
+      bq.Q.value = q; n.connect(bq); env(a, bq, t0, pico, ata, cae); n.start(t0); n.stop(t0 + seg);
+    }
+    function tono(a, t0, tipo, f, f2, pico, ata, cae) {
+      const o = a.createOscillator(); o.type = tipo; o.frequency.setValueAtTime(f, t0);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + ata + cae);
+      env(a, o, t0, pico, ata, cae); o.start(t0); o.stop(t0 + ata + cae + 0.05);
+    }
+    // Como mucho 13 golpes por segundo: que una torre al caer no sea un muro de ruido
+    const cabe = () => { const n = performance.now(); if (n - ultSfx > 1000) { ultSfx = n; nSfx = 0; } return ++nSfx < 14; };
+    const SFX = {
+      cacareo(a, t0) { tono(a, t0, 'square', 700, 1100, 0.08, 0.01, 0.06); tono(a, t0 + 0.08, 'square', 900, 600, 0.07, 0.01, 0.09); nz(a, t0, 0.2, 'bandpass', 1800, 4, 0.05, 0.005, 0.12); },
+      goma(a, t0) { tono(a, t0, 'sawtooth', 180, 90, 0.18, 0.005, 0.25); nz(a, t0, 0.3, 'bandpass', 900, 1, 0.25, 0.005, 0.22, 300); },
+      zas(a, t0) { nz(a, t0, 0.5, 'bandpass', 600, 2, 0.35, 0.04, 0.35, 2400); },
+      golpe(a, t0, m, v) {
+        const p = Math.min(0.6, 0.08 + v * 0.05);
+        if (m === 'wood') { tono(a, t0, 'triangle', 220 + Math.random() * 60, 140, p, 0.002, 0.12); nz(a, t0, 0.15, 'bandpass', 900, 3, p * 0.7, 0.002, 0.08); }
+        else if (m === 'stone') { tono(a, t0, 'square', 420 + Math.random() * 80, 300, p * 0.4, 0.001, 0.06); nz(a, t0, 0.12, 'highpass', 2500, 1, p * 0.6, 0.001, 0.06); }
+        else if (m === 'hay') nz(a, t0, 0.25, 'bandpass', 2200, 0.8, p * 0.6, 0.01, 0.16);
+        else tono(a, t0, 'sine', 160, 70, p * 0.8, 0.002, 0.12);
+      },
+      rotura(a, t0, m) {
+        if (m === 'stone') { nz(a, t0, 0.4, 'lowpass', 2000, 1, 0.5, 0.002, 0.3, 300); tono(a, t0, 'square', 180, 60, 0.2, 0.002, 0.2); }
+        else if (m === 'hay') nz(a, t0, 0.4, 'bandpass', 1800, 0.7, 0.45, 0.01, 0.3, 700);
+        else { for (let i = 0; i < 4; i++) nz(a, t0 + i * 0.035, 0.1, 'bandpass', 700 + Math.random() * 900, 4, 0.4, 0.002, 0.06); tono(a, t0, 'triangle', 160, 70, 0.25, 0.002, 0.18); }
+      },
+      zorro(a, t0) { tono(a, t0, 'sawtooth', 900, 300, 0.12, 0.01, 0.28); nz(a, t0 + 0.05, 0.4, 'lowpass', 1500, 1, 0.3, 0.01, 0.3, 200); tono(a, t0 + 0.12, 'sine', 300, 900, 0.12, 0.01, 0.15); },
+      bum(a, t0) { nz(a, t0, 1.2, 'lowpass', 3000, 0.7, 0.9, 0.003, 0.9, 120); tono(a, t0, 'sine', 110, 35, 0.8, 0.003, 0.5); },
+      gana(a, t0) { [523, 659, 784, 1047].forEach((f, i) => tono(a, t0 + i * 0.12, 'triangle', f, 0, 0.22, 0.01, i === 3 ? 0.6 : 0.18)); },
+      pierde(a, t0) { [392, 370, 349, 311].forEach((f, i) => tono(a, t0 + i * 0.25, 'triangle', f, i === 3 ? 250 : 0, 0.18, 0.02, i === 3 ? 0.6 : 0.22)); },
+    };
+    function sfx(nombre, ...args) {
+      if ((nombre === 'golpe' || nombre === 'rotura') && !cabe()) return;
+      const a = sonido.abrir();
+      if (a) SFX[nombre](a, a.currentTime, ...args);
+    }
+    /** Crujido de la goma, más agudo cuanto más se tensa (k de 0 a 1). */
+    function tensar(k) {
+      const a = sonido.abrir();
+      if (!a) return;
+      if (!goma) {
+        const o = a.createOscillator(), f = a.createBiquadFilter(), ga = a.createGain();
+        o.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 6; ga.gain.value = 0;
+        o.connect(f).connect(ga).connect(a.destination); o.start();
+        goma = { o, f, ga };
+      }
+      const t0 = a.currentTime;
+      goma.o.frequency.setTargetAtTime(60 + k * 90, t0, 0.03); goma.f.frequency.setTargetAtTime(500 + k * 900, t0, 0.03);
+      goma.ga.gain.setTargetAtTime(k > 0 ? 0.04 + k * 0.05 : 0, t0, 0.04);
+    }
+    const soltarGoma = () => { if (goma && sonido.ac) goma.ga.gain.setTargetAtTime(0, sonido.ac.currentTime, 0.02); };
+    const BOTON_SONIDO = { x: 30, y: HUD + 24, r: 18 };
+
     let G, esc = 1, ox = 0, oy = 0, t = 0, acum = 0;
     let motor = null, bloques = [], zorros = [], gallinas = [], cola = [], vuela = null, especial = false;
-    let est = 'apunta', nivel = 0, vuelta = 1, asentar = 0, gracia = 0, espera = 0, siguiente = null;
+    let est = 'apunta', nivel = 0, asentar = 0, gracia = 0, espera = 0, siguiente = null;
     let parts = [], tirar = null, inicio = null, ptsNivel = 0, espantados = 0, espNivel = 0, pista = '';
 
     function construir(n) {
@@ -1641,7 +1755,8 @@
       motor.gravity.y = 1;
       M.Composite.add(motor.world, M.Bodies.rectangle(WW / 2 + 400, GY + 60, WW + 1200, 120, { isStatic: true, friction: 0.9, label: 'ground' }));
       bloques = []; zorros = []; gallinas = []; parts = []; vuela = null; asentar = 0; gracia = 1; especial = false; tirar = null;
-      for (const p of NIVELES[n].parts) {
+      const datos = n < NL ? NIVELES[n] : generar(n);
+      for (const p of datos.parts) {
         let b;
         if (p[0] === 'f') {
           b = M.Bodies.circle(p[1], p[2], p[3], { density: 0.0012, friction: 0.6, restitution: 0.2, label: 'fox' });
@@ -1653,9 +1768,9 @@
         }
         M.Composite.add(motor.world, b);
       }
-      cola = [...NIVELES[n].hens];
-      if (vuelta > 1 && cola.length >= 4) cola.pop();
+      cola = [...datos.hens];
       M.Events.on(motor, 'collisionStart', golpe);
+      M.Events.on(motor, 'collisionActive', aplastar);
       ptsNivel = G.puntos; espNivel = espantados;
       est = 'apunta'; pista = 'Arrastra hacia atrás y suelta';
     }
@@ -1665,10 +1780,21 @@
         const a = pr.bodyA, b = pr.bodyB;
         const v = M.Vector.magnitude(M.Vector.sub(a.velocity, b.velocity));
         if (v < 1.4) continue;
+        if (v > 2.2) sfx('golpe', a.mat || b.mat || (a.label === 'fox' || b.label === 'fox' ? 'fox' : 'ground'), v);
         for (const [x, o] of [[a, b], [b, a]]) {
           if (x.hp === undefined) continue;
           const mf = o.isStatic ? 1.2 : Math.min(2.5, Math.max(0.5, o.mass / 3));   // lo pesado hace más daño
           x.hp -= (v - 1) * mf * (x.label === 'fox' ? 0.55 : 0.32);
+        }
+      }
+    }
+    /** Lo que se apoya encima de un zorro le sigue haciendo daño, más cuanto más pesa. */
+    function aplastar(ev) {
+      if (gracia > 0) return;
+      for (const pr of ev.pairs) {
+        for (const [f, o] of [[pr.bodyA, pr.bodyB], [pr.bodyB, pr.bodyA]]) {
+          if (f.label !== 'fox' || o.isStatic || o.label === 'fox') continue;
+          if (o.position.y < f.position.y - f.r * 0.3) { f.hp -= Math.min(4, o.mass) * 0.011; f.prensa = 0.3; }
         }
       }
     }
@@ -1684,6 +1810,7 @@
       M.Composite.add(motor.world, b);
       gallinas.push(b); vuela = b; especial = k !== 'w';
       est = 'vuela'; asentar = 0;
+      soltarGoma(); sfx('goma'); sfx('cacareo');
       pista = especial ? (k === 'b' ? 'Toca para acelerar' : 'Toca para explotar') : '';
     }
     function usarEspecial() {
@@ -1693,9 +1820,9 @@
       if (vuela.kind === 'b') {
         const m = M.Vector.magnitude(vuela.velocity) || 1;
         M.Body.setVelocity(vuela, M.Vector.mult(vuela.velocity, Math.max(1.9, 16 / m)));
-        polvo(c.x, c.y, '#FFF7E6', 8, 3); G.decir('¡Acelerón!', 0.6);
+        polvo(c.x, c.y, '#FFF7E6', 8, 3); G.decir('¡Acelerón!', 0.6); sfx('zas');
       } else if (vuela.kind === 'k') {
-        polvo(c.x, c.y, '#F2902A', 30, 6); polvo(c.x, c.y, TINTA, 16, 5); G.decir('¡Bum!', 0.6); vibrar(80);
+        polvo(c.x, c.y, '#F2902A', 30, 6); polvo(c.x, c.y, TINTA, 16, 5); G.decir('¡Bum!', 0.6); vibrar(80); sfx('bum');
         for (const b of [...bloques, ...zorros]) {
           const d = M.Vector.sub(b.position, c), dist = M.Vector.magnitude(d);
           if (dist < 120) {
@@ -1714,18 +1841,17 @@
       if (gana) {
         for (let i = 0; i < cola.length; i++) sumar(P_GALLINA);
         G.decir(cola.length ? `¡Nivel superado! +${cola.length * P_GALLINA}` : '¡Nivel superado!', 1.4);
+        sfx('gana');
         espera = 1.5;
-        siguiente = () => {
-          if (nivel + 1 < NIVELES.length) { construir(nivel + 1); G.decir(`Nivel ${nivel + 1}`, 1); }
-          else { vuelta++; construir(0); G.decir(`¡Vuelta ${vuelta}!`, 1.2); }
-        };
+        siguiente = () => { construir(nivel + 1); G.decir(nivel === NL ? '¡Niveles infinitos!' : nombreNivel(nivel), 1.2); };
       } else {
         G.vidas--;
         vibrar(150);
+        sfx('pierde');
         if (G.vidas <= 0) { G.decir('¡Se escaparon los zorros!', 2); G.acabar(1.5); siguiente = null; return; }
         G.decir('Sin gallinas: −1 vida', 1.4);
         espera = 1.5;
-        siguiente = () => { G.puntos = ptsNivel; espantados = espNivel; construir(nivel); G.decir(`Nivel ${nivel + 1}`, 1); };
+        siguiente = () => { G.puntos = ptsNivel; espantados = espNivel; construir(nivel); G.decir(nombreNivel(nivel), 1); };
       }
     }
     function paso60() {
@@ -1735,13 +1861,14 @@
         if (b.hp <= 0 || b.position.y > 620) {
           M.Composite.remove(motor.world, b);
           bloques = bloques.filter((x) => x !== b);
-          if (b.hp <= 0) { polvo(b.position.x, b.position.y, MAT[b.mat].fill, 12, 5); sumar(MAT[b.mat].pts, b.position.x, b.position.y); }
+          if (b.hp <= 0) { sfx('rotura', b.mat); polvo(b.position.x, b.position.y, MAT[b.mat].fill, 12, 5); sumar(MAT[b.mat].pts, b.position.x, b.position.y); }
         }
       }
       for (const f of [...zorros]) {
         if (f.hp <= 0 || f.position.y > 520 || f.position.x < -100 || f.position.x > WW + 300) {
           M.Composite.remove(motor.world, f);
           zorros = zorros.filter((x) => x !== f);
+          sfx('zorro');
           polvo(f.position.x, f.position.y, '#E8792F', 16, 5);
           sumar(P_ZORRO, f.position.x, f.position.y - 10);
           espantados++;
@@ -1758,7 +1885,8 @@
       parts = parts.filter((p) => p.t > 0);
       if (est === 'vuela') {
         asentar += 1 / 60;
-        const quieto = ![...bloques, ...zorros, ...gallinas].some((b) => b.speed > 0.25);
+        for (const f of zorros) if (f.prensa > 0) f.prensa -= 1 / 60;
+        const quieto = ![...bloques, ...zorros, ...gallinas].some((b) => b.speed > 0.25) && !zorros.some((f) => f.prensa > 0);
         if (!zorros.length && asentar > 0.8) { acabarNivel(true); return; }
         if ((asentar > 1.5 && quieto) || asentar > 9) {
           if (!zorros.length) acabarNivel(true);
@@ -1791,7 +1919,7 @@
       ctx.arc(0, 0, r * 0.92, -0.2, Math.PI + 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#FFF3E0'; ctx.beginPath(); ctx.ellipse(0, r * 0.4, r * 0.45, r * 0.38, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = TINTA;
-      if (b.hp < 1.2) {
+      if (b.hp < 1.2 || b.prensa > 0) {
         ctx.lineWidth = 1.8; ctx.beginPath();
         for (const sx of [-1, 1]) { ctx.moveTo(sx * r * 0.38 - 3, -r * 0.2 - 3); ctx.lineTo(sx * r * 0.38 + 3, -r * 0.2 + 3); ctx.moveTo(sx * r * 0.38 + 3, -r * 0.2 - 3); ctx.lineTo(sx * r * 0.38 - 3, -r * 0.2 + 3); }
         ctx.stroke();
@@ -1830,15 +1958,20 @@
 
     return partida(canvas, op, {
       icono: '🪵', titulo: '🪵 Tirachinas del corral', vidas: 3,
-      lineas: ['Arrastra hacia atrás y suelta', 'para lanzar la gallina.', 'Derriba a todos los zorros.', 'Marrón: toca en vuelo y acelera.', 'Negra: toca en vuelo y explota.', 'Mejor con el móvil en horizontal.'],
-      iniciar(g) { G = g; vuelta = 1; espantados = 0; construir(0); },
+      lineas: ['Arrastra hacia atrás y suelta', 'para lanzar la gallina.', 'Derriba a todos los zorros.', 'Marrón: toca en vuelo y acelera.', 'Negra: toca en vuelo y explota.', 'Tiene sonido (botón 🔊).', 'Mejor con el móvil en horizontal.'],
+      iniciar(g) { G = g; espantados = 0; construir(0); },
       medir(g) {
         esc = Math.min(g.W / (VX1 - VX0), (g.H - HUD - 6) / (VY1 - VY0));
         ox = (g.W - (VX1 - VX0) * esc) / 2 - VX0 * esc;
         oy = g.H - VY1 * esc;
       },
-      empezar(g) { g.decir('Nivel 1', 1); },
+      empezar(g) { sonido.abrir(); g.decir(nombreNivel(nivel), 1); },
       tocar(g, x, y) {
+        if (Math.hypot(x - BOTON_SONIDO.x, y - BOTON_SONIDO.y) < BOTON_SONIDO.r + 6) {
+          sonido.callar(!sonido.callado);
+          if (sonido.callado) soltarGoma(); else sfx('cacareo');
+          return;
+        }
         if (est === 'vuela') { usarEspecial(); return; }
         if (est === 'apunta' && cola.length) { inicio = [x, y]; tirar = { x: 0, y: 0 }; }
       },
@@ -1848,11 +1981,14 @@
         const m = Math.hypot(dx, dy);
         if (m > MAXPULL) { dx *= MAXPULL / m; dy *= MAXPULL / m; }
         tirar = { x: dx, y: dy };
+        tensar(Math.hypot(dx, dy) / MAXPULL);
       },
       levantar(g) {
         if (tirar && g.fase === 'jugando' && est === 'apunta' && Math.hypot(tirar.x, tirar.y) > 14) lanzar({ x: -tirar.x * POWER, y: -tirar.y * POWER });
         tirar = null;
+        soltarGoma();
       },
+      soltar() { soltarGoma(); },
       accion(g, b) { if (b === 'principal') usarEspecial(); },
       paso(g, dt) {
         t += dt;
@@ -1891,7 +2027,8 @@
         for (const h of gallinas) gallina(ctx, h.position.x, h.position.y, h.angle, h.kind);
         if (cargada) { ctx.strokeStyle = '#4A2A16'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(SX - 10, SY - 6); ctx.lineTo(hx, hy); ctx.stroke(); }
         horquilla(ctx, false);
-        cola.slice(cargada ? 1 : 0).forEach((k, i) => gallina(ctx, SX - 34 - i * 24, GY - 12, 0, k, 11));
+        const esperan = cola.slice(cargada ? 1 : 0), paso = Math.min(24, 62 / Math.max(1, esperan.length - 1));   // hasta 7 caben entre x 86 y 24
+        esperan.forEach((k, i) => gallina(ctx, SX - 34 - i * paso, GY - 12, 0, k, 11));
         for (const p of parts) {
           ctx.globalAlpha = Math.max(0, Math.min(1, p.t));
           if (p.txt) {
@@ -1901,10 +2038,16 @@
         }
         ctx.globalAlpha = 1;
         ctx.restore();
-        texto(ctx, `Nivel ${nivel + 1}${vuelta > 1 ? ` · vuelta ${vuelta}` : ''}`, 14, HUD + 16, 13, 'rgba(59,42,26,.8)', 'left', 800);
+        const bs = BOTON_SONIDO;
+        ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(bs.x, bs.y, bs.r, 0, TAU); ctx.fill();
+        texto(ctx, sonido.callado ? '🔇' : '🔊', bs.x, bs.y + 1, 17);
+        texto(ctx, nombreNivel(nivel), bs.x + bs.r + 10, bs.y, 13, 'rgba(59,42,26,.85)', 'left', 800);
         if (pista) texto(ctx, pista, W / 2, H - 14, 14, TINTA, 'center', 800);
       },
-      parar() { if (motor) { M.Events.off(motor); M.Engine.clear(motor); } },
+      parar() {
+        if (motor) { M.Events.off(motor); M.Engine.clear(motor); }
+        if (goma) { try { goma.o.stop(); } catch { /* ya parado */ } goma = null; }
+      },
       huevos: () => espantados,
     });
   }

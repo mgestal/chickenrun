@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v132 - 2026-12-21
+
+### Cambiado
+
+- Tirachinas del corral: efectos de sonido (goma, cacareo, golpes según el material, explosión, zorro, nivel superado o perdido), con el botón 🔊 para quitarlos. Tras los cinco primeros niveles vienen niveles infinitos generados, cada vez más difíciles. Lo que cae encima de un zorro lo aplasta.
+
 ## v131 - 2026-12-21
 
 ### Añadido
