@@ -708,6 +708,9 @@ dialog.stock-graf:not([open]) { display: none; }
 .sg-bloque.recibidos .carton-fondo { background: #C9DCF0; border-color: #8FB3DA; }
 .sg-bloque.recibidos .carton .celda { background: radial-gradient(circle at 50% 55%, #7F9EC2 0, #A4BEDC 45%, #B8CDE6 60%, transparent 62%); }
 .fila-origen { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.fila-mixto { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: end; }
+.fila-mixto[hidden] { display: none; }
+.fila-mixto .mixto-rec { padding-bottom: .7rem; color: var(--c-entrada); }
 .carton .celda { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative; }
 .carton .celda { background: radial-gradient(circle at 50% 55%, #A89C8A 0, #C3B8A6 45%, #CEC4B3 60%, transparent 62%); }
 .carton .huevo { width: 58%; height: 68%; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;

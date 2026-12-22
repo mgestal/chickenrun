@@ -34,6 +34,20 @@ Feature: Stock por origen y antigüedad
     When el administrador apunta una venta de 6 huevos propios y marca «Completar»
     Then la venta sale con 4 huevos propios y 2 huevos recibidos
 
+  @F01-S6
+  Scenario: Una salida mixta lleva el reparto que se elige
+    Given hay 10 huevos propios y 6 huevos recibidos en el stock
+    When el administrador apunta una venta de 12 huevos con origen «Ambos» y 8 propios
+    Then la venta sale con 8 huevos propios y 4 huevos recibidos
+    And en el stock quedan 2 huevos propios y 2 recibidos
+
+  @F01-S7
+  Scenario: Una salida mixta no se guarda si una parte no está en el stock
+    Given hay 10 huevos propios y 2 huevos recibidos en el stock
+    When el administrador apunta una venta de 12 huevos con origen «Ambos» y 8 propios
+    Then la API responde con el código 409 y dice cuántos huevos recibidos hay
+    And la venta no se guarda
+
   @F01-S5
   Scenario: Los descartes restan stock pero no son ventas
     Given hay 12 huevos propios en el stock

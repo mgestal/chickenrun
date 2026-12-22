@@ -18,6 +18,9 @@ Ejemplo: «La vecina nos dio 12 huevos».
 Si un huevo es **propio** (de nuestras gallinas) o **recibido**.
 Ejemplo: «Esta venta lleva 6 propios y 6 recibidos».
 
+### Salida mixta
+Salida con origen **Ambos**: lleva una parte de huevos propios y el resto recibidos, con el reparto que se elige. En el código: `origen = 'mixto'` y `ventas.propios_fijos`.
+
 ### Salida
 Huevos que dejan el stock: venta, regalo, autoconsumo o descarte. En el código: tabla `ventas`.
 Ejemplo: «Salida de 12 huevos a un comprador».

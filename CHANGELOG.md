@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v140 - 2026-12-22
+
+### Añadido
+
+- Salidas (venta, regalo, autoconsumo, descarte y entrega de encargos): nuevo origen «Ambos». Se indica cuántos huevos son propios y el resto son recibidos (por ejemplo, 8 propios y 4 recibidos). Cada parte sale de su origen con la antigüedad elegida. Si una parte no está en el stock, la salida no se guarda. En la lista sale «🥚 8 + 🔵 4».
+- Esquema 13: columna `ventas.propios_fijos`. Las bases de datos se migran solas.
+
 ## v139 - 2026-12-22
 
 ### Cambiado

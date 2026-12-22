@@ -5,6 +5,8 @@
 //   - antiguedad: 'antiguos' (se lleva los huevos más viejos) o 'recientes' (los más nuevos);
 //   - origen: 'propios', 'recibidos' o '' (cualquiera: las salidas anteriores a este cambio, que se
 //     llevan los más viejos de los dos orígenes juntos, como se hacía antes);
+//     o 'mixto' (propios_fijos huevos propios y el resto recibidos, cada parte con su antigüedad; al guardarla,
+//     las dos partes tienen que estar en stock: no se completa);
 //   - completar: si no hay bastantes del origen elegido, se completa con el otro. Al guardar una salida
 //     sin completar y sin huevos suficientes de su origen, ventas.php y autoconsumo.php dan un 409
 //     (ver comprobar_origen). Si una salida antigua se queda corta por un cambio posterior, se completa
@@ -12,16 +14,24 @@
 declare(strict_types=1);
 
 const ORIGENES    = ['propios', 'recibidos'];
+const ORIGEN_MIXTO = 'mixto';   // parte propios (propios_fijos) y parte recibidos
 const ANTIGUEDADES = ['antiguos', 'recientes'];
 
-/** Lee {antiguedad, origen, completar} de una salida; los valores ausentes toman los de $defecto. */
-function leer_origen(array $d, array $defecto = ['antiguos', 'propios']): array
+/**
+ * Lee {antiguedad, origen, completar, propios} de una salida de $huevos huevos; los valores ausentes toman los
+ * de $defecto. Devuelve [antiguedad, origen, completar, propios_fijos]: propios_fijos solo en las mixtas
+ * (de 1 a huevos − 1; las mixtas nunca completan), null en las demás.
+ */
+function leer_origen(array $d, array $defecto, int $huevos): array
 {
     $ant = $d['antiguedad'] ?? $defecto[0];
     $ori = $d['origen'] ?? $defecto[1];
     if (!in_array($ant, ANTIGUEDADES, true)) error_json("Campo 'antiguedad': usa antiguos o recientes");
-    if ($ori !== '' && !in_array($ori, ORIGENES, true)) error_json("Campo 'origen': usa propios o recibidos");
-    return [$ant, $ori, validar_bool($d['completar'] ?? 0)];
+    if ($ori !== '' && $ori !== ORIGEN_MIXTO && !in_array($ori, ORIGENES, true)) error_json("Campo 'origen': usa propios, recibidos o mixto");
+    if ($ori !== ORIGEN_MIXTO) return [$ant, $ori, validar_bool($d['completar'] ?? 0), null];
+    if ($huevos < 2) error_json('Una salida con propios y recibidos tiene que llevar al menos 2 huevos');
+    $p = validar_entero($d['propios'] ?? null, 'propios', 1, $huevos - 1);
+    return [$ant, $ori, 0, $p];
 }
 
 /**
@@ -88,7 +98,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
         foreach ($st->fetchAll(PDO::FETCH_NUM) as [$f, $n]) $dias[$f][$k] = (int) $n;
     }
     $excluir = $candidata['id'] ?? null;
-    $st = db()->prepare('SELECT id, fecha, huevos, antiguedad, origen FROM ventas WHERE fecha <= ? ORDER BY fecha, id');
+    $st = db()->prepare('SELECT id, fecha, huevos, antiguedad, origen, propios_fijos FROM ventas WHERE fecha <= ? ORDER BY fecha, id');
     $st->execute([$hasta]);
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $v) {
         if ((int) $v['id'] === $excluir) continue;
@@ -101,6 +111,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
 
     $pool = ['propios' => [], 'recibidos' => []];
     $corto = 0;
+    $cortoOrigen = ['propios' => 0, 'recibidos' => 0];   // de la candidata mixta: lo que falta de cada parte
     $salidas = [];
     $fechasSal = [];
     $edadesSal = [];
@@ -117,6 +128,22 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
             if ($v['origen'] === '' || $v['origen'] === null) {
                 $o = 'propios';
                 $resto = stock_tomar_mezcla($pool, $n, $antiguos, $t, $fe);
+            } elseif ($v['origen'] === ORIGEN_MIXTO) {
+                // Cada parte de su origen. Si una guardada se queda corta por un cambio posterior, lo que falta
+                // se toma del otro origen (como las demás), para que el total siga cuadrando con stock().
+                $quiere = ['propios' => min($n, max(0, (int) $v['propios_fijos']))];
+                $quiere['recibidos'] = $n - $quiere['propios'];
+                $falta = [];
+                foreach (ORIGENES as $x) $falta[$x] = stock_tomar($pool[$x], $quiere[$x], $antiguos, $fe[$x]);
+                if (!empty($v['candidata'])) { $cortoOrigen = $falta; $corto = $falta['propios'] + $falta['recibidos']; }
+                $o = 'propios';
+                $resto = 0;
+                foreach (ORIGENES as $x) {
+                    $otro = $x === 'propios' ? 'recibidos' : 'propios';
+                    $sin = stock_tomar($pool[$otro], $falta[$x], $antiguos, $fe[$otro]);
+                    $t[$x] += $quiere[$x] - $falta[$x] + $sin;   // sin stock en ninguno: cuenta como de su parte
+                    $t[$otro] += $falta[$x] - $sin;
+                }
             } else {
                 $o = $v['origen'];
                 $otro = $o === 'propios' ? 'recibidos' : 'propios';
@@ -143,7 +170,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
         }
     }
     foreach (ORIGENES as $o) $pool[$o] = array_values($pool[$o]);
-    return ['pool' => $pool, 'corto' => $corto, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal];
+    return ['pool' => $pool, 'corto' => $corto, 'corto_origen' => $cortoOrigen, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal];
 }
 
 /** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */
@@ -178,7 +205,17 @@ function stock_por_origen(): array
 function comprobar_origen(array $salida, bool $completar): void
 {
     if ($completar || ($salida['origen'] ?? '') === '') return;
-    $corto = stock_simular(null, $salida)['corto'];
+    $sim = stock_simular(null, $salida);
+    $corto = $sim['corto'];
+    if ($salida['origen'] === ORIGEN_MIXTO) {
+        if ($corto <= 0) return;
+        $partes = [];
+        foreach (['propios' => (int) $salida['propios_fijos'], 'recibidos' => (int) $salida['huevos'] - (int) $salida['propios_fijos']] as $o => $quiere) {
+            $falta = $sim['corto_origen'][$o];
+            if ($falta > 0) $partes[] = ($quiere - $falta ? 'solo hay ' . ($quiere - $falta) : 'no hay ninguno') . " $o (pides $quiere)";
+        }
+        error_json('No hay bastantes huevos para ese reparto: ' . implode(' y ', $partes) . '. Cambia el reparto o la cantidad.', 409);
+    }
     if ($corto <= 0) return;
     $hay = (int) $salida['huevos'] - $corto;
     $o = $salida['origen'];

@@ -15,3 +15,7 @@
 00:45 INFO  Puestas: la lista de recogidas se agrupa por día (recogidasPorDia, filaRecogida); la cifra principal es la puesta del día y cada recogida va debajo.
 00:45 INFO  Verificado v139: node --check sin errores; en una copia aislada, Chromium a 400 px con un día de dos recogidas (con hora, oro y nota) y días de una.
 00:45 WARN  Publicada v139.
+01:30 INFO  Salidas mixtas: origen 'mixto' y columna ventas.propios_fijos (esquema 13). stock_simular toma cada parte de su origen; comprobar_origen da 409 por parte; ventas.php y autoconsumo.php guardan propios_fijos. Formulario: origen «Ambos» con el campo de propios y comprobación en vivo.
+01:30 INFO  Copia previa de la BD de la Raspberry en copias-codigo/ antes de la migración al esquema 13.
+01:30 INFO  Verificado v140: php -l y node --check sin errores; en una copia aislada: venta 8+4 y autoconsumo 3+1 con lotes correctos; 409 si falta una parte; 400 si propios fuera de 1..huevos−1; PUT y paso a propios (propios_fijos a NULL); salida anterior que deja corta a una mixta: se completa y el stock cuadra con el pool; formulario de venta y de autoconsumo en Chromium a 400 px, guardado y edición.
+01:30 WARN  Publicada v140.

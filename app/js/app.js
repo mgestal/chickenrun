@@ -429,7 +429,7 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
           <button type="button" class="btn" data-paso="1" aria-label="Uno más">+</button>
         </div>
       </label>
-      ${campoOrigen(reg ? { antiguedad: reg.antiguedad, origen: reg.origen, completar: !!reg.completar }
+      ${campoOrigen(reg ? { antiguedad: reg.antiguedad, origen: reg.origen, completar: !!reg.completar, propios: reg.propios_fijos }
         : { antiguedad: 'recientes', origen: 'propios', completar: false })}
       <p class="aviso-linea" data-stock></p>
       <label>Observaciones
@@ -456,7 +456,7 @@ async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
       const huevos = parseInt(form.huevos.value, 10);
       if (!(huevos > 0)) throw new ErrorApi('Indica al menos 1 huevo');
       if (bloqueaOrigen) throw new ErrorApi($('[data-stock]', form).textContent.replace(/^⚠️ /, ''));
-      const origen = { antiguedad: form.antiguedad.value, origen: form.origen.value, completar: form.completar.checked };
+      const origen = origenDeForm(form);
       try {
         return await guardarAutoconsumo(form, huevos, origen);
       } catch (e) { avisoOrigenServidor(form, e); throw e; }
@@ -817,13 +817,21 @@ async function dialogoEntrada(e = null, fecha = null, dia = false) {
 }
 
 // ---------------------------------------------------------------- Antigüedad y origen de una salida
-/** Fila «Antigüedad · Origen» bajo la cantidad, y la casilla «Completar» (visible si falta stock del origen). */
-function campoOrigen({ antiguedad, origen, completar }) {
+/**
+ * Fila «Antigüedad · Origen» bajo la cantidad, la casilla «Completar» (visible si falta stock del origen) y,
+ * con el origen «Ambos» (mixto), cuántos son propios (el resto, recibidos).
+ */
+function campoOrigen({ antiguedad, origen, completar, propios = null }) {
   const opc = (lista, sel) => lista.map(([k, t]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${t}</option>`).join('');
+  const mixto = origen === 'mixto';
   return `
       <div class="fila-origen">
         <label>Antigüedad <select name="antiguedad">${opc([['antiguos', 'Más antiguos'], ['recientes', 'Más recientes']], antiguedad)}</select></label>
-        <label>Origen <select name="origen">${opc([['propios', 'Propios'], ['recibidos', 'Recibidos']], origen || 'propios')}</select></label>
+        <label>Origen <select name="origen">${opc([['propios', 'Propios'], ['recibidos', 'Recibidos'], ['mixto', 'Ambos']], origen || 'propios')}</select></label>
+      </div>
+      <div class="fila-mixto" data-mixto ${mixto ? '' : 'hidden'}>
+        <label>🥚 Propios <input type="number" name="propios" min="1" step="1" inputmode="numeric" value="${mixto && propios ? propios : ''}"></label>
+        <span class="mixto-rec">+ 🔵 <b data-mixto-rec>—</b> recibidos</span>
       </div>
       <label class="check" data-completar ${completar ? '' : 'hidden'}><input type="checkbox" name="completar" ${completar ? 'checked' : ''}>
         <span>Si no hay bastantes, completar con huevos <b data-otro>${origen === 'recibidos' ? 'propios' : 'recibidos'}</b></span></label>`;
@@ -843,10 +851,31 @@ function comprobarOrigen(form, h, por, previo = null, viejos = null) {
   }
   return c;
 }
+/** Datos de origen de una salida para la API: con «Ambos» (mixto), también cuántos son propios. */
+function origenDeForm(form) {
+  const o = { antiguedad: form.antiguedad.value, origen: form.origen.value, completar: form.completar.checked };
+  if (o.origen === 'mixto') { o.propios = parseInt(form.propios.value, 10) || 0; o.completar = false; }
+  return o;
+}
+
+/** Texto del origen de una salida para las listas: « · 🔵 recibidos», « · 🥚 8 + 🔵 4» o nada (propios). */
+function origenSalidaTxt(v) {
+  if (v.origen === 'mixto' && v.propios_fijos != null) return ` · 🥚 ${fmtNum(v.propios_fijos)} + 🔵 ${fmtNum(v.huevos - v.propios_fijos)}`;
+  return v.origen === 'recibidos' ? ' · 🔵 recibidos' : '';
+}
+
 function comprobarOrigenStock(form, h, por, previo) {
   const o = form.origen.value;
   const otro = o === 'recibidos' ? 'propios' : 'recibidos';
-  const devuelve = (k) => (previo && (previo.origen === k || previo.origen === '') && previo.fecha <= hoy() ? previo.huevos : 0);
+  // Huevos de la salida que se edita que vuelven al stock de cada origen (los de una mixta, según su reparto).
+  const devuelve = (k) => {
+    if (!previo || previo.fecha > hoy()) return 0;
+    if (previo.origen === 'mixto') return k === 'propios' ? previo.propios_fijos : previo.huevos - previo.propios_fijos;
+    return previo.origen === k || previo.origen === '' ? previo.huevos : 0;
+  };
+  const caja = $('[data-mixto]', form);
+  caja.hidden = o !== 'mixto';
+  if (o === 'mixto') return comprobarMixto(form, h, { propios: Math.max(0, por.propios + devuelve('propios')), recibidos: Math.max(0, por.recibidos + devuelve('recibidos')) });
   const total = por.propios + por.recibidos + (previo && previo.fecha <= hoy() ? previo.huevos : 0);
   $('[data-otro]', form).textContent = otro;
   const hay = Math.max(0, por[o] + devuelve(o));
@@ -863,6 +892,27 @@ function comprobarOrigenStock(form, h, por, previo) {
       : `Hay ${huevosTxt(hay)} ${nombre}; el resto (${h - hay}) saldrá de los ${otro}.`, bloquea: false };
   }
   return { texto: `⚠️ ${hay ? `Solo hay ${huevosTxt(hay)} ${nombre}` : `No hay huevos ${nombre}`}. Baja la cantidad, cambia el origen o marca «completar».`, bloquea: true };
+}
+
+/** Salida mixta («Ambos»): comprueba el reparto (propios del campo; el resto, recibidos) contra lo que hay de cada uno. */
+function comprobarMixto(form, h, hay) {
+  $('[data-completar]', form).hidden = true;
+  form.completar.checked = false;
+  const campo = form.propios;
+  campo.max = Math.max(1, h - 1);
+  // Al elegir el reparto por primera vez: todos los propios que haya (dejando al menos 1 recibido).
+  if (campo.value === '' && h >= 2) campo.value = Math.min(Math.max(1, h - 1), Math.max(1, Math.max(hay.propios, h - hay.recibidos)));
+  let p = parseInt(campo.value, 10);
+  if (p > h - 1 && h >= 2) { p = h - 1; campo.value = p; }
+  const rec = h - (p || 0);
+  $('[data-mixto-rec]', form).textContent = p > 0 && rec > 0 ? fmtNum(rec) : '—';
+  if (h < 2) return { texto: '⚠️ Con propios y recibidos hacen falta al menos 2 huevos.', bloquea: true };
+  if (!(p >= 1) || rec < 1) return { texto: `⚠️ Indica cuántos son propios: de 1 a ${h - 1}.`, bloquea: true };
+  const faltan = [];
+  if (p > hay.propios) faltan.push(hay.propios ? `solo hay ${huevosTxt(hay.propios)} propios` : 'no hay huevos propios');
+  if (rec > hay.recibidos) faltan.push(hay.recibidos ? `solo hay ${huevosTxt(hay.recibidos)} recibidos` : 'no hay huevos recibidos');
+  if (faltan.length) return { texto: `⚠️ No llega para ese reparto: ${faltan.join(' y ')}.`, bloquea: true };
+  return { texto: `Salen ${fmtNum(p)} propios (hay ${fmtNum(hay.propios)}) y ${fmtNum(rec)} recibidos (hay ${fmtNum(hay.recibidos)}).`, bloquea: false };
 }
 
 /** Si el servidor dice que falta stock del origen (409), enseña la casilla «Completar». */
@@ -894,7 +944,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
     : modo === 'autoconsumo' ? comps.find((c) => c.autoconsumo).id
     : (ultimoNormal ?? comps.find(normal) ?? comps[0])?.id;   // venta o regalo: el último comprador normal (no autoconsumo)
   const precioIni = v ? v.precio_docena_cent : (comps.find((c) => c.id === compSel)?.precio_docena_cent ?? +estado.ajustes.precio_min_cent);
-  const origenIni = v ? { antiguedad: v.antiguedad, origen: v.origen, completar: !!v.completar }
+  const origenIni = v ? { antiguedad: v.antiguedad, origen: v.origen, completar: !!v.completar, propios: v.propios_fijos }
     : { antiguedad: tipo === 'autoconsumo' ? 'recientes' : 'antiguos', origen: ini?.origen ?? 'propios', completar: false };
   let bloqueaOrigen = false;
 
@@ -990,9 +1040,7 @@ async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, 
         precio_docena_cent: precio,
         gratis: form.gratis.checked,
         nota: form.nota.value,
-        antiguedad: form.antiguedad.value,
-        origen: form.origen.value,
-        completar: form.completar.checked,
+        ...origenDeForm(form),
       };
       if (pedido) body.pedido_id = pedido.id;
       if (desc) { body.descarte = true; body.motivo = form.motivo.value; delete body.comprador_id; }
@@ -1444,7 +1492,7 @@ function textoDiario(e) {
   }
   if (e.tipo === 'descarte') {
     const v = e.venta;
-    return `🗑️ Descartados ${huevosTxt(v.huevos)}${v.origen === 'recibidos' ? ' recibidos' : ''} (${e.motivo_txt.toLowerCase()})${v.nota ? `: ${v.nota}` : ''}`;
+    return `🗑️ Descartados ${huevosTxt(v.huevos)}${v.origen === 'recibidos' ? ' recibidos' : v.origen === 'mixto' && v.propios_fijos != null ? ` (${fmtNum(v.propios_fijos)} propios y ${fmtNum(v.huevos - v.propios_fijos)} recibidos)` : ''} (${e.motivo_txt.toLowerCase()})${v.nota ? `: ${v.nota}` : ''}`;
   }
   const g = e.gasto;
   const desc = g.descripcion ? `: ${g.descripcion}` : '';
@@ -1552,7 +1600,7 @@ function filaVenta(v) {
     <li class="fila pulsable" data-accion="editar-venta" data-id="${v.id}" tabindex="0" role="button">
       <div class="princ">
         <strong>${v.descarte ? `🗑️ Descarte · ${esc(motivoDescarte(v.motivo))}` : esc(v.comprador)}</strong>
-        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${v.origen === 'recibidos' ? ' · 🔵 recibidos' : ''}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
+        <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${origenSalidaTxt(v)}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
         ${chipFrescura(frescuraSalida(v))}
       </div>
       <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>

@@ -46,7 +46,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 12;
+const ESQUEMA_VERSION = 13;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -262,6 +262,10 @@ function crear_esquema(PDO $pdo): void
         $pdo->exec("ALTER TABLE ventas ADD COLUMN antiguedad TEXT NOT NULL DEFAULT 'antiguos'");
         $pdo->exec("ALTER TABLE ventas ADD COLUMN origen TEXT NOT NULL DEFAULT ''");
         $pdo->exec('ALTER TABLE ventas ADD COLUMN completar INTEGER NOT NULL DEFAULT 0');
+    }
+    // Salida mixta (origen 'mixto', esquema 13): cuántos de sus huevos son propios; el resto, recibidos. NULL en las demás.
+    if (!in_array('propios_fijos', columnas($pdo, 'ventas'), true)) {
+        $pdo->exec('ALTER TABLE ventas ADD COLUMN propios_fijos INTEGER');
     }
     // Sacos de pienso: la categoría «Pienso» reparte su coste según se consume (ver sacos_lib.php).
     // Al crear las columnas, los gastos de pienso que ya había se dan por abiertos el día de la compra.
