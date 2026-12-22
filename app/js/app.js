@@ -146,6 +146,7 @@ const estado = {
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
+  balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
@@ -3178,8 +3179,20 @@ async function vistaInformes(el) {
       balance_cent: b.ingresos_propios_cent - b.gastos_cent,
       regalados_valor_cent: regTot ? Math.round(b.regalados_valor_cent * o.regalados.propios / regTot) : 0 };
   };
-  const bb = soloProp ? soloPropios(bal) : bal;
-  const Ab = A && soloProp ? soloPropios(A) : A;
+  // Balance sin el inmovilizado (interruptor «Sin amortización»): fuera su amortización (según consumo),
+  // su compra (caja) y su valor pendiente (almacén), para que caja y almacén sigan cuadrando.
+  const hayInmovReal = (b) => !!(b && (b.amortizacion_cent || b.inmovilizado_compras_cent));
+  const balSinAmort = estado.balanceSinAmort && (hayInmovReal(bal) || hayInmovReal(A));
+  const quitarInmov = (b) => (!b ? b : { ...b,
+    gastos_cent: b.gastos_cent - (b.inmovilizado_compras_cent || 0),
+    balance_cent: b.balance_cent + (b.inmovilizado_compras_cent || 0),
+    coste_cent: b.coste_cent - (b.amortizacion_cent || 0),
+    amortizacion_cent: 0, inmovilizado_compras_cent: 0, inmovilizado_detalle: [] });
+  const amortQuitada = bal.amortizacion_cent || 0;
+  const inmovQuitado = bal.inmovilizado_compras_cent || 0;
+  let bb = soloProp ? soloPropios(bal) : bal;
+  let Ab = A && soloProp ? soloPropios(A) : A;
+  if (balSinAmort) { bb = quitarInmov(bb); Ab = quitarInmov(Ab); }
   const sb = bb.salidas_origen;
   const hayRecibidosReal = bal.recibidos > 0 || bal.ingresos_recibidos_cent > 0 || Object.values(so).some((x) => x.recibidos > 0) || bal.stock_fin_origen.recibidos > 0;
   const lineaHuevos = (txt, n, cls = '', extra = '', por = null, v = '') =>
@@ -3211,7 +3224,7 @@ async function vistaInformes(el) {
         <div class="balance-dinero">
           <div class="caja-balance">
             <div class="caja-tit">💶 ${hayConsumo ? 'Caja' : 'Balance'}</div>
-            ${hayConsumo ? `<p class="caja-sub">${mayus(queSeReparte)} ${hayReparto && hayInmov ? 'cuentan' : 'cuenta'} el día de la compra</p>` : ''}
+            ${hayConsumo ? `<p class="caja-sub">${mayus(queSeReparte)} ${hayReparto ? 'cuentan' : 'cuenta'} el día de la compra</p>` : ''}
             ${lineaIngresos}
             ${hayRecibidos && bb.ingresos_cent ? detalle('de huevos propios 🥚', bb.ingresos_propios_cent) + detalle('de huevos recibidos 🔵', bb.ingresos_recibidos_cent) : ''}
             ${lineaDinero('Gastos', bb.gastos_cent, '−', '', varPct(bb.gastos_cent, Ab?.gastos_cent, -1, euros))}
@@ -3233,7 +3246,7 @@ async function vistaInformes(el) {
         </div>`;
 
   // Almacén: valor de lo que queda sin consumir en las categorías que se reparten (sacos), al inicio y al final.
-  const alm = [...bal.reparto_detalle, ...bal.inmovilizado_detalle].filter((c) => c.inicio_cent || c.compras_cent || c.consumido_cent || c.fin_cent);
+  const alm = [...bb.reparto_detalle, ...bb.inmovilizado_detalle].filter((c) => c.inicio_cent || c.compras_cent || c.consumido_cent || c.fin_cent);
   const almSacos = alm.filter((c) => !c.amortiza).map((c) => c.nombre.toLowerCase());
   const almInmov = alm.some((c) => c.amortiza);
   const htmlAlmacen = (() => {
@@ -3265,10 +3278,13 @@ async function vistaInformes(el) {
     </section>
 
     <section class="tarjeta bloque">
-      <div class="balance-cab"><h2>Balance</h2>
+      <div class="balance-cab"><h2>Balance</h2><div class="interruptores">
         ${hayRecibidosReal || soloProp ? `<label class="interruptor" title="Cuentas solo con los huevos de vuestras gallinas: sin los recibidos, lo que salió de ellos, su stock ni lo cobrado por venderlos">
-          <input type="checkbox" role="switch" data-balance-propios ${soloProp ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Solo huevos propios</label>` : ''}</div>
+          <input type="checkbox" role="switch" data-balance-propios ${soloProp ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Solo huevos propios</label>` : ''}
+        ${hayInmovReal(bal) || hayInmovReal(A) || estado.balanceSinAmort ? `<label class="interruptor" title="Quita del balance el inmovilizado (comederos, gallinero, cierre…): su amortización en el balance según consumo y su compra en la caja">
+          <input type="checkbox" role="switch" data-balance-sin-amort ${estado.balanceSinAmort ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Sin amortización</label>` : ''}</div></div>
       ${soloProp ? '<p class="pequeno suave">🥚 Solo huevos propios: sin los recibidos, lo que salió de ellos ni lo cobrado por venderlos. Los gastos son los mismos.</p>' : ''}
+      ${balSinAmort ? `<p class="pequeno suave">🏗️ Sin el inmovilizado: fuera su amortización (${euros(amortQuitada)} en el periodo)${inmovQuitado ? ` y, en la caja, lo comprado (${euros(inmovQuitado)})` : ''}.</p>` : ''}
       <div class="balance-resumen">${hayConsumo
         ? `<span>💶 Caja <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, Ab?.balance_cent, 1)}</span><span>📦 Según consumo <b class="${claseSigno(balConsumo)}">${firmado(balConsumo)}</b> ${varEur(balConsumo, balConsumoAnt, 1)}</span>`
         : `<span>💶 Balance <b class="${claseSigno(balCaja)}">${firmado(balCaja)}</b> ${varEur(balCaja, Ab?.balance_cent, 1)}</span>`}</div>
@@ -4578,6 +4594,11 @@ function instalarEventos() {
     if (ev.target.matches('[data-coste-sin-amort]')) {
       estado.costeSinAmort = ev.target.checked;
       localStorage.setItem('ponedero-coste-sin-amort', ev.target.checked ? '1' : '0');
+      return refrescar();
+    }
+    if (ev.target.matches('[data-balance-sin-amort]')) {
+      estado.balanceSinAmort = ev.target.checked;
+      localStorage.setItem('ponedero-balance-sin-amort', ev.target.checked ? '1' : '0');
       return refrescar();
     }
     if (ev.target.matches('[data-balance-propios]')) {

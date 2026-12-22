@@ -6,6 +6,20 @@
 
 - Nada todavía.
 
+## v135 - 2026-12-22
+
+### Añadido
+
+- Informes → Balance: interruptor «Sin amortización». Quita el inmovilizado del balance: su amortización en «Según consumo», su compra en la caja y su valor pendiente en el almacén. También en la comparación con el periodo anterior.
+
+### Cambiado
+
+- Informes → Puestas, temperatura y luz: la línea de las horas de luz pasa a violeta, para distinguirla de las barras de las puestas.
+
+### Corregido
+
+- Balance: «Los sacos cuentan el día de la compra» (decía «cuenta»).
+
 ## v134 - 2026-12-21
 
 ### Cambiado

@@ -868,6 +868,7 @@ a.btn { text-decoration: none; }
 /* Informes → Balance: interruptor «Solo huevos propios» */
 .balance-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
 .balance-cab h2 { margin-bottom: 0; }
+.balance-cab .interruptores { display: flex; flex-wrap: wrap; gap: .4rem 1rem; justify-content: flex-end; }
 .balance-cab + .cifras { margin-top: .7rem; }
 .interruptor { display: inline-flex; align-items: center; gap: .5rem; font-size: .9rem; cursor: pointer; user-select: none; }
 .interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -1019,13 +1020,13 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .clima-tabla td .suave { font-size: .85em; }
 @media (max-width: 480px) { .clima-tabla td .suave { display: block; } }
 .clima-tabla thead th { white-space: normal; vertical-align: bottom; }
-.clima-luz { fill: none; stroke: #D99A00; stroke-width: 2.6; stroke-linejoin: round; }
+.clima-luz { fill: none; stroke: #7E57C2; stroke-width: 2.6; stroke-linejoin: round; }
 .clima-max { fill: none; stroke: #C0392B; stroke-width: 2; stroke-linejoin: round; }
 .clima-min { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; }
 .clima-banda { fill: rgba(224, 122, 31, .10); }
 .clima-cero { stroke: var(--azul); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
-.clima-luz-eje { fill: #9A6B00; }
-.g-leyenda .m-luz { background: #D99A00; height: 3px; }
+.clima-luz-eje { fill: #5E35B1; }
+.g-leyenda .m-luz { background: #7E57C2; height: 3px; }
 .g-leyenda .m-max { background: #C0392B; height: 3px; }
 .g-leyenda .m-min { background: var(--azul); height: 3px; }
 .clima-rel { margin: .2rem 0 .4rem; padding-left: 1.2rem; }

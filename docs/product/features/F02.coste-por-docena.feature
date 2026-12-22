@@ -45,3 +45,12 @@ Feature: Coste de los huevos propios por docena
     When abre Informes
     Then las fórmulas de las tarjetas y la lista de explicaciones no se ven
     And al pulsar «Ver explicaciones» se ven, y la app lo recuerda
+
+  @F02-S6
+  Scenario: El balance sin amortización quita el inmovilizado
+    Given un comedero de 365 € con 1 año de vida útil, comprado el 1 de diciembre
+    And no hay otros gastos ni ingresos del 1 al 10 de diciembre
+    When el administrador activa «Sin amortización» en la tarjeta Balance
+    Then el balance según consumo es 0,00 €
+    And la caja es 0,00 €
+    And sin el interruptor son − 10,00 € y − 365,00 €
