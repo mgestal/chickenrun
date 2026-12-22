@@ -12,3 +12,6 @@
 00:20 INFO  Calendario: informes.php?tipo=stock&fecha=AAAA-MM-DD da el stock al final de ese día y por origen (stock_lotes($hasta)); la ventana del día lo muestra con htmlStockDia().
 00:20 INFO  Verificado v138: php -l y node --check sin errores; en una copia aislada, el 30 nov da 9 propios y 24 recibidos, igual que el stock al inicio del balance de diciembre; día futuro → 400; ventana del día en Chromium a 400 px.
 00:20 WARN  Publicada v138.
+00:45 INFO  Puestas: la lista de recogidas se agrupa por día (recogidasPorDia, filaRecogida); la cifra principal es la puesta del día y cada recogida va debajo.
+00:45 INFO  Verificado v139: node --check sin errores; en una copia aislada, Chromium a 400 px con un día de dos recogidas (con hora, oro y nota) y días de una.
+00:45 WARN  Publicada v139.

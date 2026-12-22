@@ -294,14 +294,31 @@ function verMas(clave) {
   caja.outerHTML = htmlLista(clave);
 }
 
-function filaRecogida(r) {
+/** Agrupa las recogidas (de la más reciente a la más antigua) por día: [{fecha, huevos, recogidas}]. */
+function recogidasPorDia(recogidas) {
+  const dias = [];
+  for (const r of recogidas) {
+    let d = dias.at(-1);
+    if (d?.fecha !== r.fecha) dias.push(d = { fecha: r.fecha, huevos: 0, recogidas: [] });
+    d.huevos += r.huevos;
+    d.recogidas.push(r);
+  }
+  for (const d of dias) d.recogidas.reverse();   // dentro del día, en el orden en que se apuntaron
+  return dias;
+}
+
+/** Un día de la lista de recogidas: la puesta del día y, debajo, cada recogida con quién, hora y nota. */
+function filaRecogida(d) {
+  const hora = (r) => (r.creado && r.creado.slice(0, 10) === r.fecha ? r.creado.slice(11, 16) : '');
   return `
-    <li class="fila pulsable" data-accion="dia" data-fecha="${r.fecha}" tabindex="0" role="button">
+    <li class="fila pulsable fila-dia-recogidas" data-accion="dia" data-fecha="${d.fecha}" tabindex="0" role="button">
       <div class="princ">
-        <strong>${tituloDia(r.fecha)}</strong>
-        <span class="sub">${r.autor ? `${esc(r.autor_emoji)} ${esc(r.autor)}` : 'Sin autor (antes de los usuarios)'}${r.nota ? ` · 📝 ${esc(r.nota)}` : ''}</span>
+        <strong>${tituloDia(d.fecha)}</strong>
+        <ul class="recogidas-dia">${d.recogidas.map((r) => `<li>
+          <span class="sub">${r.autor ? `${esc(r.autor_emoji)} ${esc(r.autor)}` : 'Sin autor'}${hora(r) ? ` · ${hora(r)}` : ''}${r.oro ? ' · 🌟' : ''}${r.nota ? ` · 📝 ${esc(r.nota)}` : ''}</span>
+          ${d.recogidas.length > 1 ? `<span class="sub c-puesta">${huevosTxt(r.huevos)}</span>` : ''}</li>`).join('')}</ul>
       </div>
-      <div class="der"><span class="importe c-puesta">${huevosTxt(r.huevos)}</span></div>
+      <div class="der"><span class="importe c-puesta">${huevosTxt(d.huevos)}</span>${d.recogidas.length > 1 ? `<span class="sub">${d.recogidas.length} recogidas</span>` : ''}</div>
     </li>`;
 }
 
@@ -4291,8 +4308,8 @@ async function vistaPuestas(el) {
     </section>
     <section class="tarjeta">
       <div class="cabecera-bloque"><h2 class="c-puesta">↑ Huevos recogidos</h2></div>
-      <p class="g-sub">Cada recogida apuntada, de la más reciente a la más antigua. Pulsa una para ver o corregir ese día.</p>
-      ${recogidas.length ? htmlListaPaginada('recogidas', firma, recogidas, filaRecogida)
+      <p class="g-sub">Puesta de cada día, del más reciente al más antiguo, con las recogidas que se apuntaron. Pulsa un día para ver o corregir sus recogidas.</p>
+      ${recogidas.length ? htmlListaPaginada('recogidas', firma, recogidasPorDia(recogidas), filaRecogida)
         : '<p class="vacio">No hay recogidas en este periodo.</p>'}
     </section>
     <section class="tarjeta">

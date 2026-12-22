@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v139 - 2026-12-22
+
+### Cambiado
+
+- Puestas → Huevos recogidos: la lista va por días. Cada día muestra la puesta total y, debajo, cada recogida con quién la apuntó, la hora, el huevo de oro y la nota.
+
 ## v138 - 2026-12-22
 
 ### Añadido

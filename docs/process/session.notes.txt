@@ -13,6 +13,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-22: Puestas, recogidas agrupadas por día (v139).
 - 2026-12-22: Calendario, stock al final de cada día por origen (v138).
 - 2026-12-22: previsión de la semana en Inicio y neto por comprador en Salidas (v137).
 - 2026-12-22: Stock de Inicio con los huevos para encargos y los libres (v136).
