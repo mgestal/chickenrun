@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v136 - 2026-12-22
+
+### Añadido
+
+- Inicio → Stock: si hay encargos pendientes, dice cuántos huevos son para encargos y cuántos quedan libres (o cuántos faltan). También en la ventana de las hueveras. Los huevos siguen en el stock hasta que se entrega el encargo.
+
 ## v135 - 2026-12-22
 
 ### Añadido

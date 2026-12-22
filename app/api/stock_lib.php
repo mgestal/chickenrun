@@ -211,6 +211,13 @@ function grado_frescura(int $edad): int
     return count(FRESCURA_LIMITES);
 }
 
+/** Encargos pendientes (aún sin entregar): cuántos y cuántos huevos reservan. Solo totales, sin compradores. */
+function reservados(): array
+{
+    $f = db()->query('SELECT COUNT(*), COALESCE(SUM(huevos), 0) FROM pedidos WHERE entregado IS NULL')->fetch(PDO::FETCH_NUM);
+    return ['encargos' => (int) $f[0], 'huevos' => (int) $f[1]];
+}
+
 /** Huevos viejos que quedan en stock: por origen (22 días o más) y cuántos «consumir pronto» y «pasados». */
 function stock_viejos(?array $lotes = null): array
 {

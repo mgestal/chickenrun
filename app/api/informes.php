@@ -79,13 +79,14 @@ switch ($_GET['tipo'] ?? '') {
             'frescura'      => stock_viejos(),     // huevos para consumir pronto y pasados
             'fecha'         => $hoy,
             'ventas_mes'    => $ventasMes,     // null si no es administrador
+            'reservados'    => reservados(),   // huevos de los encargos pendientes (solo totales)
         ]);
 
     case 'stock':   // para la vista gráfica del stock (hueveras)
         $lotes = stock_lotes();   // [{fecha, huevos, origen}]
         $por = ['propios' => 0, 'recibidos' => 0];
         foreach ($lotes as $l) $por[$l['origen']] += $l['huevos'];
-        responder(['stock' => stock(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'fecha' => date('Y-m-d')]);
+        responder(['stock' => stock(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'reservados' => reservados(), 'fecha' => date('Y-m-d')]);
 
     case 'calendario':
         [$desde, $hasta] = rango();

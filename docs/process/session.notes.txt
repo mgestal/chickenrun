@@ -13,6 +13,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-22: Stock de Inicio con los huevos para encargos y los libres (v136).
 - 2026-12-22: Balance con interruptor «Sin amortización»; luz en violeta en la gráfica de clima (v135).
 - 2026-12-21: Tirachinas, la goma solo suena al tensar y al soltar (v134).
 - 2026-12-21: Arcade, Tractor a la feria con joystick analógico (v133).

@@ -2,3 +2,6 @@
 22:45 INFO  Gráfica de clima: línea y eje de luz en violeta (#7E57C2), antes ámbar parecido a las barras de puestas.
 22:45 INFO  Verificado v135: node --check sin errores; en una copia aislada con un gallinero de 600 € en noviembre, Chromium a 420 px: según consumo pasa de −32,42 € a −25,19 € (7,23 € de amortización) y la caja comparada deja fuera los 600 €.
 22:45 WARN  Publicada v135.
+23:20 INFO  Stock: reservados() en stock_lib.php (encargos pendientes y huevos, sin compradores) en informes.php tipo=resumen y tipo=stock. En Inicio y en las hueveras, «📋 N para encargos · M libres» o «faltan K».
+23:20 INFO  Verificado v136: php -l y node --check sin errores; en una copia aislada, Chromium a 420 px con 17 huevos: 30 reservados → «faltan 13»; 12 reservados → «5 libres», en la tarjeta y en la ventana.
+23:20 WARN  Publicada v136.

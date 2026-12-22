@@ -1597,7 +1597,7 @@ async function vistaInicio(el) {
     <div class="cifras${vm ? '' : ' sin-ventas'}">
       <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
       <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
-      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock >= 0 ? docenas(r.stock) + ' disponibles' : 'revisa puestas y ventas'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
+      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock < 0 ? 'revisa puestas y ventas' : r.reservados?.huevos ? `${docenas(r.stock)}<br>${textoReservados(r.stock, r.reservados)}` : docenas(r.stock) + ' disponibles'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
         ? `<br><span class="aviso-fresc">⚠️ ${[r.frescura.pronto && `${fmtNum(r.frescura.pronto)} para consumir pronto`, r.frescura.pasados && `${fmtNum(r.frescura.pasados)} ${r.frescura.pasados === 1 ? 'pasado' : 'pasados'}`].filter(Boolean).join(' · ')}</span>` : ''}</span></button>
       ${vm ? `<a href="#ventas" class="tarjeta cifra cifra-boton cifra-ventas"><span class="etq">💶 Ventas del mes <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${euros(vm.total_cent)}</span><span class="det">${eurosPlano(vm.propios_cent)} propios + ${eurosPlano(vm.recibidos_cent)} recibidos<br>${vm.huevos ? `Vendido: ${docenas(vm.huevos)}` : 'Ninguna venta aún'}</span></a>` : ''}
     </div>
@@ -1982,6 +1982,13 @@ async function anunciarSemana(j) {
   });
 }
 
+/** Huevos reservados por los encargos pendientes y lo que queda libre (o lo que falta) del stock. */
+function textoReservados(stock, res) {
+  const libres = stock - res.huevos;
+  return `<span class="reservados" title="${esc(`${res.encargos} ${res.encargos === 1 ? 'encargo pendiente' : 'encargos pendientes'}: los huevos siguen en el stock hasta que se entregan`)}">📋 ${fmtNum(res.huevos)} para encargos · `
+    + (libres >= 0 ? `<b>${fmtNum(libres)} libres</b>` : `<b class="negativo">faltan ${fmtNum(-libres)}</b>`) + '</span>';
+}
+
 // ---------------------------------------------------------------- Stock en hueveras
 /**
  * Vista gráfica del stock (al pulsar la tarjeta Stock de Inicio), separada por origen: primero los huevos
@@ -2120,6 +2127,7 @@ async function abrirStock() {
         <h2>Stock: ${huevosTxt(r.stock)}</h2>
         <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
           : `${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
+        ${r.stock >= 0 && r.reservados?.huevos ? `<p class="pequeno">${textoReservados(r.stock, r.reservados)}</p>` : ''}
       </div>
       <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button>
     </div>
