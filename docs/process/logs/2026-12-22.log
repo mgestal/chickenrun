@@ -5,3 +5,7 @@
 23:20 INFO  Stock: reservados() en stock_lib.php (encargos pendientes y huevos, sin compradores) en informes.php tipo=resumen y tipo=stock. En Inicio y en las hueveras, «📋 N para encargos · M libres» o «faltan K».
 23:20 INFO  Verificado v136: php -l y node --check sin errores; en una copia aislada, Chromium a 420 px con 17 huevos: 30 reservados → «faltan 13»; 12 reservados → «5 libres», en la tarjeta y en la ventana.
 23:20 WARN  Publicada v136.
+23:55 INFO  Inicio: prevision_semana() en juego_lib.php (modelo de Gallinator por día, luz de cada día) en informes.php tipo=resumen; barra rayada hasta el total previsto en «Esta semana».
+23:55 INFO  Salidas → Por comprador: huevos_propios por comprador en tipo=compradores y columna Neto (ingresos − propios × coste según consumo por huevo del periodo). «Cada» bajo el nombre ≤ 480 px; «Docenas» abreviado.
+23:55 INFO  Verificado v137: php -l y node --check sin errores; en una copia aislada con puestas de prueba, previsión ≈ 33 con unas 5 al día; neto de un comprador 9,00 − 23 × 0,61 = −5,03 €; la tabla no se desplaza a 400 px.
+23:55 WARN  Publicada v137.

@@ -1585,7 +1585,12 @@ async function vistaInicio(el) {
     const dias = puestas.filter((p) => p.fecha >= s.desde && p.fecha <= s.hasta);
     return { ...s, huevos: dias.reduce((a, p) => a + p.huevos, 0), anotados: dias.length };
   });
-  const maxSem = Math.max(1, ...semanas.map((s) => s.huevos));
+  // Previsión de la semana en curso (modelo de Gallinator): lo recogido más lo que falta por poner.
+  const pv = r.prevision_semana?.desde === lunes && r.prevision_semana.total > 0 ? r.prevision_semana : null;
+  if (pv) semanas[0].prevision = pv;
+  const maxSem = Math.max(1, ...semanas.map((s) => s.huevos), pv?.total ?? 0);
+  const diaCorto = (d) => deIso(d).toLocaleDateString('es-ES', { weekday: 'short' });
+  const tituloPrev = (p) => p.dias.filter((d) => d[2] !== 'real').map((d) => `${diaCorto(d[0])}: ≈ ${d[1]}`).join(' · ');
   const rango = (a, b) => `${deIso(a).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${deIso(b).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
 
   const mesAnt = sumarMeses(inicioMes(h), -1);
@@ -1617,7 +1622,9 @@ async function vistaInicio(el) {
           <div class="princ" style="flex:1">
             <strong>${s.titulo}</strong>
             <span class="sub">${rango(s.desde, s.hasta)} · ${s.anotados} ${s.anotados === 1 ? 'día anotado' : 'días anotados'}</span>
-            <div class="barra puesta" style="width:${Math.round(s.huevos / maxSem * 100)}%"></div>
+            ${s.prevision ? `<div class="barra-prevision"><div class="barra puesta" style="width:${s.huevos / maxSem * 100}%"></div><div class="barra prevista" style="width:${s.prevision.previstos / maxSem * 100}%"></div></div>
+            <span class="sub prevision-semana" title="${esc(`Lo que falta, día a día: ${tituloPrev(s.prevision)}`)}">🔮 Previsión: <b>≈ ${huevosTxt(s.prevision.total)}</b>${s.prevision.previstos ? ` · faltan unos ${fmtNum(s.prevision.previstos)}` : ''}</span>`
+            : `<div class="barra puesta" style="width:${Math.round(s.huevos / maxSem * 100)}%"></div>`}
           </div>
           <div class="der"><span class="importe">${huevosTxt(s.huevos)}</span><span class="sub">${docenas(s.huevos)}</span></div>
         </li>`).join('')}
@@ -2663,7 +2670,7 @@ async function vistaVentas(el) {
           <span>Recibidos: ${docenas(tot.hRec)} · <b class="positivo">${euros(tot.total - tot.propios)}</b></span>
         </div>` : `<p class="vacio">${ventas.length ? 'No hay salidas de los tipos marcados en este periodo.' : 'No hay salidas en este periodo.'}</p>`}
     </section>
-    ${htmlCompradoresInforme(comp)}
+    ${htmlCompradoresInforme(comp, bal)}
     ${htmlFrescuraInforme(bal.frescura)}`;
 }
 
@@ -2870,22 +2877,26 @@ const chipRango = (rMin, rMax) => (rMin == null ? '—'
   : `<span class="chip-fr chip-rango ${claseGrado(rMax)}"><span class="${claseGrado(rMin)}">${decEdad(rMin)}</span>–<span class="${claseGrado(rMax)}">${decEdad(rMax)} d</span></span>`);
 
 /** Tarjeta «Por comprador» (Salidas): docenas, regalos, frecuencia, precio medio e ingresos de informes.php?tipo=compradores. */
-function htmlCompradoresInforme(comp) {
+function htmlCompradoresInforme(comp, bal) {
   const t = comp.totales;
+  // Neto: ingresos − coste de sus huevos propios al coste por huevo del periodo (según consumo). Los recibidos no costaron.
+  const costeHuevo = bal?.puestos ? bal.coste_cent / bal.puestos : null;
+  const neto = (c) => (costeHuevo === null ? null : c.ingresos_cent - Math.round(c.huevos_propios * costeHuevo));
+  const celdaNeto = (c) => { const n = neto(c); return n === null ? '<td>—</td>' : `<td class="${n >= 0 ? 'positivo' : 'negativo'}" title="${esc(`${euros(c.ingresos_cent)} − ${fmtNum(c.huevos_propios)} huevos propios × ${euros(Math.round(costeHuevo * 12))}/doc.`)}"><b>${n < 0 ? '−' : ''}${euros(Math.abs(n))}</b></td>`; };
   return `<section class="tarjeta bloque">
         <h2>Por comprador</h2>
         ${comp.compradores.length ? `<div class="tabla-scroll"><table class="tabla-compacta">
-          <thead><tr><th>Comprador</th><th class="col-ancho">Última</th><th>Docenas</th><th class="col-ancho">Gratis</th><th title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>Ingresos</th></tr></thead>
+          <thead><tr><th>Comprador</th><th class="col-ancho">Última</th><th>${thCorto('Docenas', 'Doc.')}</th><th class="col-ancho">Gratis</th><th class="col-ancho" title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>${thCorto('Ingresos', 'Ingr.')}</th><th title="Ingresos − lo que costaron sus huevos propios">Neto</th></tr></thead>
           <tbody>${comp.compradores.map((c) => `<tr>
-            <td>${esc(c.comprador)}<span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span></td>
+            <td>${esc(c.comprador)}<span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span>${c.frecuencia_dias === null ? '' : `<span class="solo-estrecho sub">cada ${cadaDias(c.frecuencia_dias)}</span>`}</td>
             <td class="col-ancho" title="Última compra o entrega gratuita">${fechaTabla(c.ultima)}</td><td>${docenas(c.huevos)}${c.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(c.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
-            <td title="${c.entregas} ${c.entregas === 1 ? 'entrega' : 'entregas'} en el periodo">${cadaDias(c.frecuencia_dias)}</td>
+            <td class="col-ancho" title="${c.entregas} ${c.entregas === 1 ? 'entrega' : 'entregas'} en el periodo">${cadaDias(c.frecuencia_dias)}</td>
             <td>${c.precio_medio_cent === null ? '—' : euros(c.precio_medio_cent)}</td>
-            <td class="positivo">${euros(c.ingresos_cent)}</td></tr>`).join('')}
+            <td class="positivo">${euros(c.ingresos_cent)}</td>${celdaNeto(c)}</tr>`).join('')}
           </tbody>
-          <tfoot><tr><td>Total</td><td class="col-ancho"></td><td>${docenas(t.huevos)}${t.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(t.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td></tr></tfoot>
+          <tfoot><tr><td>Total</td><td class="col-ancho"></td><td>${docenas(t.huevos)}${t.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(t.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td class="col-ancho"></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td>${celdaNeto(t)}</tr></tfoot>
         </table></div>
-        <p class="pequeno suave">«Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
+        <p class="pequeno suave">«Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.${costeHuevo === null ? '' : ` «Neto»: ingresos menos lo que costaron sus huevos propios (vendidos y regalados), a ${euros(Math.round(costeHuevo * 12))} la docena, el coste según consumo del periodo. Los recibidos no cuentan como coste. Con los regalos, el neto es negativo.`}</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
       </section>`;
 }
 

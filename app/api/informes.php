@@ -6,7 +6,8 @@ declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
 require __DIR__ . '/stock_lib.php';
-require __DIR__ . '/diario_lib.php';   // incluye gallinas_lib.php
+require __DIR__ . '/diario_lib.php';
+require_once __DIR__ . '/juego_lib.php';   // prevision_semana() (modelo de Gallinator)   // incluye gallinas_lib.php
 $yo = requerir_sesion();
 // resumen, stock y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
 if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario'], true) && !$yo['admin']) {
@@ -80,6 +81,7 @@ switch ($_GET['tipo'] ?? '') {
             'fecha'         => $hoy,
             'ventas_mes'    => $ventasMes,     // null si no es administrador
             'reservados'    => reservados(),   // huevos de los encargos pendientes (solo totales)
+            'prevision_semana' => prevision_semana(),
         ]);
 
     case 'stock':   // para la vista gráfica del stock (hueveras)
@@ -172,7 +174,8 @@ switch ($_GET['tipo'] ?? '') {
                              WHERE v.fecha BETWEEN ? AND ? AND c.descarte = 0 ORDER BY v.fecha');
         $st->execute([$desde, $hasta]);
         $comp = []; $auto = []; $salidasAuto = [];
-        $edades = stock_simular($hasta)['edades'];   // frescura del autoconsumo: edad de sus huevos al salir
+        $sim = stock_simular($hasta);
+        $edades = $sim['edades'];   // frescura del autoconsumo: edad de sus huevos al salir
         $edadesTodas = [];
         foreach ($st->fetchAll() as $v) {
             $n = (int) $v['huevos'];
@@ -195,8 +198,9 @@ switch ($_GET['tipo'] ?? '') {
             }
             $c = &$comp[$v['comprador_id']];
             $c ??= ['comprador_id' => (int) $v['comprador_id'], 'comprador' => $v['comprador'], 'huevos' => 0, 'huevos_gratis' => 0,
-                    'huevos_vendidos' => 0, 'ingresos_cent' => 0, 'fechas' => []];
+                    'huevos_vendidos' => 0, 'huevos_propios' => 0, 'ingresos_cent' => 0, 'fechas' => []];
             $c['huevos'] += $n;
+            $c['huevos_propios'] += $sim['salidas'][(int) $v['id']]['propios'] ?? $n;   // para el neto: solo cuestan los propios
             if ($v['gratis']) $c['huevos_gratis'] += $n; else $c['huevos_vendidos'] += $n;
             $c['ingresos_cent'] += (int) $v['total_cent'];
             $c['fechas'][$v['fecha']] = true;
@@ -221,7 +225,7 @@ switch ($_GET['tipo'] ?? '') {
         $comp = array_values($comp);
         usort($comp, fn($a, $b) => [$b['ingresos_cent'], $a['comprador']] <=> [$a['ingresos_cent'], $b['comprador']]);
         $tot = [];
-        foreach (['huevos', 'huevos_gratis', 'huevos_vendidos', 'ingresos_cent'] as $k) $tot[$k] = array_sum(array_column($comp, $k));
+        foreach (['huevos', 'huevos_gratis', 'huevos_vendidos', 'huevos_propios', 'ingresos_cent'] as $k) $tot[$k] = array_sum(array_column($comp, $k));
         $tot['precio_medio_cent'] = $precio($tot['ingresos_cent'], $tot['huevos_vendidos']);
 
         $todas = [];

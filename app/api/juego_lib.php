@@ -186,6 +186,45 @@ function bot_prediccion(string $dia): ?array
     return ['huevos' => max(0, (int) round($estimacion)), 'razon' => $razon];
 }
 
+/**
+ * Previsión de puestas de la semana en curso (lunes a domingo), con el mismo cálculo que Gallinator:
+ * los días pasados, lo apuntado; hoy, lo apuntado o la estimación si es mayor; los que faltan, la estimación
+ * de hoy corregida por la luz de cada día. null si no hay datos para estimar.
+ * → {desde, hasta, llevamos, previstos (lo que falta), total, dias: [[fecha, huevos, 'real'|'hoy'|'prevision']]}
+ */
+function prevision_semana(): ?array
+{
+    $hoy = date('Y-m-d');
+    $p = bot_prediccion($hoy);
+    if ($p === null) return null;
+    $est = (float) $p['razon']['estimacion'];
+    $lunes = date('Y-m-d', strtotime('monday this week'));
+    $domingo = date('Y-m-d', strtotime("$lunes +6 days"));
+    $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
+    $st->execute([$lunes, $domingo]);
+    $real = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    $ub = ubicacion();
+    $luzHoy = $ub ? horas_luz($hoy, $ub['lat']) : 0;
+    $dias = []; $llevamos = 0; $total = 0.0;
+    for ($d = $lunes; $d <= $domingo; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+        $r = $real[$d] ?? 0;
+        if ($d < $hoy) { $dias[] = [$d, $r, 'real']; $llevamos += $r; $total += $r; continue; }
+        $e = $est * ($luzHoy > 0 ? horas_luz($d, $ub['lat']) / $luzHoy : 1);
+        if ($d === $hoy) {
+            $llevamos += $r;
+            $h = max($r, $e);
+            $dias[] = [$d, (int) round($h), 'hoy'];
+            $total += $h;
+        } else {
+            $dias[] = [$d, (int) round($e), 'prevision'];
+            $total += $e;
+        }
+    }
+    $total = (int) round($total);
+    return ['desde' => $lunes, 'hasta' => $domingo, 'llevamos' => $llevamos, 'previstos' => max(0, $total - $llevamos),
+            'total' => max($total, $llevamos), 'dias' => $dias];
+}
+
 /** El bot apuesta por $dia si aún no lo ha hecho (y está activo). */
 function bot_apostar(string $dia): void
 {

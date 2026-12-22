@@ -259,6 +259,12 @@ tfoot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--borde
 .barra { height: 8px; border-radius: 4px; background: var(--amarillo); margin-top: 4px; }
 .barra.puesta { background: var(--c-puesta); }
 .barra.gasto { background: var(--c-gasto); }
+.barra-prevision { display: flex; margin-top: 4px; }
+.barra-prevision .barra { margin-top: 0; border-radius: 0; }
+.barra-prevision .barra:first-child { border-radius: 4px 0 0 4px; }
+.barra-prevision .barra:last-child { border-radius: 0 4px 4px 0; }
+.barra.prevista { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c-puesta) 35%, transparent) 0 4px, color-mix(in srgb, var(--c-puesta) 15%, transparent) 4px 8px); }
+.prevision-semana { display: block; margin-top: .2rem; }
 .balance { display: grid; gap: .3rem; }
 .balance .linea { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
 .balance .linea > :last-child { white-space: nowrap; }

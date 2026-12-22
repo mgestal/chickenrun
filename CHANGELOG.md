@@ -6,6 +6,17 @@
 
 - Nada todavía.
 
+## v137 - 2026-12-22
+
+### Añadido
+
+- Inicio → Huevos recogidos por semana: previsión de la semana en curso. La barra sigue rayada hasta el total previsto, y debajo dice «≈ N huevos · faltan unos M». Usa el cálculo de Gallinator: puesta por gallina de 7 y 14 días, gallinas de ayer y luz de cada día.
+- Salidas → Por comprador: columna «Neto». Son los ingresos menos lo que costaron sus huevos propios (vendidos y regalados), al coste según consumo por docena del periodo. Los recibidos no cuentan como coste.
+
+### Cambiado
+
+- Por comprador: en el móvil, «Cada» pasa bajo el nombre para que la tabla quepa sin desplazarse.
+
 ## v136 - 2026-12-22
 
 ### Añadido
