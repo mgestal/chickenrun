@@ -13,6 +13,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-22: Salidas, Destino de los huevos y Rotación del stock (v141).
 - 2026-12-22: salidas mixtas, origen «Ambos» con propios_fijos (v140, esquema 13).
 - 2026-12-22: Puestas, recogidas agrupadas por día (v139).
 - 2026-12-22: Calendario, stock al final de cada día por origen (v138).

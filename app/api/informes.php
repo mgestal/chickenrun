@@ -122,6 +122,60 @@ switch ($_GET['tipo'] ?? '') {
             'diario' => $yo['admin'] ? (object) diario_dias($desde, $hasta) : new stdClass(),   // días con notas (📓)
         ]);
 
+    case 'rotacion':
+        // Rotación del stock: días que pasa un huevo en casa (desde la puesta o la recepción) hasta que sale, por origen.
+        //   periodo {propios, recibidos, todos: {huevos, edad_media}, tipos: {vendidos|regalados|autoconsumo|descartados: {huevos, edad_media}}};
+        //   meses [[AAAA-MM, edad propios|null, edad recibidos|null, huevos propios, huevos recibidos]]: los 12 meses hasta 'hasta';
+        //   stock_fin {propios, recibidos: {huevos, edad_media}}: lo que queda al final del periodo y su edad.
+        //   Cuentan todas las salidas (también el autoconsumo y los descartes). Edades de stock_simular.
+        [$desde, $hasta] = rango();
+        $hastaEf = min($hasta, date('Y-m-d'));
+        $iniMeses = date('Y-m-01', strtotime(substr($hastaEf, 0, 7) . '-01 -11 months'));
+        $sim = stock_simular($hastaEf);
+        $st = db()->prepare('SELECT v.id, v.fecha, v.gratis, c.autoconsumo, c.descarte FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                             WHERE v.fecha BETWEEN ? AND ?');
+        $st->execute([min($desde, $iniMeses), $hastaEf]);
+        $acum = fn() => ['n' => 0, 'suma' => 0];
+        $per = ['propios' => $acum(), 'recibidos' => $acum()];
+        $tipos = ['vendidos' => $acum(), 'regalados' => $acum(), 'autoconsumo' => $acum(), 'descartados' => $acum()];
+        $meses = [];
+        for ($m = $iniMeses; $m <= $hastaEf; $m = date('Y-m-01', strtotime("$m +1 month"))) {
+            $meses[substr($m, 0, 7)] = ['propios' => $acum(), 'recibidos' => $acum()];
+        }
+        foreach ($st->fetchAll() as $v) {
+            $tipo = $v['descarte'] ? 'descartados' : ($v['autoconsumo'] ? 'autoconsumo' : ($v['gratis'] ? 'regalados' : 'vendidos'));
+            $enPer = $v['fecha'] >= $desde;
+            $mes = substr($v['fecha'], 0, 7);
+            foreach ($sim['edades_origen'][(int) $v['id']] ?? [] as $o => $edades) {
+                foreach ($edades as $e => $q) {
+                    if ($enPer) {
+                        $per[$o]['n'] += $q; $per[$o]['suma'] += $e * $q;
+                        $tipos[$tipo]['n'] += $q; $tipos[$tipo]['suma'] += $e * $q;
+                    }
+                    if (isset($meses[$mes])) { $meses[$mes][$o]['n'] += $q; $meses[$mes][$o]['suma'] += $e * $q; }
+                }
+            }
+        }
+        $media = fn(array $a): array => ['huevos' => $a['n'], 'edad_media' => $a['n'] ? round($a['suma'] / $a['n'], 1) : null];
+        $todos = ['n' => $per['propios']['n'] + $per['recibidos']['n'], 'suma' => $per['propios']['suma'] + $per['recibidos']['suma']];
+        // Lo que queda en stock al final del periodo y su edad media ese día.
+        $fin = ['propios' => $acum(), 'recibidos' => $acum()];
+        $ref = strtotime("$hastaEf 12:00");
+        foreach ($sim['pool'] as $o => $monton) {
+            foreach ($monton as [$f, $q]) {
+                $fin[$o]['n'] += $q;
+                $fin[$o]['suma'] += (int) round(($ref - strtotime("$f 12:00")) / 86400) * $q;
+            }
+        }
+        responder([
+            'desde' => $desde, 'hasta' => $hastaEf,
+            'periodo' => ['propios' => $media($per['propios']), 'recibidos' => $media($per['recibidos']), 'todos' => $media($todos),
+                          'tipos' => array_map($media, $tipos)],
+            'meses' => array_map(fn($k, $x) => [$k, $media($x['propios'])['edad_media'], $media($x['recibidos'])['edad_media'],
+                                                $x['propios']['n'], $x['recibidos']['n']], array_keys($meses), $meses),
+            'stock_fin' => ['propios' => $media($fin['propios']), 'recibidos' => $media($fin['recibidos'])],
+        ]);
+
     case 'clima':
         // Informes → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),
         // del periodo y de los últimos 12 meses hasta la última recogida apuntada (o desde la primera puesta).

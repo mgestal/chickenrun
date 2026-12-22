@@ -2697,12 +2697,13 @@ function filtroInicial() {
 async function vistaVentas(el) {
   const f = estado.filtroVentas ??= { ...filtroInicial(), comprador: '' };
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
-  const [ventas, , pedidos, comp, bal] = await Promise.all([
+  const [ventas, , pedidos, comp, bal, rot] = await Promise.all([
     api(`ventas.php?${q}${f.comprador ? `&comprador_id=${f.comprador}` : ''}`),
     cargarCompradores(),
     api('pedidos.php'),
     api(`informes.php?tipo=compradores&${q}`),
     api(`informes.php?tipo=balance&${q}`),
+    api(`informes.php?tipo=rotacion&${q}`),
   ]);
   const sel = `<label>Comprador <select name="comprador"><option value="">Todos</option>
     ${estado.compradores.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.comprador) ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
@@ -2747,7 +2748,99 @@ async function vistaVentas(el) {
         </div>` : `<p class="vacio">${ventas.length ? 'No hay salidas de los tipos marcados en este periodo.' : 'No hay salidas en este periodo.'}</p>`}
     </section>
     ${htmlCompradoresInforme(comp, bal)}
-    ${htmlFrescuraInforme(bal.frescura)}`;
+    ${htmlDestinoHuevos(bal)}
+    ${htmlFrescuraInforme(bal.frescura)}
+    ${htmlRotacion(rot)}`;
+}
+
+// ---------------------------------------------------------------- Destino de los huevos y rotación del stock
+const DESTINOS = [
+  ['vendidos', 'Vendidos', 'd-vend'], ['regalados', 'Regalados', 'd-reg'], ['autoconsumo', 'Autoconsumo', 'd-auto'],
+  ['descartados', 'Descartados', 'd-desc'], ['stock', 'Siguen en casa', 'd-stock'],
+];
+
+/**
+ * Tarjeta «Destino de los huevos» (Salidas): de los huevos que hubo en el periodo (stock al inicio + entradas),
+ * cuántos se vendieron, regalaron, comieron en casa o tiraron, y cuántos siguen en casa al final. Datos del balance.
+ */
+function htmlDestinoHuevos(bal) {
+  const so = bal.salidas_origen;
+  const grupo = (o) => {
+    const partes = { vendidos: so.vendidos[o], regalados: so.regalados[o], autoconsumo: so.autoconsumo[o],
+      descartados: so.descartados[o], stock: Math.max(0, bal.stock_fin_origen[o]) };
+    return { partes, base: Object.values(partes).reduce((a, n) => a + n, 0),
+      ini: Math.max(0, bal.stock_ini_origen[o]), entran: o === 'propios' ? bal.puestos : bal.recibidos };
+  };
+  const g = { propios: grupo('propios'), recibidos: grupo('recibidos') };
+  const todos = { partes: {}, base: g.propios.base + g.recibidos.base };
+  for (const [k] of DESTINOS) todos.partes[k] = g.propios.partes[k] + g.recibidos.partes[k];
+  if (!todos.base) return '';
+  const pct = (n, base) => Math.round(n * 100 / base);
+  const barra = (titulo, x) => {
+    if (!x.base) return '';
+    const tit = DESTINOS.filter(([k]) => x.partes[k]).map(([k, t]) => `${t}: ${huevosTxt(x.partes[k])} (${pct(x.partes[k], x.base)} %)`).join(' · ');
+    return `
+      <div class="destino-fila">
+        <div class="origen-etq"><span>${titulo}</span><span class="suave pequeno">${huevosTxt(x.base)}</span></div>
+        <div class="destino-barra" role="img" aria-label="${esc(tit)}" title="${esc(tit)}">
+          ${DESTINOS.filter(([k]) => x.partes[k]).map(([k, , c]) => { const p = x.partes[k] * 100 / x.base;
+            return `<span class="${c}" style="width:${p}%">${p >= ORIGEN_MIN_DENTRO ? `${Math.round(p)} %` : ''}</span>`; }).join('')}
+        </div>
+      </div>`;
+  };
+  const hayRec = g.recibidos.base > 0;
+  const p = g.propios;
+  const frase = p.base ? `De cada 100 huevos propios (${fmtNum(p.ini)} en casa al empezar + ${fmtNum(p.entran)} puestos): `
+    + DESTINOS.filter(([k]) => p.partes[k]).map(([k, t]) => `<b>${pct(p.partes[k], p.base)}</b> ${t.toLowerCase()}`).join(', ') + '.' : '';
+  return `
+    <section class="tarjeta bloque destino">
+      <div class="cabecera-bloque"><h2>🧭 Destino de los huevos</h2></div>
+      <p class="g-sub">Adónde fueron los huevos que hubo en el periodo: los que había en casa al empezar más los que entraron.</p>
+      ${barra(hayRec ? 'Todos' : '🥚 Propios', todos)}
+      ${hayRec ? barra('🥚 Propios', g.propios) + barra('🔵 Recibidos', g.recibidos) : ''}
+      <ul class="destino-ley pequeno">${DESTINOS.filter(([k]) => todos.partes[k]).map(([k, t, c]) =>
+        `<li><i class="${c}"></i>${t} <b>${fmtNum(todos.partes[k])}</b> <span class="suave">(${pct(todos.partes[k], todos.base)} %)</span></li>`).join('')}</ul>
+      ${frase ? `<p class="pequeno">${frase}</p>` : ''}
+    </section>`;
+}
+
+/**
+ * Tarjeta «Rotación del stock» (Salidas): días que pasa un huevo en casa hasta que sale (desde la puesta o la
+ * recepción), por origen y por tipo de salida, la edad de lo que queda y la evolución de los últimos 12 meses.
+ */
+function htmlRotacion(rot) {
+  const per = rot.periodo;
+  const dias = (x) => (x == null ? '—' : `${x.toLocaleString('es-ES', { maximumFractionDigits: 1 })} d`);
+  const hayRec = per.recibidos.huevos > 0 || rot.stock_fin.recibidos.huevos > 0 || rot.meses.some((m) => m[4] > 0);
+  // Meses con salidas (los primeros vacíos, fuera).
+  const primero = rot.meses.findIndex((m) => m[3] + m[4] > 0);
+  const meses = primero < 0 ? [] : rot.meses.slice(primero);
+  const variosAnios = meses.length && meses[0][0].slice(0, 4) !== meses.at(-1)[0].slice(0, 4);
+  const puntos = meses.map(([m, ep, er, np, nr]) => ({ clave: m, ...etiquetasGrupo(`${m}-01`, 'mes', true, variosAnios),
+    valor: ep ?? 0, valor2: er ?? 0,
+    extra: `${np ? `${fmtNum(np)} propios` : 'sin propios'}${hayRec ? ` · ${nr ? `${fmtNum(nr)} recibidos` : 'sin recibidos'}` : ''}` }));
+  const tipos = [['vendidos', 'Ventas'], ['regalados', 'Regalos'], ['autoconsumo', 'Autoconsumo'], ['descartados', 'Descartes']]
+    .filter(([k]) => per.tipos[k].huevos);
+  const sf = rot.stock_fin;
+  const finTxt = rot.hasta === hoy() ? 'hoy' : `el ${fmtFechaCorta(rot.hasta)}`;
+  const cifra = (etq, x, cls = '') => `<div class="tarjeta cifra ${cls}"><div class="etq">${etq}</div><div class="val">${dias(x.edad_media)}</div><div class="det">${x.huevos ? huevosTxt(x.huevos) : 'sin salidas'}</div></div>`;
+  return `
+    <section class="tarjeta bloque rotacion">
+      <div class="cabecera-bloque"><h2>🔄 Rotación del stock</h2></div>
+      <p class="g-sub">Días que pasa un huevo en casa hasta que sale (desde la puesta o desde que se recibió). Cuentan todas las salidas, también el autoconsumo y los descartes.</p>
+      ${per.todos.huevos ? `<div class="cifras">
+        ${cifra('🥚 Propios', per.propios, 'destacada')}
+        ${hayRec ? cifra('🔵 Recibidos', per.recibidos) : ''}
+      </div>
+      ${tipos.length > 1 ? `<p class="pequeno">Por tipo: ${tipos.map(([k, t]) => `${t} <b>${dias(per.tipos[k].edad_media)}</b>`).join(' · ')}</p>` : ''}`
+        : '<p class="vacio">Sin salidas en este periodo.</p>'}
+      ${sf.propios.huevos || sf.recibidos.huevos ? `<p class="pequeno">En casa ${finTxt}: ${[
+        sf.propios.huevos ? `${huevosTxt(sf.propios.huevos)} propios con <b>${dias(sf.propios.edad_media)}</b> de media` : '',
+        sf.recibidos.huevos ? `${huevosTxt(sf.recibidos.huevos)} recibidos con <b>${dias(sf.recibidos.edad_media)}</b>` : ''].filter(Boolean).join(' y ')}.</p>` : ''}
+      ${puntos.length > 1 ? `<h3 class="pequeno">Últimos meses</h3>${htmlGrafico({ titulo: 'Días en casa al salir, por mes', puntos,
+        fmt: dias, fmtEje: (v) => fmtNum(v), pasoMin: 1, colEtq: 'Mes', colValor: hayRec ? 'Propios' : 'Días en casa',
+        ...(hayRec ? { serie2: 'Recibidos', extraEnVarias: true } : {}) })}` : ''}
+    </section>`;
 }
 
 // ---------------------------------------------------------------- Gastos

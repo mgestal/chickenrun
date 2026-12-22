@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v141 - 2026-12-22
+
+### Añadido
+
+- Salidas → 🧭 Destino de los huevos: de los huevos que hubo en el periodo (los de casa al empezar más los que entraron), qué parte se vendió, se regaló, se comió en casa, se tiró o sigue en casa. Una barra para todos y, si hay recibidos, otra para los propios y otra para los recibidos.
+- Salidas → 🔄 Rotación del stock: días que pasa un huevo en casa hasta que sale, por origen y por tipo de salida; la edad de lo que queda al final del periodo; y una gráfica de los últimos 12 meses.
+
 ## v140 - 2026-12-22
 
 ### Añadido

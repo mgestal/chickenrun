@@ -85,7 +85,8 @@ function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomado
  * apunta a su origen (a 'propios' si es «cualquiera»), para que la suma sea siempre la de la salida;
  * 'fechas' => [id => [origen => [desde, hasta]]]: de qué días eran los huevos que se llevó cada salida
  * (día de puesta o de recepción); solo los orígenes de los que tomó alguno;
- * 'edades' => [id => [edad en días al salir => huevos]], de todos sus huevos (los que faltaban no cuentan)].
+ * 'edades' => [id => [edad en días al salir => huevos]], de todos sus huevos (los que faltaban no cuentan);
+ * 'edades_origen' => [id => [origen => [edad => huevos]]], lo mismo separado por origen].
  */
 function stock_simular(?string $hasta = null, ?array $candidata = null): array
 {
@@ -115,6 +116,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
     $salidas = [];
     $fechasSal = [];
     $edadesSal = [];
+    $edadesOri = [];
     foreach ($dias as $f => $d) {
         if (!empty($d['p'])) $pool['propios'][] = [$f, $d['p']];
         if (!empty($d['r'])) $pool['recibidos'][] = [$f, $d['r']];
@@ -158,19 +160,21 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
                 $salidas[$v['id']] = $t;
                 $fechasSal[$v['id']] = [];
                 $edadesSal[$v['id']] = [];
+                $edadesOri[$v['id']] = [];
                 foreach (array_filter($fe) as $o => $lotes) {
                     ksort($lotes);
                     $fechasSal[$v['id']][$o] = [array_key_first($lotes), array_key_last($lotes)];
                     foreach ($lotes as $fl => $q) {
                         $e = (int) round((strtotime("$f 12:00") - strtotime("$fl 12:00")) / 86400);
                         $edadesSal[$v['id']][$e] = ($edadesSal[$v['id']][$e] ?? 0) + $q;
+                        $edadesOri[$v['id']][$o][$e] = ($edadesOri[$v['id']][$o][$e] ?? 0) + $q;
                     }
                 }
             }
         }
     }
     foreach (ORIGENES as $o) $pool[$o] = array_values($pool[$o]);
-    return ['pool' => $pool, 'corto' => $corto, 'corto_origen' => $cortoOrigen, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal];
+    return ['pool' => $pool, 'corto' => $corto, 'corto_origen' => $cortoOrigen, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal, 'edades_origen' => $edadesOri];
 }
 
 /** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */

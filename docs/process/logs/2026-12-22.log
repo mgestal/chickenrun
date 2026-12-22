@@ -19,3 +19,6 @@
 01:30 INFO  Copia previa de la BD de la Raspberry en copias-codigo/ antes de la migración al esquema 13.
 01:30 INFO  Verificado v140: php -l y node --check sin errores; en una copia aislada: venta 8+4 y autoconsumo 3+1 con lotes correctos; 409 si falta una parte; 400 si propios fuera de 1..huevos−1; PUT y paso a propios (propios_fijos a NULL); salida anterior que deja corta a una mixta: se completa y el stock cuadra con el pool; formulario de venta y de autoconsumo en Chromium a 400 px, guardado y edición.
 01:30 WARN  Publicada v140.
+02:10 INFO  Salidas: tarjeta Destino de los huevos (cliente, con el balance) y Rotación del stock (informes.php?tipo=rotacion; stock_simular devuelve también edades_origen).
+02:10 INFO  Verificado v141: php -l y node --check sin errores; en una copia aislada, el destino cuadra con el balance (stock al inicio + entradas = salidas + stock al final, por origen); rotación por origen, tipo y mes; tarjetas en Chromium a 400 px.
+02:10 WARN  Publicada v141.
