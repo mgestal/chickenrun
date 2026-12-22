@@ -9,3 +9,6 @@
 23:55 INFO  Salidas → Por comprador: huevos_propios por comprador en tipo=compradores y columna Neto (ingresos − propios × coste según consumo por huevo del periodo). «Cada» bajo el nombre ≤ 480 px; «Docenas» abreviado.
 23:55 INFO  Verificado v137: php -l y node --check sin errores; en una copia aislada con puestas de prueba, previsión ≈ 33 con unas 5 al día; neto de un comprador 9,00 − 23 × 0,61 = −5,03 €; la tabla no se desplaza a 400 px.
 23:55 WARN  Publicada v137.
+00:20 INFO  Calendario: informes.php?tipo=stock&fecha=AAAA-MM-DD da el stock al final de ese día y por origen (stock_lotes($hasta)); la ventana del día lo muestra con htmlStockDia().
+00:20 INFO  Verificado v138: php -l y node --check sin errores; en una copia aislada, el 30 nov da 9 propios y 24 recibidos, igual que el stock al inicio del balance de diciembre; día futuro → 400; ventana del día en Chromium a 400 px.
+00:20 WARN  Publicada v138.

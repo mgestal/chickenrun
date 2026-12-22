@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v138 - 2026-12-22
+
+### Añadido
+
+- Calendario: la ventana de cada día muestra el stock al final de ese día (o el de ahora, si es hoy), con los huevos propios y los recibidos.
+
 ## v137 - 2026-12-22
 
 ### Añadido

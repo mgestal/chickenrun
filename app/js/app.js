@@ -327,14 +327,24 @@ function abrirDia(fecha, tipo = 'puesta') {
  * Cabecera común de los diálogos abiertos desde el calendario: lo anotado ese día
  * (las ventas y entradas se pueden pulsar para editarlas o borrarlas) y el desplegable de tipo.
  */
+/** Stock al final de un día (ventana del día del calendario), con los propios y los recibidos. */
+function htmlStockDia(sd) {
+  const cuando = sd.fecha === hoy() ? 'ahora' : 'al final del día';
+  if (sd.stock < 0) return `<p class="stock-dia pequeno">📦 Stock ${cuando}: <b class="negativo">${fmtNum(sd.stock)}</b> <span class="suave">(revisa puestas y salidas)</span></p>`;
+  const p = sd.por_origen;
+  return `<p class="stock-dia pequeno">📦 Stock ${cuando}: <b>${huevosTxt(sd.stock)}</b>${sd.stock ? ` <span class="suave">(${docenas(sd.stock)})</span>` : ''}
+    ${sd.stock ? `<span class="stock-dia-origen"><span>🥚 ${fmtNum(p.propios)} ${p.propios === 1 ? 'propio' : 'propios'}</span><span class="c-entrada">🔵 ${fmtNum(p.recibidos)} ${p.recibidos === 1 ? 'recibido' : 'recibidos'}</span></span>` : ''}</p>`;
+}
+
 async function extrasDia(fecha, tipo) {
   // Quien no es administrador no ve las ventas, pero sí el autoconsumo (y puede corregir el suyo).
-  const [ventas, entradas, recogidas, auto, diario] = await Promise.all([
+  const [ventas, entradas, recogidas, auto, diario, stockDia] = await Promise.all([
     estado.admin ? api(`ventas.php?desde=${fecha}&hasta=${fecha}`) : [],
     api(`entradas.php?desde=${fecha}&hasta=${fecha}`),
     api(`puestas.php?fecha=${fecha}&detalle=1`),
     estado.admin ? null : api(`autoconsumo.php?fecha=${fecha}`).then((x) => x.dia),
     estado.admin ? api(`diario.php?desde=${fecha}&hasta=${fecha}`).then((x) => x.entradas) : [],
+    fecha <= hoy() ? api(`informes.php?tipo=stock&fecha=${fecha}`).catch(() => null) : null,
   ]);
   const pulsable = (mov, id) => `class="mov pulsable" data-mov="${mov}" data-id="${id}" tabindex="0" role="button"`;
   const quien = (x, otro) => (x.autor ? `${esc(x.autor_emoji)} ${esc(x.autor)}` : otro);
@@ -354,6 +364,7 @@ async function extrasDia(fecha, tipo) {
       ${tiempo ? `<p class="tiempo-dia">${textoTiempo(tiempo)}</p>` : ''}
       ${filas ? `<ul class="movs">${filas}</ul>` : '<p class="pequeno suave">Sin movimientos anotados este día.</p>'}
       ${recogidas.length > 1 ? `<p class="pequeno suave">Puesta del día: <b class="c-puesta">${huevosTxt(totalDia)}</b></p>` : ''}
+      ${stockDia ? htmlStockDia(stockDia) : ''}
       ${filas ? '<p class="pequeno suave">Pulsa un registro para corregirlo o borrarlo.</p>' : ''}
       <label>Tipo de movimiento
         <select name="tipo_mov">${TIPOS_MOV.filter(([k]) => tipoMovPermitido(k)).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>

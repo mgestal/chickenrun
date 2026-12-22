@@ -147,10 +147,10 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
 }
 
 /** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */
-function stock_lotes(): array
+function stock_lotes(?string $hasta = null): array
 {
     $lotes = [];
-    foreach (stock_simular()['pool'] as $o => $monton) {
+    foreach (stock_simular($hasta)['pool'] as $o => $monton) {
         foreach ($monton as [$f, $n]) $lotes[] = ['fecha' => $f, 'huevos' => $n, 'origen' => $o];
     }
     usort($lotes, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: strcmp($b['origen'], $a['origen']));

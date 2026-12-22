@@ -265,6 +265,8 @@ tfoot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--borde
 .barra-prevision .barra:last-child { border-radius: 0 4px 4px 0; }
 .barra.prevista { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c-puesta) 35%, transparent) 0 4px, color-mix(in srgb, var(--c-puesta) 15%, transparent) 4px 8px); }
 .prevision-semana { display: block; margin-top: .2rem; }
+.stock-dia { margin: .4rem 0; padding: .45rem .6rem; border-radius: 8px; background: var(--fondo); }
+.stock-dia-origen { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin-top: .15rem; }
 .balance { display: grid; gap: .3rem; }
 .balance .linea { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
 .balance .linea > :last-child { white-space: nowrap; }

@@ -85,6 +85,14 @@ switch ($_GET['tipo'] ?? '') {
         ]);
 
     case 'stock':   // para la vista gráfica del stock (hueveras)
+        if (isset($_GET['fecha'])) {
+            // Stock al final de un día (ventana del día en el calendario): total y por origen.
+            $fecha = validar_fecha($_GET['fecha']);
+            if ($fecha > date('Y-m-d')) error_json('No se puede consultar el stock de un día futuro');
+            $por = ['propios' => 0, 'recibidos' => 0];
+            foreach (stock_lotes($fecha) as $l) $por[$l['origen']] += $l['huevos'];
+            responder(['fecha' => $fecha, 'stock' => stock($fecha), 'por_origen' => $por]);
+        }
         $lotes = stock_lotes();   // [{fecha, huevos, origen}]
         $por = ['propios' => 0, 'recibidos' => 0];
         foreach ($lotes as $l) $por[$l['origen']] += $l['huevos'];
