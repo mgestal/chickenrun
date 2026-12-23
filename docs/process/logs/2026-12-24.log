@@ -1,0 +1,3 @@
+00:15 INFO  Informes: cmpMedia dice «ahora mejor / ahora peor / ahora igual». Con «Noviembre de 2026: 4,76 kg · mejor» el propietario entendió que noviembre era mejor; el juicio es del periodo actual.
+00:15 INFO  Verificado v143: php -l y node --check sin errores.
+00:15 WARN  Publicada v143 en GitHub y desplegada en la Raspberry. En InfinityFree: index.html, sw.js, js/app.js y api/sacos_lib.php.

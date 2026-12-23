@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v143 - 2026-12-24
+
+### Cambiado
+
+- Informes: al comparar una media con el periodo anterior, el juicio dice «ahora mejor» o «ahora peor» («Noviembre de 2026: 4,76 kg · ahora mejor»). Antes decía solo «mejor» y parecía que el mejor era el periodo anterior.
+- Índice de conversión: cuenta desde el primer día del censo de gallinas, también los días en que aún no ponían. Con «Todo» ya no compara con los días desde el año 2000.
+
 ## v142 - 2026-12-23
 
 ### Añadido

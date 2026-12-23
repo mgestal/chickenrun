@@ -3393,7 +3393,7 @@ async function vistaInformes(el) {
   const cmpMedia = (act, prev, fmtPrev) => {
     if (!B || prev === null || prev === undefined) return '';
     const juicio = act === null || act === undefined ? ''
-      : act < prev ? ' · <span class="positivo">mejor</span>' : act > prev ? ' · <span class="negativo">peor</span>' : ' · igual';
+      : act < prev ? ' · <span class="positivo">ahora mejor</span>' : act > prev ? ' · <span class="negativo">ahora peor</span>' : ' · ahora igual';
     return `<span class="cmp-media">${esc(mayus(bTxt))}: ${fmtPrev(prev)}${juicio}</span>`;
   };
   const claseVar = (d, bueno) => (!d || !bueno ? 'suave' : (d > 0) === (bueno > 0) ? 'positivo' : 'negativo');
