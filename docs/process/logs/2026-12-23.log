@@ -10,3 +10,5 @@
 01:10 WARN  Desplegada v142 en la Raspberry.
 01:25 INFO  Estación meteorológica: carga inicial en InfinityFree con un token de ámbito tiempo: 859 días (2024-07-15 a 2026-12-23), en tandas de 100 a través de la página anti-bots. Se saltan los días con menos de 18 h de datos.
 01:35 INFO  Tarea horaria (minuto 7) en el crontab de mgestal que envía hoy y los 3 días anteriores; registro en tiempo-weewx.log. Copia del crontab anterior en copias-codigo/. Primera ejecución manual: OK, 4 días.
+01:50 INFO  Índice de conversión: empieza en el primer día del censo de gallinas (o la primera recogida, sin censo). Las gallinas tardaron 3 días en poner y su pienso también cuesta huevos (lo confirmó el propietario). «Todo»: 48 de 48 días, 4,11 kg/doc.; noviembre 4,76 kg/doc.
+01:50 WARN  Desplegado en la Raspberry. En InfinityFree hay que subir api/sacos_lib.php.

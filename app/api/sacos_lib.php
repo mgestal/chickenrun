@@ -98,18 +98,20 @@ function coste_sacos(array $linea, string $desde, string $hasta): int
 }
 
 /**
- * Índice de conversión del pienso en [desde, hasta] (desde la primera recogida y sin pasar de hoy). Los kg de cada saco de la categoría
+ * Índice de conversión del pienso en [desde, hasta] (desde el primer día del censo y sin pasar de hoy). Los kg de cada saco de la categoría
  * CATEGORIA_PIENSO se reparten por igual entre sus días, como su precio (sacos_linea). Solo cuentan los días cubiertos por
  * sacos con peso, y los huevos y las gallinas de esos mismos días, para que un saco sin kg no falsee la cifra.
  * → {kg, dias, dias_periodo, huevos, gallina_dias, kg_docena, g_gallina_dia, sin_kg (sacos del periodo sin peso)}
- *   o null si no hay categoría de pienso que vaya en sacos o no hay recogidas.
+ *   o null si no hay categoría de pienso que vaya en sacos, ni censo ni recogidas.
  */
 function conversion_pienso(string $desde, string $hasta): ?array
 {
     $hoy = date('Y-m-d');
     if ($hasta > $hoy) $hasta = $hoy;
-    // Desde la primera recogida apuntada: antes no hay huevos que comparar (y «Todo» empieza en el año 2000).
-    $primera = db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn();
+    // Desde que hay gallinas en el censo (o, sin censo, desde la primera recogida): el pienso de los días en que aún
+    // no ponían también cuesta huevos. Además, «Todo» empieza en el año 2000.
+    $primera = db()->query('SELECT MIN(fecha) FROM gallinas')->fetchColumn()
+        ?: db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn();
     if (!$primera) return null;
     if ($desde < $primera) $desde = $primera;
     $st = db()->prepare('SELECT id, saco_dias FROM categorias WHERE sacos = 1 AND nombre = ? COLLATE NOCASE');
