@@ -5,3 +5,6 @@
 00:40 INFO  Verificado (v142): php -l y node --check sin errores; en una copia aislada de la BD de InfinityFree: migración 14 → 15 con los dos sacos de pienso a 45 kg y «El Sabio»; noviembre 4,76 kg/doc. (25 de 30 días con saco), diciembre 3,58 kg/doc. y 160 g por gallina y día; kg negativo → 400; pienso en una categoría sin sacos → 404; Informes, Almacén y el gasto en Chromium a 420 px sin desplazamiento horizontal.
 00:55 INFO  Sin el interruptor «Es pienso» (lo pidió el propietario): el índice usa la categoría de sacos llamada «Pienso» (CATEGORIA_PIENSO). El esquema 15 ya no crea categorias.pienso; no se había desplegado en ninguna instalación.
 00:55 INFO  Verificado: php -l y node --check sin errores; migración 13 → 15 en una copia limpia de la BD de InfinityFree, kg y lugar migrados y diciembre a 3,58 kg/doc.
+01:10 INFO  Índice de conversión: conversion_pienso() empieza en la primera recogida. Con «Todo» (2000-01-01) decía «48 de 9854 días», y los días entre la apertura del primer saco y la primera recogida contaban pienso sin huevos (noviembre: 4,76 → 4,19 kg/doc.).
+01:10 INFO  Copia de la BD de la Raspberry antes de la migración a los esquemas 14 y 15: copias-codigo/ponedero-raspberry-antes-v142-20261224.db (integrity_check ok, esquema 13).
+01:10 WARN  Desplegada v142 en la Raspberry.
