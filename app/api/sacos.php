@@ -31,13 +31,14 @@ function linea(array $c): array
     }
     unset($s);
     $terminados = count($sacos) - ($sacos ? 1 : 0);
-    $st = db()->prepare('SELECT id, fecha, descripcion, importe_cent FROM gastos
+    $st = db()->prepare('SELECT id, fecha, descripcion, importe_cent, kg, lugar FROM gastos
                          WHERE categoria_id = ? AND apertura IS NULL ORDER BY fecha, id');
     $st->execute([$c['id']]);
     return [
         'categoria_id' => (int) $c['id'],
         'categoria' => $c['nombre'],
         'saco_dias' => (int) $c['saco_dias'],
+        'pienso' => (bool) $c['pienso'],
         'sacos' => array_reverse($sacos),
         'reserva' => $st->fetchAll(),
         'media' => $terminados ? [

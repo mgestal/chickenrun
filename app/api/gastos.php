@@ -1,5 +1,7 @@
 <?php
-// GET ?desde&hasta&categoria_id   POST {fecha, categoria_id, descripcion, importe_cent, apertura?}
+// GET ?desde&hasta&categoria_id   POST {fecha, categoria_id, descripcion, importe_cent, apertura?, kg?, lugar?}
+// GET ?accion=lugares → lugares de compra ya usados (los más usados primero), para sugerirlos.
+// kg: peso del saco (solo en categorías que se reparten); con él, Informes calcula el índice de conversión del pienso.
 // apertura: solo en categorías que se reparten (Pienso, Saneamiento): día en que se abrió; null/'' = en reserva.
 // vida_anios y baja: solo en categorías que se amortizan (Inmovilizado): vida útil en años (se guarda en meses) y
 // día en que se retiró antes de tiempo (null = sigue en uso). Cada gasto amortizable lleva en la respuesta
@@ -31,6 +33,11 @@ function leer_gasto(array $d, int $id = 0): array
             if ($baja > date('Y-m-d')) error_json('La fecha de baja no puede ser futura');
         }
     }
+    $kg = null;
+    if ((int) $sacos && ($d['kg'] ?? '') !== '' && $d['kg'] !== null) {
+        if (!is_numeric($d['kg']) || (float) $d['kg'] <= 0 || (float) $d['kg'] > 5000) error_json('Peso no válido (kg, más de 0 y hasta 5000)');
+        $kg = round((float) $d['kg'], 2);
+    }
     $apertura = null;
     if ((int) $sacos && ($d['apertura'] ?? '') !== '' && $d['apertura'] !== null) {
         $apertura = validar_fecha($d['apertura'], 'apertura');
@@ -44,6 +51,8 @@ function leer_gasto(array $d, int $id = 0): array
         $apertura,
         $vida,
         $baja,
+        $kg,
+        validar_texto($d['lugar'] ?? '', 'lugar', 80, false),
     ];
 }
 
@@ -69,6 +78,10 @@ function gasto(int $id): array
 
 switch (metodo()) {
     case 'GET':
+        if (($_GET['accion'] ?? '') === 'lugares') {
+            responder(db()->query("SELECT lugar FROM gastos WHERE lugar <> '' GROUP BY lugar COLLATE NOCASE
+                                   ORDER BY COUNT(*) DESC, MAX(fecha) DESC LIMIT 30")->fetchAll(PDO::FETCH_COLUMN));
+        }
         $where = [];
         $args = [];
         if ($v = fecha_opcional('desde')) { $where[] = 'g.fecha >= ?'; $args[] = $v; }
@@ -87,7 +100,7 @@ switch (metodo()) {
     case 'POST':
         $v = leer_gasto(cuerpo_json());
         $v[] = $yo['id'];
-        db()->prepare('INSERT INTO gastos(fecha, categoria_id, descripcion, importe_cent, apertura, vida_meses, baja, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
+        db()->prepare('INSERT INTO gastos(fecha, categoria_id, descripcion, importe_cent, apertura, vida_meses, baja, kg, lugar, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute($v);
         responder(gasto((int) db()->lastInsertId()), 201);
 
     case 'PUT':
@@ -96,7 +109,7 @@ switch (metodo()) {
         gasto($id);
         $v = leer_gasto($d, $id);
         $v[] = $id;
-        db()->prepare('UPDATE gastos SET fecha = ?, categoria_id = ?, descripcion = ?, importe_cent = ?, apertura = ?, vida_meses = ?, baja = ? WHERE id = ?')->execute($v);
+        db()->prepare('UPDATE gastos SET fecha = ?, categoria_id = ?, descripcion = ?, importe_cent = ?, apertura = ?, vida_meses = ?, baja = ?, kg = ?, lugar = ? WHERE id = ?')->execute($v);
         responder(gasto($id));
 
     case 'DELETE':

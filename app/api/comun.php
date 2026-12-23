@@ -25,6 +25,7 @@ const AJUSTES_DEFECTO = [
     'precio_paso_cent'  => '50',
     'backup_ultima'     => '',
     'copia_externa_ultima' => '',    // última descarga con token (copia_remota.php), para avisar si se deja de hacer
+    'tiempo_estacion_ultima' => '',  // último envío de la estación meteorológica (tiempo_remoto.php)
     'lat'               => '',       // ubicación del gallinero (tiempo y horas de luz en el calendario)
     'lon'               => '',
     // Administración y gallinero
@@ -46,7 +47,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 13;
+const ESQUEMA_VERSION = 15;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
@@ -159,6 +160,21 @@ function crear_esquema(PDO $pdo): void
             creado     TEXT NOT NULL,
             ultimo_uso TEXT
         );
+        -- Tiempo medido por la estación meteorológica del gallinero (WeeWX), un resumen por día que envía
+        -- la Raspberry con tiempo_remoto.php. Temperaturas en °C; ITH máximo de las medias horarias;
+        -- estres = horas con ITH >= 75, estres_desde / estres_hasta = primera y última de esas horas (0-23).
+        CREATE TABLE IF NOT EXISTS tiempo (
+            fecha        TEXT PRIMARY KEY,
+            max          REAL NOT NULL,
+            min          REAL NOT NULL,
+            hr_media     REAL,
+            ith          REAL,
+            estres       INTEGER NOT NULL DEFAULT 0,
+            estres_desde INTEGER,
+            estres_hasta INTEGER,
+            horas        INTEGER NOT NULL DEFAULT 0,
+            actualizado  TEXT NOT NULL
+        );
         -- «Adivina los huevos de mañana»: una apuesta por persona y día.
         CREATE TABLE IF NOT EXISTS predicciones (
             id         INTEGER PRIMARY KEY,
@@ -241,6 +257,18 @@ function crear_esquema(PDO $pdo): void
     }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_fallos_ip ON login_fallos(ip, ts)');
     $pdo->exec("DELETE FROM ajustes WHERE clave = 'hucha_pct'");                // v12: sin hucha (dejaba deducir las ventas)
+    if (!in_array('pienso', columnas($pdo, 'categorias'), true)) {        // v15: categorías de pienso (índice de conversión)
+        $pdo->exec('ALTER TABLE categorias ADD COLUMN pienso INTEGER NOT NULL DEFAULT 0 CHECK (pienso IN (0, 1))');
+        $pdo->exec("UPDATE categorias SET pienso = 1 WHERE sacos = 1 AND nombre LIKE '%pienso%'");
+    }
+    if (!in_array('kg', columnas($pdo, 'gastos'), true)) {                // v15: peso del saco y lugar de compra
+        $pdo->exec('ALTER TABLE gastos ADD COLUMN kg REAL');
+        $pdo->exec("ALTER TABLE gastos ADD COLUMN lugar TEXT NOT NULL DEFAULT ''");
+        migrar_kg_lugar($pdo);
+    }
+    if (!in_array('ambito', columnas($pdo, 'tokens'), true)) {            // v14: tokens de copia o de la estación
+        $pdo->exec("ALTER TABLE tokens ADD COLUMN ambito TEXT NOT NULL DEFAULT 'copia'");
+    }
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
     }
@@ -367,6 +395,81 @@ function login_bloqueado(PDO $pdo, int $ahora): bool
 function login_fallo(PDO $pdo, int $ahora): void
 {
     $pdo->prepare('INSERT INTO login_fallos(ts, ip) VALUES (?, ?)')->execute([$ahora, ip_cliente()]);
+}
+
+/**
+ * Migración v15: el peso y el lugar de compra se escribían en la descripción, p. ej. «Pienso (25kg) + Maiz (10kg)
+ * [El Sabio]». Pasa a gastos.kg la suma de los «N kg» (solo en categorías que se reparten en sacos) y a gastos.lugar
+ * lo que va entre corchetes al final, que se quita de la descripción.
+ */
+function migrar_kg_lugar(PDO $pdo): void
+{
+    $up = $pdo->prepare('UPDATE gastos SET kg = ?, lugar = ?, descripcion = ? WHERE id = ?');
+    $filas = $pdo->query('SELECT g.id, g.descripcion, c.sacos FROM gastos g JOIN categorias c ON c.id = g.categoria_id')->fetchAll();
+    foreach ($filas as $g) {
+        $desc = (string) $g['descripcion'];
+        $kg = null;
+        if ((int) $g['sacos'] && preg_match_all('/(\d+(?:[.,]\d+)?)\s*kg\b/iu', $desc, $m)) {
+            $kg = array_sum(array_map(static fn($x) => (float) str_replace(',', '.', $x), $m[1]));
+        }
+        $lugar = '';
+        if (preg_match('/\s*\[([^\[\]]{1,80})\]\s*$/u', $desc, $m)) {
+            $lugar = trim($m[1]);
+            $desc = trim(substr($desc, 0, -strlen($m[0])));
+        }
+        if ($kg !== null || $lugar !== '') $up->execute([$kg ?: null, $lugar, $desc, $g['id']]);
+    }
+}
+
+/** Token de servicio recibido en «X-Ponedero-Token» o «Authorization: Bearer». */
+function token_recibido(): string
+{
+    $t = $_SERVER['HTTP_X_PONEDERO_TOKEN'] ?? '';
+    if ($t === '') {
+        $a = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if (preg_match('/^Bearer\s+(\S+)$/i', $a, $m)) $t = $m[1];
+    }
+    return is_string($t) ? trim($t) : '';
+}
+
+/**
+ * Comprueba el token de servicio de una petición sin sesión y devuelve su id. Solo valen los del ámbito pedido
+ * ('copia' o 'tiempo'). Un token incorrecto cuenta como un login fallido de esa IP (mismo límite de 429).
+ */
+function requerir_token(string $ambito): int
+{
+    $pdo = db();
+    $ahora = time();
+    if (login_bloqueado($pdo, $ahora)) {
+        sleep(1);
+        error_json('Demasiados intentos. Espera unos minutos.', 429);
+    }
+    $token = token_recibido();
+    if ($token !== '' && strlen($token) <= 200) {
+        $hash = hash('sha256', $token);
+        $st = $pdo->prepare('SELECT id, hash FROM tokens WHERE ambito = ?');
+        $st->execute([$ambito]);
+        foreach ($st->fetchAll() as $t) {
+            if (hash_equals($t['hash'], $hash)) {
+                $pdo->prepare('UPDATE tokens SET ultimo_uso = ? WHERE id = ?')->execute([date('Y-m-d H:i:s'), $t['id']]);
+                return (int) $t['id'];
+            }
+        }
+    }
+    login_fallo($pdo, $ahora);
+    sleep(1);
+    error_json('No autorizado', 401);
+}
+
+/** Días de la estación entre dos fechas: [fecha => [max, min, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
+function tiempo_estacion(string $desde, string $hasta): array
+{
+    $st = db()->prepare('SELECT fecha, max, min, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
+                         WHERE fecha BETWEEN ? AND ? ORDER BY fecha');
+    $st->execute([$desde, $hasta]);
+    $out = [];
+    foreach ($st->fetchAll() as $f) $out[$f['fecha']] = $f;
+    return $out;
 }
 
 function columnas(PDO $pdo, string $tabla): array

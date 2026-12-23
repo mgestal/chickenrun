@@ -149,7 +149,7 @@ const estado = {
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
-  tiempo: new Map(),       // fecha → {max, min, luz} (Open-Meteo), según se va pidiendo
+  tiempo: new Map(),       // fecha → {max, min, luz, ith, estres, estresDesde, estresHasta, fuente} (estación u Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
   personas: null,          // [{id, nombre, emoji}] para el selector del mapa  // gráfica de docenas: añadir las regaladas como segunda barra
@@ -378,7 +378,7 @@ async function extrasDia(fecha, tipo) {
   const tiempo = estado.tiempo.get(fecha);
   return {
     html: `
-      ${tiempo ? `<p class="tiempo-dia">${textoTiempo(tiempo)}</p>` : ''}
+      ${tiempo ? `<p class="tiempo-dia">${textoTiempo(tiempo)} <span class="suave">· ${fuenteTiempo(tiempo)}</span></p>` : ''}
       ${filas ? `<ul class="movs">${filas}</ul>` : '<p class="pequeno suave">Sin movimientos anotados este día.</p>'}
       ${recogidas.length > 1 ? `<p class="pequeno suave">Puesta del día: <b class="c-puesta">${huevosTxt(totalDia)}</b></p>` : ''}
       ${stockDia ? htmlStockDia(stockDia) : ''}
@@ -1269,7 +1269,7 @@ async function avisarEncargos() {
 // En categorías que se reparten (Pienso, Saneamiento) se pide además el día en que se abrió (vacío = en reserva).
 // En las que se amortizan (Inmovilizado), los años de vida útil (por defecto, los de la categoría) y la baja.
 async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) {
-  await cargarCategorias();
+  const [, lugares] = await Promise.all([cargarCategorias(), api('gastos.php?accion=lugares').catch(() => [])]);
   if (!estado.categorias.length) { aviso('Crea primero una categoría en Ajustes', true); return; }
   abrirDialogo({
     titulo: g ? 'Editar gasto' : 'Nuevo gasto',
@@ -1283,7 +1283,11 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
       </label>
       <label data-apertura>📦 Abierto el <input type="date" name="apertura" max="${hoy()}" value="${g ? (g.apertura ?? '') : apertura}"></label>
       <p class="pequeno suave" data-apertura>Vacío = todavía sin abrir (en reserva). Al abrir uno, el anterior de la misma categoría se da por terminado el día antes. Su precio cuenta en el coste por docena según se consume (ver Almacén).</p>
-      <label>Descripción <input name="descripcion" maxlength="300" value="${esc(g?.descripcion ?? '')}" placeholder="p. ej. Saco de pienso 25 kg"></label>
+      <label>Descripción <input name="descripcion" maxlength="300" value="${esc(g?.descripcion ?? '')}" placeholder="p. ej. Pienso 25 kg + maíz 10 kg + trigo 10 kg"></label>
+      <label data-apertura>⚖️ Peso (kg) <input name="kg" inputmode="decimal" value="${g?.kg != null ? String(g.kg).replace('.', ',') : ''}" placeholder="p. ej. 45" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*(kg)?\\s*"></label>
+      <p class="pequeno suave" data-apertura>Todo lo que se compró junto (25 + 10 + 10 = 45). En el pienso, sirve para el índice de conversión (kg por docena).</p>
+      <label>🏪 Lugar de compra <input name="lugar" maxlength="80" list="lugares-compra" value="${esc(g?.lugar ?? '')}" autocomplete="off"></label>
+      <datalist id="lugares-compra">${lugares.map((l) => `<option value="${esc(l)}">`).join('')}</datalist>
       <label>Importe (€) <input name="importe" inputmode="decimal" required value="${g ? eurosPlano(g.importe_cent) : ''}" placeholder="0,00" pattern="\\s*\\d+([.,]\\d{1,2})?\\s*€?\\s*"></label>
       <label data-amortiza>🏗️ Años de vida útil <input type="number" name="vida" min="0.5" max="50" step="0.5" value="${g?.vida_meses ? g.vida_meses / 12 : ''}"></label>
       <p class="pequeno suave" data-amortiza data-amort-info></p>
@@ -1318,6 +1322,9 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
       const importe = parseEuros(form.importe.value);
       if (importe === null) throw new ErrorApi('Importe no válido (ej.: 12,50)');
       const sacos = form.categoria.selectedOptions[0]?.dataset.sacos === '1';
+      const kgTexto = form.kg.value.replace(/kg/i, '').trim().replace(',', '.');
+      const kg = sacos && kgTexto ? Number(kgTexto) : null;
+      if (kg !== null && !(kg > 0)) throw new ErrorApi('Peso no válido (ej.: 45 o 22,5)');
       const amort = form.categoria.selectedOptions[0]?.dataset.amortizable === '1';
       const body = {
         fecha: form.fecha.value,
@@ -1325,6 +1332,8 @@ async function dialogoGasto(g = null, { categoria = null, apertura = '' } = {}) 
         descripcion: form.descripcion.value,
         importe_cent: importe,
         apertura: sacos && form.apertura.value ? form.apertura.value : null,
+        kg,
+        lugar: form.lugar.value,
         ...(amort ? { vida_anios: Number(form.vida.value), baja: form.baja?.value || null } : {}),
       };
       if (g) await api('gastos.php', { method: 'PUT', body: { ...body, id: g.id } });
@@ -1635,7 +1644,7 @@ function filaGasto(g) {
     <li class="fila pulsable" data-accion="editar-gasto" data-id="${g.id}" tabindex="0" role="button">
       <div class="princ">
         <strong>${esc(g.descripcion || g.categoria)}</strong>
-        <span class="sub">${fmtFechaCorta(g.fecha)} · ${esc(g.categoria)}${g.sacos ? ` · ${g.apertura ? `📦 abierto el ${fmtFechaCorta(g.apertura)}` : '📦 sin abrir'}` : ''}${autorTxt(g)}</span>
+        <span class="sub">${fmtFechaCorta(g.fecha)} · ${esc(g.categoria)}${g.sacos ? ` · ${g.apertura ? `📦 abierto el ${fmtFechaCorta(g.apertura)}` : '📦 sin abrir'}` : ''}${g.kg ? ` · ⚖️ ${esc(kgTxt(g.kg, g.kg % 1 ? 1 : 0))}` : ''}${g.lugar ? ` · 🏪 ${esc(g.lugar)}` : ''}${autorTxt(g)}</span>
         ${g.amortiza ? `<span class="sub amort">🏗️ ${amortTxt(g)}</span>` : ''}
       </div>
       <div class="der"><span class="importe gasto">${euros(g.importe_cent)}</span></div>
@@ -1689,6 +1698,7 @@ async function vistaInicio(el) {
       ${estado.admin ? '<button class="btn btn-entrada btn-grande" data-accion="nueva-entrada">+ Recibidos</button>' : ''}
       ${estado.admin ? '<button class="btn btn-gasto btn-grande" data-accion="nuevo-gasto">+ Gasto</button>' : ''}
     </div>
+    <div data-aviso-calor></div>
     ${htmlEncargos(pedidos, true)}
     ${htmlCuriosidad('tarjeta')}
     <section class="tarjeta bloque">
@@ -1708,6 +1718,29 @@ async function vistaInicio(el) {
     </section>
     ${htmlRecordatorioApuestas(juego)}
     ${htmlMiniRanking(juego)}`;
+  // La previsión llega aparte (Open-Meteo) y no retrasa Inicio. El nodo se guarda antes de esperar (refrescar() lo mueve).
+  if (r.ubicacion) {
+    estado.ubicacion = r.ubicacion;
+    const nodo = $('[data-aviso-calor]', el);
+    cargarPrevision(r.ubicacion).then((dias) => { if (nodo.parentNode) nodo.outerHTML = htmlAvisoCalor(dias); });
+  }
+}
+
+/**
+ * Inicio: aviso si hoy (con horas de calor aún por venir) o mañana el ITH llega a la alerta. Una línea por día y el
+ * consejo del peor nivel. Vacío si no hace falta.
+ */
+function htmlAvisoCalor(dias) {
+  const h = hoy(), manana = sumarDias(h, 1), hora = new Date().getHours();
+  const filas = dias.filter(([f, t]) => t.ith != null && t.ith >= ITH_ALERTA && (f === manana || (f === h && t.estresHasta >= hora)));
+  if (!filas.length) return '';
+  const horas = (t) => (t.estresDesde === t.estresHasta ? `hacia las ${t.estresDesde} h` : `de ${t.estresDesde} a ${t.estresHasta + 1} h`);
+  const peor = nivelIth(Math.max(...filas.map(([, t]) => t.ith)));
+  return `<section class="tarjeta bloque aviso-calor">
+      <h2>${peor[2]} Calor en el gallinero</h2>
+      ${filas.map(([f, t]) => `<p><b>${f === h ? 'Hoy' : 'Mañana'}</b>: ${esc(nivelIth(t.ith)[1])}, ITH máx. ${Math.round(t.ith)} (${horas(t)}) · máx. ${esc(fmtTemp(t.max))}</p>`).join('')}
+      <p class="pequeno">${esc(peor[3])}</p>
+    </section>`;
 }
 
 /** Inicio: aviso de una línea por cada apuesta abierta que aún no has hecho (la diaria y la semanal); lleva a Juegos. */
@@ -2334,36 +2367,102 @@ async function pintarMapa(sec) {
   sc.scrollLeft = sc.scrollWidth;
 }
 
-// ---------------------------------------------------------------- Tiempo (Open-Meteo, sin clave)
+// ---------------------------------------------------------------- Tiempo (estación del gallinero; si falta, Open-Meteo)
+/**
+ * Llena estado.tiempo entre dos fechas. Primero, lo medido por la estación meteorológica del gallinero (tiempo.php,
+ * que envía la Raspberry desde WeeWX); los días que falten, de Open-Meteo (sin clave). Hoy se vuelve a pedir
+ * siempre: la estación lo va completando.
+ */
 async function cargarTiempo(ub, desde, hasta) {
   const h = hoy();
   if (hasta > h) hasta = h;
   if (!ub || desde > hasta) return;
-  let falta = false;
-  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) if (!estado.tiempo.has(d)) { falta = true; break; }
-  if (!falta) return;
+  const faltan = () => { const l = []; for (let d = desde; d <= hasta; d = sumarDias(d, 1)) if (!estado.tiempo.has(d) || d === h) l.push(d); return l; };
+  let f = faltan();
+  if (!f.length) return;
+  try {
+    const r = await api(`tiempo.php?desde=${f[0]}&hasta=${f[f.length - 1]}`);
+    for (const [d, t] of Object.entries(r.dias)) {
+      estado.tiempo.set(d, { max: t.max, min: t.min, luz: t.luz, ith: t.ith, estres: t.estres,
+        estresDesde: t.desde, estresHasta: t.hasta, fuente: 'estacion', parcial: d === h });
+    }
+  } catch (e) { if (e.status === 401) throw e; /* sin la estación: todo de Open-Meteo */ }
+  f = faltan().filter((d) => !(d === h && estado.tiempo.get(d)?.fuente === 'estacion'));
+  if (!f.length) return;
+  desde = f[0]; hasta = f[f.length - 1];
   const corte = sumarDias(h, -60);       // lo reciente, del servicio de previsión; lo antiguo, del histórico
   const tramos = [];
   if (desde < corte) tramos.push(['https://archive-api.open-meteo.com/v1/archive', desde, hasta < corte ? hasta : sumarDias(corte, -1)]);
   if (hasta >= corte) tramos.push(['https://api.open-meteo.com/v1/forecast', desde > corte ? desde : corte, hasta]);
   await Promise.all(tramos.map(async ([url, a, b]) => {
     try {
-      const r = await fetch(`${url}?latitude=${ub.lat}&longitude=${ub.lon}&daily=temperature_2m_max,temperature_2m_min,daylight_duration&timezone=Europe%2FMadrid&start_date=${a}&end_date=${b}`);
-      if (!r.ok) return;
-      const j = await r.json();
-      j.daily.time.forEach((t, i) => {
-        const max = j.daily.temperature_2m_max[i];
-        if (max == null) return;
-        estado.tiempo.set(t, { max, min: j.daily.temperature_2m_min[i], luz: j.daily.daylight_duration[i] });
-      });
+      const j = await pedirTiempo(url, ub, `start_date=${a}&end_date=${b}`);
+      if (j) for (const [t, v] of j) estado.tiempo.set(t, v);
     } catch { /* sin conexión: el calendario sigue sin el tiempo */ }
   }));
+}
+
+/**
+ * Una petición a Open-Meteo: por día, máxima, mínima, luz y el ITH (índice de temperatura y humedad) de cada hora,
+ * resumido en el máximo del día, las horas con estrés por calor y la primera y la última de ellas. Devuelve [[fecha, tiempo]].
+ */
+async function pedirTiempo(url, ub, rango) {
+  const r = await fetch(`${url}?latitude=${ub.lat}&longitude=${ub.lon}&daily=temperature_2m_max,temperature_2m_min,daylight_duration&hourly=temperature_2m,relative_humidity_2m&timezone=Europe%2FMadrid&${rango}`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  const horas = new Map();   // fecha → {ith, estres, desde, hasta}
+  (j.hourly?.time ?? []).forEach((t, i) => {
+    const temp = j.hourly.temperature_2m[i], hr = j.hourly.relative_humidity_2m[i];
+    if (temp == null || hr == null) return;
+    const v = ith(temp, hr), dia = t.slice(0, 10), hora = Number(t.slice(11, 13));
+    const h = horas.get(dia) ?? { ith: -Infinity, estres: 0, desde: null, hasta: null };
+    if (v > h.ith) h.ith = v;
+    if (v >= ITH_ALERTA) { h.estres++; h.desde ??= hora; h.hasta = hora; }
+    horas.set(dia, h);
+  });
+  const out = [];
+  j.daily.time.forEach((t, i) => {
+    const max = j.daily.temperature_2m_max[i];
+    if (max == null) return;
+    const h = horas.get(t);
+    out.push([t, { max, min: j.daily.temperature_2m_min[i], luz: j.daily.daylight_duration[i],
+      ith: h && Number.isFinite(h.ith) ? h.ith : null, estres: h?.estres ?? 0, estresDesde: h?.desde ?? null, estresHasta: h?.hasta ?? null, fuente: 'open-meteo' }]);
+  });
+  return out;
+}
+
+/**
+ * ITH (índice de temperatura y humedad, THI en inglés) de una hora, con la fórmula de Thom que usa el NRC (1971):
+ * ITH = (1,8·T + 32) − (0,55 − 0,0055·HR)·(1,8·T − 26), T en °C y HR en %. Niveles del Livestock Weather Safety
+ * Index (LCI, 1970), pensados para el ganado y usados también en avicultura como referencia orientativa.
+ */
+const ith = (t, hr) => 1.8 * t + 32 - (0.55 - 0.0055 * hr) * (1.8 * t - 26);
+const ITH_ALERTA = 75;
+const ITH_NIVELES = [   // [desde, nombre, emoji, consejo]
+  [84, 'emergencia', '🆘', 'Riesgo serio de golpe de calor: agua fresca abundante, sombra, ventilación y no molestarlas en las horas centrales.'],
+  [79, 'peligro', '🥵', 'Estrés por calor: agua fresca y a la sombra, ventilación y comprobar que no jadean con las alas abiertas.'],
+  [ITH_ALERTA, 'alerta', '🌡️', 'Calor con humedad: que no les falte agua fresca y tengan sombra.'],
+  [-Infinity, 'normal', '🙂', ''],
+];
+const nivelIth = (v) => ITH_NIVELES.find(([d]) => v >= d);
+const textoIth = (t) => {
+  if (t.ith == null) return '';
+  const [, nombre, emoji] = nivelIth(t.ith);
+  return `${emoji} ITH máx. ${Math.round(t.ith)} (${nombre}${t.estres ? `, ${t.estres} h de estrés` : ''})`;
+};
+
+/** Previsión de hoy y mañana (Open-Meteo, servicio de previsión). No va a la caché del calendario: puede cambiar. */
+async function cargarPrevision(ub) {
+  if (!ub) return [];
+  try { return (await pedirTiempo('https://api.open-meteo.com/v1/forecast', ub, 'forecast_days=2')) ?? []; }
+  catch { return []; }
 }
 const horasMinutos = (s) => { const m = Math.round(s / 60); return [Math.floor(m / 60), String(m % 60).padStart(2, '0')]; };
 const fmtLuz = (s) => { const [h, m] = horasMinutos(s); return `${h} h ${m} min`; };
 const fmtLuzCorta = (s) => { const [h, m] = horasMinutos(s); return `${h}h ${m}min`; };   // celdas del calendario
 const fmtTemp = (t) => `${Math.round(t)}°`;
-const textoTiempo = (t) => `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)} · ☀️ ${fmtLuz(t.luz)} de luz`;
+const fuenteTiempo = (t) => (t.fuente === 'estacion' ? `📡 Estación del gallinero${t.parcial ? ' (hoy, hasta ahora)' : ''}` : '🌐 Open-Meteo');
+const textoTiempo = (t) => `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)} · ☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? ` · ${textoIth(t)}` : ''}`;
 
 /**
  * Color de mapa de calor para una temperatura máxima: blanco hacia los 15°, azul cada vez más intenso hacia 0° y
@@ -2400,7 +2499,8 @@ async function pintarTiempo(el, desde, hasta) {
     b.classList.add('calor');
     b.style.setProperty('--calor', colorCalor(t.max));
     b.style.setProperty('--franja', colorFranja(t.min));
-    b.dataset.tiempo = `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)}\n☀️ ${fmtLuz(t.luz)} de luz`;
+    b.dataset.tiempo = `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)}\n☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? `\n${textoIth(t)}` : ''}\n${fuenteTiempo(t)}`;
+    if (t.ith != null && t.ith >= ITH_ALERTA) b.classList.add('estres-calor');
     b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${textoTiempo(t)}`);
     activarTipTiempo(b);
   });
@@ -2659,7 +2759,7 @@ async function vistaCalendario(el) {
           <span class="escala-calor"><span class="barra" style="background:${escalaCalor()}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
         <span class="ley-calor-fila">Franja de abajo: <b>mínima</b>
           <span class="escala-calor"><span class="barra franja" style="background:${escalaCalor(colorFranja)}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
-        <p>Mantén el dedo (o deja el ratón) sobre un día para ver la máxima, la mínima y las horas de luz (Open-Meteo).</p></div>`
+        <p>Mantén el dedo (o deja el ratón) sobre un día para ver la máxima, la mínima, las horas de luz y el ITH (índice de temperatura y humedad). Los datos son de la estación meteorológica del gallinero y, los días sin ella, de Open-Meteo. 🥵 = día con estrés por calor (ITH de ${ITH_ALERTA} o más).</p></div>`
       : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
   estado.ubicacion = datos.ubicacion;
   if (datos.ubicacion) pintarTiempo(el, desde, hasta);
@@ -2891,6 +2991,10 @@ async function vistaAlmacen(el) {
   const cat = esc(L.categoria);
   const catMin = esc(L.categoria.toLowerCase());
   const nombre = (s) => esc(s.descripcion || L.categoria);
+  // Peso, €/kg y lugar; en el pienso, kg por docena (del saco en uso, lo consumido hasta hoy según el reparto).
+  const kgUsados = (s) => (s.en_uso ? s.kg * Math.min(s.dias, s.dias_reparto) / s.dias_reparto : s.kg);
+  const kgDoc = (s) => (L.pienso && s.kg && s.huevos ? kgUsados(s) / (s.huevos / 12) : null);
+  const detalleSaco = (s) => [s.kg ? `${kgTxt(s.kg, s.kg % 1 ? 1 : 0)} · ${euros(Math.round(s.importe_cent / s.kg))}/kg` : '', s.lugar ? `🏪 ${esc(s.lugar)}` : ''].filter(Boolean).join(' · ');
   const cifra = (etq, val, det, cls = '') => `<div class="tarjeta cifra"><div class="etq">${etq}</div><div class="val ${cls}">${val}</div><div class="det">${det}</div></div>`;
 
   el.innerHTML = `
@@ -2902,13 +3006,14 @@ async function vistaAlmacen(el) {
     <section class="tarjeta bloque">
       <h2>${emojiSaco(L.categoria)} ${cat}: en uso</h2>
       ${uso ? `
-      <p><b ${pulsa(uso)}>${nombre(uso)}</b> · ${euros(uso.importe_cent)} · comprado el ${fmtFecha(uso.fecha)}</p>
+      <p><b ${pulsa(uso)}>${nombre(uso)}</b> · ${euros(uso.importe_cent)} · comprado el ${fmtFecha(uso.fecha)}${detalleSaco(uso) ? `<br><span class="pequeno">${detalleSaco(uso)}</span>` : ''}</p>
       <div class="cifras">
         ${cifra('Abierto', fmtFechaCorta(uso.apertura), `lleva ${fmtDias(uso.dias)}`)}
         ${cifra('Huevos puestos', fmtNum(uso.huevos), docenas(uso.huevos))}
         ${cifra(`${cat} por docena`, uso.coste_docena_cent === null ? '—' : euros(uso.coste_docena_cent), `${euros(uso.consumido_cent)} consumidos hasta hoy (estimado)`, 'negativo')}
         ${cifra('Se acabará', quedan < 0 ? '¿Ya?' : fmtFechaCorta(uso.fin_previsto), quedan < 0 ? `se esperaba hacia el ${fmtFechaCorta(uso.fin_previsto)}` : quedan === 0 ? 'hoy, según lo previsto' : `en ${fmtDias(quedan)} (unos ${fmtDias(uso.dias_previstos)} en total)`)}
       </div>
+      ${kgDoc(uso) !== null ? `<p class="pequeno">🌾 Hasta hoy, unos <b>${kgTxt(kgDoc(uso))}</b> de ${catMin} por docena (${kgTxt(kgUsados(uso), 1)} estimados para ${docenas(uso.huevos)}). Ver el índice de conversión en <a href="#informes">Informes</a>.</p>` : ''}
       ${quedan !== null && quedan <= 3 ? `<p class="nota-saco">⚠️ ${quedan < 0 ? 'Ya dura más de lo previsto. Cuando se acabe, abrid el siguiente para que el reparto sea exacto.' : 'Queda poco: toca tener otro a mano.'}</p>` : ''}
       <p class="pequeno suave">${uso.fuente === 'historial'
         ? 'La previsión supone que se gasta al mismo ritmo que los anteriores de esta categoría (días por euro).'
@@ -2921,10 +3026,10 @@ async function vistaAlmacen(el) {
       ${L.sacos.length ? `<div class="tabla-scroll"><table class="tabla-sacos">
         <thead><tr><th>Saco</th><th>Abierto</th><th>Días</th><th>Huevos</th><th>€/doc.</th></tr></thead>
         <tbody>${L.sacos.map((s) => `<tr ${pulsa(s)}>
-          <td>${nombre(s)}<div class="sub">${euros(s.importe_cent)}</div></td>
+          <td>${nombre(s)}<div class="sub">${euros(s.importe_cent)}${detalleSaco(s) ? ` · ${detalleSaco(s)}` : ''}</div></td>
           <td>${deIso(s.apertura).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${s.en_uso ? '<div><span class="estado auto">En uso</span></div>' : ''}</td>
           <td>${fmtNum(s.dias)}</td><td>${fmtNum(s.huevos)}</td>
-          <td class="negativo">${s.coste_docena_cent === null ? '—' : euros(s.coste_docena_cent)}</td></tr>`).join('')}
+          <td class="negativo">${s.coste_docena_cent === null ? '—' : euros(s.coste_docena_cent)}${kgDoc(s) !== null ? `<div class="sub suave">${kgTxt(kgDoc(s))}</div>` : ''}</td></tr>`).join('')}
         </tbody>
         ${L.media ? `<tfoot><tr><td>Media<div class="sub">${L.media.sacos} ${L.media.sacos === 1 ? 'terminado' : 'terminados'}</div></td><td></td>
           <td>${fmtNum(L.media.dias)}</td><td></td><td class="negativo">${L.media.coste_docena_cent === null ? '—' : euros(L.media.coste_docena_cent)}</td></tr></tfoot>` : ''}
@@ -3500,6 +3605,8 @@ async function vistaInformes(el) {
 
     ${acum}
 
+    ${htmlConversion(bal.conversion, B?.conversion, varCard)}
+
     <section class="tarjeta bloque coste-docena ${estado.costeExplica ? 'ver-explica' : ''}">
       <div class="balance-cab"><h2>Coste huevos propios por docena</h2>
         ${hayAmort || estado.costeSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
@@ -3557,6 +3664,48 @@ async function vistaInformes(el) {
     ${htmlClimaInforme()}`;
   // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
   rellenarClima($('[data-clima]', el), f);
+}
+
+// ---------------------------------------------------------------- Informes → 🌾 Índice de conversión
+// Referencias por docena (kg de pienso): líneas comerciales intensivas y gallinas camperas, autóctonas o caseras.
+const CONVERSION_REF = { intensiva: [1.3, 1.6], casera: [1.8, 2.5] };
+const kgTxt = (v, d = 2) => `${v.toLocaleString('es-ES', { maximumFractionDigits: d, minimumFractionDigits: d })} kg`;
+
+/**
+ * Tarjeta de Informes: kg de pienso por docena y gramos por gallina y día del periodo (informes.php tipo=balance →
+ * conversion, de conversion_pienso()). varCard compara los kg por docena con el periodo anterior (menos es mejor).
+ */
+function htmlConversion(cv, ant, varCard) {
+  if (!cv) return '';
+  const titulo = '<h2>🌾 Índice de conversión del pienso</h2>';
+  const sinKg = cv.sin_kg ? `<p class="pequeno aviso-linea">⚠️ ${cv.sin_kg === 1 ? 'Un saco de pienso del periodo no tiene' : `${cv.sin_kg} sacos de pienso del periodo no tienen`} el peso apuntado: sus días no cuentan. Apúntalo en <a href="#gastos">Gastos</a>.</p>` : '';
+  if (!cv.dias) {
+    return `<section class="tarjeta bloque conversion">${titulo}${sinKg || '<p class="pequeno suave">Para calcularlo, apunta los kg de cada saco de pienso en <a href="#gastos">Gastos</a>.</p>'}</section>`;
+  }
+  const [i0, i1] = CONVERSION_REF.intensiva, [c0, c1] = CONVERSION_REF.casera;
+  const v = cv.kg_docena;
+  const juicio = v === null ? '' : v <= i1 ? '🟢 Como una línea comercial intensiva.' : v < c0 ? '🟢 Mejor que lo habitual en un gallinero casero.'
+    : v <= c1 ? '🟡 Normal en un gallinero casero.' : '🔴 Más alto de lo habitual: revisa si se desperdicia pienso, si comen otros animales o si hay gallinas que no ponen.';
+  const parcial = cv.dias < cv.dias_periodo ? ` <span class="suave">(${cv.dias} de ${cv.dias_periodo} días: solo los cubiertos por sacos con peso)</span>` : '';
+  return `<section class="tarjeta bloque conversion">
+      ${titulo}
+      <div class="cifras">
+        <div class="tarjeta cifra destacada"><div class="etq">Por docena</div>
+          <div class="val">${v === null ? '—' : kgTxt(v)}</div>
+          <div class="det">${kgTxt(cv.kg, 1)} ÷ ${dec(cv.huevos / 12)} doc. recogidas</div>
+          ${v === null ? '' : varCard(v, ant?.kg_docena ?? null, (x) => kgTxt(x))}</div>
+        <div class="tarjeta cifra"><div class="etq">Por gallina y día</div>
+          <div class="val">${cv.g_gallina_dia === null ? '—' : `${Math.round(cv.g_gallina_dia)} g`}</div>
+          <div class="det">${cv.gallina_dias ? `${kgTxt(cv.kg, 1)} ÷ ${fmtNum(cv.gallina_dias)} gallina-días` : 'Sin gallinas en el censo'}</div></div>
+      </div>
+      ${juicio ? `<p class="pequeno"><b>${juicio}</b></p>` : ''}
+      ${sinKg}
+      <ul class="explica-fija pequeno suave">
+        <li><b>Por docena de huevos:</b> los kilos de pienso consumidos ÷ las docenas recogidas. En líneas comerciales intensivas suele situarse entre ${dec(i0)} y ${dec(i1)} kg por docena; en gallinas camperas, razas autóctonas o lotes caseros de autoconsumo sube habitualmente a ${dec(c0)}-${dec(c1)} kg por docena.</li>
+        <li><b>Por gallina y día:</b> los gramos de pienso ÷ los días de cada gallina del censo. Una gallina ponedora suele comer de 110 a 130 g de pienso al día; con restos de cocina o pasto, menos.</li>
+        <li>El peso de cada saco se reparte por igual entre los días que dura, como su precio (ver <a href="#almacen">Almacén</a>). Cuentan las categorías marcadas como pienso en Ajustes → Gallinero${parcial}.</li>
+      </ul>
+    </section>`;
 }
 
 // ---------------------------------------------------------------- Ajustes
@@ -3761,8 +3910,9 @@ async function ventanaCopias() {
     </section>`;
 }
 
-// Días sin copia externa a partir de los cuales se avisa en Ajustes → Copias.
+// Días sin copia externa y horas sin envíos de la estación a partir de los cuales se avisa en Ajustes → Copias.
 const COPIA_EXTERNA_AVISO_DIAS = 2;
+const TIEMPO_AVISO_HORAS = 6;
 
 /** Copia externa: tokens de servicio para que otro equipo descargue la BD cada noche (api/copia_remota.php). */
 function htmlCopiaExterna(a, tokens, fechaCopia) {
@@ -3771,15 +3921,23 @@ function htmlCopiaExterna(a, tokens, fechaCopia) {
   const ultima = a.copia_externa_ultima;
   const dias = ultima ? (Date.now() - new Date(ultima.replace(' ', 'T'))) / 86400000 : null;
   let estadoCopia = '';
-  if (tokens.length) {
+  const deCopia = tokens.filter((t) => (t.ambito ?? 'copia') === 'copia'), deTiempo = tokens.filter((t) => t.ambito === 'tiempo');
+  if (deCopia.length) {
     estadoCopia = !ultima ? '<p class="pequeno aviso-copia">⚠️ Todavía no se ha descargado ninguna copia externa.</p>'
       : dias > COPIA_EXTERNA_AVISO_DIAS ? `<p class="pequeno aviso-copia">⚠️ La última copia externa es de hace ${Math.floor(dias)} días (${esc(fechaCopia(ultima))}). Revisa el equipo que la descarga.</p>`
       : `<p class="pequeno suave">✅ Última copia externa: ${esc(fechaCopia(ultima))}.</p>`;
   }
+  if (deTiempo.length) {
+    const ut = a.tiempo_estacion_ultima;
+    const horas = ut ? (Date.now() - new Date(ut.replace(' ', 'T'))) / 3600000 : null;
+    estadoCopia += !ut ? '<p class="pequeno aviso-copia">⚠️ La estación meteorológica todavía no ha enviado datos.</p>'
+      : horas > TIEMPO_AVISO_HORAS ? `<p class="pequeno aviso-copia">⚠️ La estación meteorológica no envía datos desde ${esc(fechaCopia(ut))}. Mientras, el tiempo sale de Open-Meteo.</p>`
+      : `<p class="pequeno suave">📡 Último envío de la estación meteorológica: ${esc(fechaCopia(ut))}.</p>`;
+  }
   return `
     <section class="seccion-ventana">
-      <h3>Copia externa automática</h3>
-      <p class="pequeno">Un equipo de fuera (p. ej., un ordenador en casa) puede descargar cada noche una copia con un token propio, sin usuario ni contraseña. El token solo sirve para descargar la copia.</p>
+      <h3>Copia externa y estación meteorológica</h3>
+      <p class="pequeno">Un equipo de fuera (p. ej., un ordenador en casa) puede descargar cada noche una copia con un token propio, sin usuario ni contraseña. Con otro token, la estación meteorológica del gallinero envía su tiempo cada hora. Cada token solo sirve para lo suyo.</p>
       ${nuevo ? `<div class="token-nuevo">
         <p class="pequeno"><b>Token «${esc(nuevo.nombre)}»</b>: cópialo ahora, no se volverá a mostrar.</p>
         <div class="fila-token"><input readonly value="${esc(nuevo.token)}" aria-label="Token">
@@ -3788,14 +3946,15 @@ function htmlCopiaExterna(a, tokens, fechaCopia) {
       ${estadoCopia}
       ${tokens.length ? `<ul class="lista copias">${tokens.map((t) => `
         <li class="fila">
-          <div class="princ"><strong>🔑 ${esc(t.nombre)}</strong>
-            <span class="sub">Creado ${esc(fechaCopia(t.creado))} · ${t.ultimo_uso ? `último uso ${esc(fechaCopia(t.ultimo_uso))}` : 'sin usar'}</span></div>
+          <div class="princ"><strong>${t.ambito === 'tiempo' ? '📡' : '🔑'} ${esc(t.nombre)}</strong>
+            <span class="sub">${t.ambito === 'tiempo' ? 'Estación meteorológica' : 'Copia externa'} · Creado ${esc(fechaCopia(t.creado))} · ${t.ultimo_uso ? `último uso ${esc(fechaCopia(t.ultimo_uso))}` : 'sin usar'}</span></div>
           <div class="botones-fila">
             <button type="button" class="btn btn-peq btn-peligro" data-accion="revocar-token" data-id="${t.id}" data-nombre="${esc(t.nombre)}">Revocar</button>
           </div>
         </li>`).join('')}</ul>` : ''}
       <form class="filtro" data-form="token">
         <label>Nombre del equipo <input name="nombre" maxlength="60" required placeholder="Raspberry" autocomplete="off"></label>
+        <label>Para <select name="ambito"><option value="copia">⬇️ Descargar la copia</option><option value="tiempo">📡 Enviar el tiempo de la estación</option></select></label>
         <button class="btn btn-primario" type="submit">Crear token</button>
       </form>
     </section>`;
@@ -3844,7 +4003,8 @@ async function ventanaGallinero() {
       <h3>Categorías de gasto</h3>
       <ul class="lista">${estado.categorias.map((c) => `
         <li class="fila">
-          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}${c.amortiza ? ` · se amortiza (${fmtAnios(c.vida_anios)} por defecto)` : ''}</span></div>
+          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}${c.amortiza ? ` · se amortiza (${fmtAnios(c.vida_anios)} por defecto)` : ''}</span>
+            ${c.sacos ? `<label class="interruptor pequeno" title="Sus kg cuentan en el índice de conversión (kg de pienso por docena)"><input type="checkbox" role="switch" data-cat-pienso="${c.id}" ${c.pienso ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>🌾 Es pienso</label>` : ''}</div>
           <button class="btn btn-peq btn-peligro" data-accion="borrar-categoria" data-id="${c.id}" ${c.usos ? 'disabled title="En uso"' : ''}>Borrar</button>
         </li>`).join('')}</ul>
       <form class="filtro" data-form="categoria" style="margin-top:.6rem">
@@ -4000,7 +4160,7 @@ async function enviarAjustes(form) {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { oro_prob: Number(form.oro_prob.value) } });
     aviso('Huevo de oro guardado');
   } else if (tipo === 'token') {
-    estado.tokenNuevo = await api('copia.php?accion=tokens', { method: 'POST', body: { nombre: form.nombre.value } });
+    estado.tokenNuevo = await api('copia.php?accion=tokens', { method: 'POST', body: { nombre: form.nombre.value, ambito: form.ambito.value } });
   } else if (tipo === 'restaurar') {
     const f = form.bd.files[0];
     if (!f) throw new ErrorApi('Elige un fichero .db');
@@ -4203,18 +4363,53 @@ function diasClima(dias, desde, hasta) {
     const [huevos, gallinas] = dias[d] ?? [0, 0];
     const t = estado.tiempo.get(d);
     out.push({ fecha: d, huevos, gallinas, tasa: gallinas > 0 ? huevos / gallinas : null,
-      max: t?.max ?? null, min: t?.min ?? null, luz: t ? t.luz / 3600 : null });
+      max: t?.max ?? null, min: t?.min ?? null, luz: t ? t.luz / 3600 : null, ith: t?.ith ?? null });
   }
   return out;
 }
 
-/** Correlaciones día a día de los huevos por gallina con máxima, mínima y luz (null con menos de CLIMA_MIN_DIAS días). */
+/** Correlaciones día a día de los huevos por gallina con máxima, mínima, luz e ITH (null con menos de CLIMA_MIN_DIAS días). */
 const CLIMA_MIN_DIAS = 14;
 function correlacionesClima(dias) {
   const ok = dias.filter((d) => d.tasa !== null && d.max !== null);
   if (ok.length < CLIMA_MIN_DIAS) return null;
   const tasas = ok.map((d) => d.tasa);
-  return { n: ok.length, max: correlacion(tasas, ok.map((d) => d.max)), min: correlacion(tasas, ok.map((d) => d.min)), luz: correlacion(tasas, ok.map((d) => d.luz)) };
+  const conIth = ok.filter((d) => d.ith !== null);
+  return { n: ok.length, max: correlacion(tasas, ok.map((d) => d.max)), min: correlacion(tasas, ok.map((d) => d.min)), luz: correlacion(tasas, ok.map((d) => d.luz)),
+    ith: conIth.length >= CLIMA_MIN_DIAS ? correlacion(conIth.map((d) => d.tasa), conIth.map((d) => d.ith)) : null };
+}
+
+/**
+ * Días con estrés por calor (ITH máximo ≥ ITH_ALERTA) y huevos por gallina esos días, el día siguiente (el calor suele
+ * notarse con retraso) y el resto de días. null si no hay datos del ITH.
+ */
+function estresCalor(dias) {
+  const ok = dias.filter((d) => d.tasa !== null && d.ith !== null);
+  if (!ok.length) return null;
+  const caliente = new Set(ok.filter((d) => d.ith >= ITH_ALERTA).map((d) => d.fecha));
+  const media = (l) => (l.length ? l.reduce((a, d) => a + d.tasa, 0) / l.length : null);
+  const esos = ok.filter((d) => caliente.has(d.fecha));
+  const despues = ok.filter((d) => !caliente.has(d.fecha) && caliente.has(sumarDias(d.fecha, -1)));
+  const resto = ok.filter((d) => !caliente.has(d.fecha) && !caliente.has(sumarDias(d.fecha, -1)));
+  return { n: ok.length, dias: esos.length, peor: esos.length ? nivelIth(Math.max(...esos.map((d) => d.ith))) : null,
+    esos: media(esos), despues: media(despues), nDespues: despues.length, resto: media(resto) };
+}
+
+/** Bloque de Informes: días de estrés por calor del periodo y de los 12 meses, con la puesta esos días frente al resto. */
+const ESTRES_MIN_DIAS = 3;
+function htmlEstresCalor(eP, eA, tituloA) {
+  if (!eP && !eA) return '';
+  const num = (v) => (v === null ? '—' : v.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 }));
+  const linea = (titulo, e) => {
+    if (!e) return '';
+    if (!e.dias) return `<li><b>${esc(titulo)}</b>: ningún día con estrés por calor.</li>`;
+    const cab = `<b>${esc(titulo)}</b>: ${e.dias} ${e.dias === 1 ? 'día' : 'días'} con estrés por calor (el peor, en ${esc(e.peor[1])})`;
+    if (e.dias < ESTRES_MIN_DIAS) return `<li>${cab}. Hacen falta ${ESTRES_MIN_DIAS} o más para comparar la puesta.</li>`;
+    return `<li>${cab}. Huevos por gallina: <b>${num(e.esos)}</b> esos días${e.nDespues ? `, <b>${num(e.despues)}</b> al día siguiente` : ''} y <b>${num(e.resto)}</b> el resto.</li>`;
+  };
+  return `<h3 class="clima-estres-t">🥵 Estrés por calor</h3>
+    <ul class="pequeno clima-estres">${linea('Este periodo', eP)}${linea(tituloA, eA)}</ul>
+    <p class="pequeno suave">ITH: índice de temperatura y humedad, con la temperatura y la humedad de cada hora. Con ${ITH_ALERTA} o más hay alerta; con 79, peligro, y con 84, emergencia. Son niveles de referencia para el ganado y en las gallinas son orientativos: cada raza y cada gallinero aguantan distinto.</p>`;
 }
 
 /** Celda de la tabla de relación: fuerza, sentido y r. */
@@ -4249,16 +4444,18 @@ async function rellenarClima(sec, f) {
     const grupos = new Map();
     for (const d of dias) {
       const k = claveGrupo(d.fecha, gran);
-      if (!grupos.has(k)) grupos.set(k, { k, huevos: 0, gdias: 0, n: 0, nt: 0, max: 0, min: 0, luz: 0 });
+      if (!grupos.has(k)) grupos.set(k, { k, huevos: 0, gdias: 0, n: 0, nt: 0, max: 0, min: 0, luz: 0, ni: 0, ith: 0, estres: 0 });
       const g = grupos.get(k);
       g.n++; g.huevos += d.huevos; g.gdias += d.gallinas;
       if (d.max !== null) { g.nt++; g.max += d.max; g.min += d.min; g.luz += d.luz; }
+      if (d.ith !== null) { g.ni++; g.ith += d.ith; if (d.ith >= ITH_ALERTA) g.estres++; }
     }
     const media = gran !== 'dia';
     const puntos = [...grupos.values()].map((g) => ({
       ...etiquetasGrupo(g.k, gran, variosMeses, variosAnios),
       tasa: g.gdias ? g.huevos / g.gdias : null, huevos: g.huevos, gallinas: g.gdias / g.n,
       max: g.nt ? g.max / g.nt : null, min: g.nt ? g.min / g.nt : null, luz: g.nt ? g.luz / g.nt : null,
+      ith: g.ni ? g.ith / g.ni : null, estres: g.estres,
     }));
 
     // Relación día a día: el periodo del filtro y los últimos 12 meses (o desde la primera puesta)
@@ -4272,7 +4469,7 @@ async function rellenarClima(sec, f) {
       relacion = `<p class="pequeno">Relación día a día de los huevos por gallina con cada factor:</p>
         <div class="tabla-scroll"><table class="tabla-compacta clima-tabla">
           <thead><tr><th></th><th>Este periodo${rP ? `<br><span class="suave">${rP.n} días</span>` : ''}</th><th>${esc(tituloA)}${rA ? `<br><span class="suave">${rA.n} días</span>` : ''}</th></tr></thead>
-          <tbody>${fila('🌡️ Máxima', 'max')}${fila('🌡️ Mínima', 'min')}${fila('☀️ Luz', 'luz')}</tbody>
+          <tbody>${fila('🌡️ Máxima', 'max')}${fila('🌡️ Mínima', 'min')}${fila('☀️ Luz', 'luz')}${rP?.ith != null || rA?.ith != null ? fila('🥵 ITH máx.', 'ith') : ''}</tbody>
         </table></div>
         <p class="pequeno suave">↗ más huevos cuanto más sube; ↘ menos. r va de −1 a 1 (0 = ninguna relación)${rP ? '' : `; el periodo necesita ${CLIMA_MIN_DIAS} días o más`}. Que dos cosas vayan juntas no quiere decir que una cause la otra: la luz y la temperatura suben y bajan a la vez con las estaciones, y también influyen la edad de las gallinas o la muda.</p>`;
     } else relacion = `<p class="pequeno suave">Con ${CLIMA_MIN_DIAS} días o más se calcula también cuánto se relacionan las puestas con cada factor.</p>`;
@@ -4280,10 +4477,11 @@ async function rellenarClima(sec, f) {
     const id = 'g' + (++grafSeq);
     GRAF.set(id, { puntos, media, dibujar: dibujarClima });
     poner(`
-      <p class="g-sub">${media ? `Medias de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos por gallina (barras), horas de luz y temperaturas máxima y mínima (Open-Meteo), cada una con su escala.</p>
+      <p class="g-sub">${media ? `Medias de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos por gallina (barras), horas de luz y temperaturas máxima y mínima (de la estación del gallinero; los días sin ella, de Open-Meteo), cada una con su escala.</p>
       <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos por gallina, horas de luz y temperaturas máxima y mínima"></div>
       <div class="g-leyenda"><span><i class="m1"></i>Huevos por gallina${media ? ' y día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-min"></i>Mínima</span></div>
-      ${relacion}`);
+      ${relacion}
+      ${htmlEstresCalor(estresCalor(dias), estresCalor(diasClima(cl.dias, an.desde, an.hasta)), tituloA)}`);
     const c = $('[data-grafico]', sec);
     if (c) dibujarClima(c, GRAF.get(id));
   } catch (e) {
@@ -4359,7 +4557,8 @@ function dibujarClima(cont, cfg) {
     const huevos = p.tasa === null ? '🥚 Sin gallinas en el censo'
       : `🥚 ${esc(num(p.tasa))} huevos por gallina${cfg.media ? ' y día' : ''}<br><span class="suave">${cfg.media ? `${esc(huevosTxt(p.huevos))} · ${esc(num(p.gallinas, 1))} gallinas de media` : `${esc(huevosTxt(p.huevos))} · ${p.gallinas} gallinas`}</span>`;
     tip.innerHTML = `<b>${esc(p.largo)}</b><br>${huevos}`
-      + (p.max === null ? '<br>Sin datos del tiempo' : `<br>🌡️ máx. ${esc(fmtTemp(p.max))} · mín. ${esc(fmtTemp(p.min))}<br>☀️ ${esc(fmtLuz(p.luz * 3600))} de luz`);
+      + (p.max === null ? '<br>Sin datos del tiempo' : `<br>🌡️ máx. ${esc(fmtTemp(p.max))} · mín. ${esc(fmtTemp(p.min))}<br>☀️ ${esc(fmtLuz(p.luz * 3600))} de luz`)
+      + (p.ith === null ? '' : cfg.media ? `<br>🥵 ITH máx. medio ${Math.round(p.ith)}${p.estres ? ` · ${p.estres} ${p.estres === 1 ? 'día' : 'días'} de estrés` : ''}` : `<br>${esc(textoIth({ ith: p.ith, estres: 0 }))}`);
     tip.hidden = false;
     tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2))}px`;
     tip.style.top = `${a1}px`;
@@ -4647,7 +4846,7 @@ async function accion(btn) {
         catch { btn.previousElementSibling?.select(); aviso('Selecciona el texto y cópialo a mano', true); }
         return;
       case 'revocar-token':
-        if (!confirm(`¿Revocar el token «${btn.dataset.nombre}»? El equipo que lo usa dejará de poder descargar copias.`)) return;
+        if (!confirm(`¿Revocar el token «${btn.dataset.nombre}»? El equipo que lo usa dejará de poder descargar copias o enviar el tiempo.`)) return;
         await api(`copia.php?accion=tokens&id=${id}`, { method: 'DELETE' });
         aviso('Token revocado');
         return refrescar();
@@ -4777,6 +4976,13 @@ function instalarEventos() {
       estado.acumSoloPropios = ev.target.checked;
       localStorage.setItem('ponedero-acum-propios', ev.target.checked ? '1' : '0');
       repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSoloPropios = antes; }).catch((e) => aviso(e.message, true));
+      return;
+    }
+    if (ev.target.matches('[data-cat-pienso]')) {
+      const t = ev.target;
+      api('categorias.php', { method: 'PUT', body: { id: Number(t.dataset.catPienso), pienso: t.checked } })
+        .then(() => { aviso(t.checked ? '🌾 Cuenta como pienso' : 'Ya no cuenta como pienso'); return refrescar(); })
+        .catch((e) => { t.checked = !t.checked; if (e.status !== 401) aviso(e.message, true); });
       return;
     }
     if (ev.target.matches('[data-coste-sin-amort]')) {

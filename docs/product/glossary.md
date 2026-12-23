@@ -76,3 +76,21 @@ Ejemplo: «Leo apostó 5 y salieron 5: +3 puntos».
 ### Gallinator
 Bot que apuesta en Adivina con la media de puesta y las horas de luz.
 Ejemplo: «Gallinator apostó 4».
+
+### Índice de conversión
+Kilos de pienso consumidos ÷ docenas recogidas en el periodo. También en gramos por gallina y día. Los kg de cada saco se reparten por igual entre los días que dura. Solo cuentan las categorías marcadas como pienso y los días cubiertos por sacos con peso. Referencia: 1,3-1,6 kg por docena en líneas comerciales intensivas; 1,8-2,5 kg en gallinas camperas, razas autóctonas o lotes caseros.
+Ejemplo: «3,58 kg por docena, 160 g por gallina y día».
+
+## Tiempo
+
+### Estación meteorológica
+Estación del gallinero que mide la temperatura y la humedad. Un equipo de casa envía cada hora un resumen por día con un token de ámbito «tiempo». Los días sin datos de la estación salen de Open-Meteo. En el código: tabla `tiempo`.
+Ejemplo: «📡 Estación del gallinero: máx. 33°, mín. 11°».
+
+### ITH (índice de temperatura y humedad)
+Mide el calor que sienten las gallinas con la temperatura y la humedad de cada hora: ITH = (1,8·T + 32) − (0,55 − 0,0055·HR)·(1,8·T − 26). El ITH del día es el máximo de sus horas.
+Ejemplo: «ITH máx. 80 (peligro, 8 h de estrés)».
+
+### Estrés por calor
+Hora o día con un ITH de 75 o más. Niveles: alerta (75-78), peligro (79-83) y emergencia (84 o más). Son niveles de referencia para el ganado; en las gallinas son orientativos.
+Ejemplo: «19 días con estrés por calor en julio y agosto».

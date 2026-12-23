@@ -4,6 +4,8 @@ Cómo usarlas: process.playbook.md (sección Registros de sesión).
 
 NEXT
 ----
+- v142 (ITH y estación meteorológica) hecha y probada en una copia aislada, sin publicar: falta que el propietario la apruebe, publicarla, crear el token de la estación en cada instalación y programar el envío horario.
+- Índice de conversión (también en v142, esquema 15) hecho y probado; se publica con lo anterior.
 - Revisar con el propietario el ROADMAP propuesto al documentar con AIDD.
 - Comprobar en el hosting que la IP que ve PHP (REMOTE_ADDR) es la del visitante: si fuera la de un proxy, el límite volvería a ser común.
 

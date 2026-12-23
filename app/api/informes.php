@@ -82,6 +82,7 @@ switch ($_GET['tipo'] ?? '') {
             'ventas_mes'    => $ventasMes,     // null si no es administrador
             'reservados'    => reservados(),   // huevos de los encargos pendientes (solo totales)
             'prevision_semana' => prevision_semana(),
+            'ubicacion'     => ubicacion(),    // para el aviso de calor de Inicio (previsión de Open-Meteo)
         ]);
 
     case 'stock':   // para la vista gráfica del stock (hueveras)
@@ -421,6 +422,7 @@ switch ($_GET['tipo'] ?? '') {
             'reparto_consumido_cent' => $repartoConsumido,
             // Por categoría: comprado, consumido y, de lo comprado en el periodo, lo que seguía sin consumir al final.
             'reparto_detalle'        => reparto_detalle($desde, $hasta),
+            'conversion'             => conversion_pienso($desde, $hasta),   // índice de conversión del pienso
             // Inmovilizado: comprado en el periodo, amortización del periodo y detalle por categoría (mismas claves).
             'inmovilizado_compras_cent' => $cp['inmovilizado_compras'],
             'amortizacion_cent'      => $cp['amortizacion'],

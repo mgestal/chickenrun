@@ -65,7 +65,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 ### 📅 Calendario
 - Vista mensual o semanal con, para cada día, los huevos puestos (↑), recibidos (→) y salidos (←).
 - Mapa de calor de la puesta, de toda la familia o de una persona.
-- Si se indica la ubicación del gallinero, cada día se colorea como un mapa de calor según su temperatura máxima, con una franja abajo según la mínima, y al mantener el dedo (o el ratón) sobre él se ven la máxima, la mínima y las horas de luz (datos de [Open-Meteo](https://open-meteo.com/)).
+- Si se indica la ubicación del gallinero, cada día se colorea como un mapa de calor según su temperatura máxima, con una franja abajo según la mínima, y al mantener el dedo (o el ratón) sobre él se ven la máxima, la mínima, las horas de luz y el **ITH** (índice de temperatura y humedad). Los días con estrés por calor (ITH de 75 o más) llevan 🥵. Los datos salen de la **estación meteorológica** del gallinero si se conecta una (ver Ajustes → Copias) y, los días sin ella, de [Open-Meteo](https://open-meteo.com/).
 - Al pulsar un día se ve todo lo anotado y se puede añadir o corregir.
 
 ### 📦 Salidas: ventas, regalos, autoconsumo y descartes
@@ -76,6 +76,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - Cada salida admite unas **observaciones** opcionales. En los regalos y el autoconsumo no se pide precio.
 - Huevos **recibidos** de otras personas, que suman al stock pero no a la producción propia.
 - En Inicio, la tarjeta de huevos por semana muestra la **previsión de la semana** en curso: lo recogido más lo que falta, con el mismo cálculo que Gallinator (puesta por gallina de las dos últimas semanas y horas de luz). La tarjeta Stock dice cuántos huevos son para encargos y cuántos quedan libres.
+- En Inicio, un aviso **🥵 Calor en el gallinero** si hoy (con horas de calor por venir) o mañana el ITH llega a 75 o más, con el nivel, las horas y un consejo (previsión de Open-Meteo).
 - En Inicio, los administradores ven las **ventas del mes**: lo ingresado, desglosado en huevos propios y recibidos, y las docenas vendidas.
 - **Stock** en tiempo real y fecha del huevo más antiguo que queda. En cada salida se elige qué huevos se lleva: los **más antiguos** (por defecto en ventas y regalos) o los **más recientes** (por defecto en autoconsumo), y si son **propios**, **recibidos** o **ambos** (con el reparto elegido, por ejemplo 8 propios y 4 recibidos); si no hay bastantes de ese origen, la app avisa y deja completar con el otro. Al pulsar la tarjeta Stock se ve en hueveras, separado por origen: una por docena, las más antiguas arriba, y los sueltos en un cartón de 6 × 2 que se llena por filas. Los recibidos van en hueveras azules más pequeñas, de dos en dos, agrupadas por día de recepción; lo que no completa una docena de ese día va suelto al cartón.
 - **Frescura** de los huevos en stock: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), para consumir pronto (22-28) y pasados (más de 28). Cada huevera lleva el color de su huevo más antiguo, en el cartón cada huevo tiene el suyo, Inicio avisa de los que hay que gastar pronto y, al apuntar una salida con los más recientes, la app sugiere sacar antes los viejos.
@@ -86,6 +87,8 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
 - **Almacén**: el pienso y la paja no se gastan el día que se compran. La pantalla Almacén lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
 - **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. En Almacén → Inmovilizado se ve cada elemento con lo ya amortizado y lo que queda. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
+
+- **Índice de conversión** (Informes): kg de pienso por docena recogida y gramos por gallina y día, con los rangos de referencia del sector. Cada gasto de sacos lleva su **peso (kg)** y cualquier gasto su **lugar de compra**; en Ajustes → Gallinero se marca qué categorías son pienso. En Almacén, cada saco muestra sus kg, el precio por kg y los kg por docena.
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
@@ -98,7 +101,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - **Comparación con el periodo anterior** (el mes anterior, el mismo tramo si el mes está en curso, o los mismos días antes): cada cifra del balance y del coste por docena lleva su variación ▲▼.
 - **Docenas mínimas a vender** al precio medio para no perder, y lo **regalado valorado** a precio de venta.
 - **Autoconsumo**: cada salida para casa del periodo (paginadas), con su fecha, huevos, observaciones y la frescura de sus huevos (edad media y rango), un total con las veces, las docenas y la frescura media, y debajo el huevo más viejo del periodo.
-- **Puestas, temperatura y luz** (al final de Informes): si se indica la ubicación del gallinero, una gráfica con los huevos por gallina (comparable aunque cambie el número de gallinas), las horas de luz y las temperaturas máxima y mínima superpuestas, cada una con su escala (por día, o medias por semana o mes en periodos largos; datos de Open-Meteo), y cuánto se relacionan las puestas con cada factor día a día, en el periodo elegido y en los últimos 12 meses.
+- **Puestas, temperatura y luz** (al final de Informes): si se indica la ubicación del gallinero, una gráfica con los huevos por gallina (comparable aunque cambie el número de gallinas), las horas de luz y las temperaturas máxima y mínima superpuestas, cada una con su escala (por día, o medias por semana o mes en periodos largos; datos de la estación o de Open-Meteo), y cuánto se relacionan las puestas con cada factor día a día (también el ITH), en el periodo elegido y en los últimos 12 meses. Debajo, **🥵 Estrés por calor**: los días con ITH de 75 o más y los huevos por gallina esos días, el día siguiente y el resto.
 - **Acumulado del año**: ingresos frente a coste sumados día a día, con flechas para cambiar de año; indica desde cuándo los ingresos cubren el coste o cuánto falta, y cuándo se alcanzaría el punto de equilibrio al ritmo actual.
 - **Exportar**: todos los movimientos del periodo en CSV (para una hoja de cálculo) e **imprimir o guardar en PDF** los informes.
 - Gastos por categoría. El **autoconsumo** va en su propia tabla, con una fila por salida.
@@ -127,6 +130,7 @@ Organizados en secciones, cada una en su ventana:
 - **Administración**: alta de usuarios, cambio de nombre, avatar y rol, restablecer contraseñas, desactivar o borrar. Los administradores pueden **«entrar como»** otra persona o usar el **modo usuario** para ver la app sin los menús de administración.
 - **Copias de seguridad**: descargar una copia completa, copias automáticas diarias en el servidor (se conservan las N últimas) y **restaurar** desde una de ellas o desde un fichero. Antes de restaurar se comprueba que la copia es válida y se guarda lo que había, para poder deshacerlo.
 - **Copia externa automática**: en Ajustes → Copias se crean tokens de servicio (solo se guarda su hash; se pueden revocar) con los que otro equipo descarga la copia sin usuario ni contraseña, p. ej. cada noche desde un cron: `curl -H "X-Ponedero-Token: <token>" -o copia.db https://tu-servidor/api/copia_remota.php`. La respuesta trae `X-Sha256` para comprobarla. Ajustes muestra cuándo fue la última descarga y avisa si pasan más de 2 días sin ninguna.
+- **Estación meteorológica**: con un token «📡 Enviar el tiempo de la estación» (Ajustes → Copias), un equipo con la estación (por ejemplo, WeeWX) envía un resumen por día a `api/tiempo_remoto.php`: `POST {"dias": [{"fecha", "max", "min", "hr_media", "ith", "estres", "estres_desde", "estres_hasta", "horas"}]}` con la cabecera `X-Ponedero-Token`. Ajustes avisa si pasan más de 6 horas sin envíos.
 - **Documentación** (administradores): enlaces a los documentos del proyecto (método AIDD) en GitHub.
 
 ### 👥 Usuarios y roles

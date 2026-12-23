@@ -7,8 +7,9 @@
 // POST ?accion=restaurar {nombre} → restaura una copia del servidor.
 // Al restaurar se guarda antes lo que había (antes-restaurar-…), que aparece en la lista para deshacerlo.
 // Tokens de la copia externa (copia_remota.php):
-// GET ?accion=tokens               → [{id, nombre, creado, ultimo_uso}]
-// POST ?accion=tokens {nombre}     → {id, nombre, token}: el token solo se ve esta vez (se guarda su sha256)
+// GET ?accion=tokens               → [{id, nombre, ambito, creado, ultimo_uso}]
+// POST ?accion=tokens {nombre, ambito} → {id, nombre, ambito, token}: el token solo se ve esta vez (se guarda su sha256).
+//                                    ambito: 'copia' (descargar la copia) o 'tiempo' (enviar el tiempo de la estación)
 // DELETE ?accion=tokens&id=        → lo revoca
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
@@ -40,13 +41,16 @@ $accion = $_GET['accion'] ?? '';
 if ($accion === 'tokens') {
     switch (metodo()) {
         case 'GET':
-            responder(db()->query('SELECT id, nombre, creado, ultimo_uso FROM tokens ORDER BY id')->fetchAll());
+            responder(db()->query('SELECT id, nombre, ambito, creado, ultimo_uso FROM tokens ORDER BY id')->fetchAll());
         case 'POST':
-            $nombre = validar_texto(cuerpo_json()['nombre'] ?? '', 'nombre', 60);
-            $token = 'cr_' . bin2hex(random_bytes(32));
-            db()->prepare('INSERT INTO tokens(nombre, hash, creado) VALUES (?, ?, ?)')
-                ->execute([$nombre, hash('sha256', $token), date('Y-m-d H:i:s')]);
-            responder(['id' => (int) db()->lastInsertId(), 'nombre' => $nombre, 'token' => $token], 201);
+            $d = cuerpo_json();
+            $nombre = validar_texto($d['nombre'] ?? '', 'nombre', 60);
+            $ambito = $d['ambito'] ?? 'copia';
+            if (!in_array($ambito, ['copia', 'tiempo'], true)) error_json('Ámbito no válido');
+            $token = ($ambito === 'tiempo' ? 'ct_' : 'cr_') . bin2hex(random_bytes(32));
+            db()->prepare('INSERT INTO tokens(nombre, hash, creado, ambito) VALUES (?, ?, ?, ?)')
+                ->execute([$nombre, hash('sha256', $token), date('Y-m-d H:i:s'), $ambito]);
+            responder(['id' => (int) db()->lastInsertId(), 'nombre' => $nombre, 'ambito' => $ambito, 'token' => $token], 201);
         case 'DELETE':
             $st = db()->prepare('DELETE FROM tokens WHERE id = ?');
             $st->execute([id_param()]);
