@@ -14,8 +14,8 @@
 - Inicio: aviso «Calor en el gallinero» si hoy o mañana el ITH llega a 75 o más, con un consejo (previsión de Open-Meteo).
 - Estación meteorológica: el tiempo de cada día sale de la estación del gallinero (`api/tiempo_remoto.php`, con un token de ámbito «tiempo») y, los días sin ella, de Open-Meteo. Las horas de luz se calculan por astronomía. Ajustes → Copias crea tokens para la copia o para la estación y avisa si la estación deja de enviar.
 - Informes → 🌾 Índice de conversión del pienso: kg de pienso por docena recogida y gramos por gallina y día, con los rangos de referencia (1,3-1,6 kg por docena en líneas comerciales intensivas; 1,8-2,5 en camperas, autóctonas o caseras) y la comparación con el periodo anterior. Los kg de cada saco se reparten entre los días que dura, como su precio. En Almacén, cada saco muestra sus kg, el precio por kg, el lugar y los kg por docena.
-- Gastos: campos «⚖️ Peso (kg)» (en las categorías de sacos) y «🏪 Lugar de compra» (con los lugares ya usados como sugerencia). Ajustes → Gallinero: interruptor «🌾 Es pienso» en las categorías de sacos.
-- Esquemas 14 y 15: tabla `tiempo`, `tokens.ambito` (los tokens que ya había son de copia), `gastos.kg`, `gastos.lugar` y `categorias.pienso`. Al migrar, el peso escrito en la descripción («Pienso (25kg) + Maiz (10kg)…») pasa a `kg` (la suma) y el lugar entre corchetes al final («[El Sabio]») pasa a `lugar` y sale de la descripción. La categoría «Pienso» queda marcada como pienso. Las bases de datos se migran solas.
+- Gastos: campos «⚖️ Peso (kg)» (en las categorías de sacos) y «🏪 Lugar de compra» (con los lugares ya usados como sugerencia). El índice usa los sacos de la categoría «Pienso».
+- Esquemas 14 y 15: tabla `tiempo`, `tokens.ambito` (los tokens que ya había son de copia), `gastos.kg` y `gastos.lugar`. Al migrar, el peso escrito en la descripción («Pienso (25kg) + Maiz (10kg)…») pasa a `kg` (la suma) y el lugar entre corchetes al final («[El Sabio]») pasa a `lugar` y sale de la descripción. Las bases de datos se migran solas.
 
 ## v141 - 2026-12-22
 

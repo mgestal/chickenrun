@@ -3703,7 +3703,7 @@ function htmlConversion(cv, ant, varCard) {
       <ul class="explica-fija pequeno suave">
         <li><b>Por docena de huevos:</b> los kilos de pienso consumidos ÷ las docenas recogidas. En líneas comerciales intensivas suele situarse entre ${dec(i0)} y ${dec(i1)} kg por docena; en gallinas camperas, razas autóctonas o lotes caseros de autoconsumo sube habitualmente a ${dec(c0)}-${dec(c1)} kg por docena.</li>
         <li><b>Por gallina y día:</b> los gramos de pienso ÷ los días de cada gallina del censo. Una gallina ponedora suele comer de 110 a 130 g de pienso al día; con restos de cocina o pasto, menos.</li>
-        <li>El peso de cada saco se reparte por igual entre los días que dura, como su precio (ver <a href="#almacen">Almacén</a>). Cuentan las categorías marcadas como pienso en Ajustes → Gallinero${parcial}.</li>
+        <li>El peso de cada saco se reparte por igual entre los días que dura, como su precio (ver <a href="#almacen">Almacén</a>). Cuenta la categoría Pienso${parcial}.</li>
       </ul>
     </section>`;
 }
@@ -4003,8 +4003,7 @@ async function ventanaGallinero() {
       <h3>Categorías de gasto</h3>
       <ul class="lista">${estado.categorias.map((c) => `
         <li class="fila">
-          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}${c.amortiza ? ` · se amortiza (${fmtAnios(c.vida_anios)} por defecto)` : ''}</span>
-            ${c.sacos ? `<label class="interruptor pequeno" title="Sus kg cuentan en el índice de conversión (kg de pienso por docena)"><input type="checkbox" role="switch" data-cat-pienso="${c.id}" ${c.pienso ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>🌾 Es pienso</label>` : ''}</div>
+          <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.usos} ${c.usos === 1 ? 'gasto' : 'gastos'}${c.sacos ? ' · se reparte como sacos' : ''}${c.amortiza ? ` · se amortiza (${fmtAnios(c.vida_anios)} por defecto)` : ''}</span></div>
           <button class="btn btn-peq btn-peligro" data-accion="borrar-categoria" data-id="${c.id}" ${c.usos ? 'disabled title="En uso"' : ''}>Borrar</button>
         </li>`).join('')}</ul>
       <form class="filtro" data-form="categoria" style="margin-top:.6rem">
@@ -4976,13 +4975,6 @@ function instalarEventos() {
       estado.acumSoloPropios = ev.target.checked;
       localStorage.setItem('ponedero-acum-propios', ev.target.checked ? '1' : '0');
       repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSoloPropios = antes; }).catch((e) => aviso(e.message, true));
-      return;
-    }
-    if (ev.target.matches('[data-cat-pienso]')) {
-      const t = ev.target;
-      api('categorias.php', { method: 'PUT', body: { id: Number(t.dataset.catPienso), pienso: t.checked } })
-        .then(() => { aviso(t.checked ? '🌾 Cuenta como pienso' : 'Ya no cuenta como pienso'); return refrescar(); })
-        .catch((e) => { t.checked = !t.checked; if (e.status !== 401) aviso(e.message, true); });
       return;
     }
     if (ev.target.matches('[data-coste-sin-amort]')) {

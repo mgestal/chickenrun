@@ -50,6 +50,7 @@ const AJUSTES_DEFECTO = [
 const ESQUEMA_VERSION = 15;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
+const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
 const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de gallinas (gallinas.php)
 // Al añadir el censo de gallinas a una instalación que ya tiene puestas, se arranca con este número de
 // gallinas, 3 días antes de la primera puesta. Después se corrige con altas y bajas.
@@ -257,10 +258,6 @@ function crear_esquema(PDO $pdo): void
     }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_fallos_ip ON login_fallos(ip, ts)');
     $pdo->exec("DELETE FROM ajustes WHERE clave = 'hucha_pct'");                // v12: sin hucha (dejaba deducir las ventas)
-    if (!in_array('pienso', columnas($pdo, 'categorias'), true)) {        // v15: categorías de pienso (índice de conversión)
-        $pdo->exec('ALTER TABLE categorias ADD COLUMN pienso INTEGER NOT NULL DEFAULT 0 CHECK (pienso IN (0, 1))');
-        $pdo->exec("UPDATE categorias SET pienso = 1 WHERE sacos = 1 AND nombre LIKE '%pienso%'");
-    }
     if (!in_array('kg', columnas($pdo, 'gastos'), true)) {                // v15: peso del saco y lugar de compra
         $pdo->exec('ALTER TABLE gastos ADD COLUMN kg REAL');
         $pdo->exec("ALTER TABLE gastos ADD COLUMN lugar TEXT NOT NULL DEFAULT ''");

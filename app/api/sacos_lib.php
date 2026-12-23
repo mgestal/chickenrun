@@ -26,7 +26,7 @@ function huevos_puestos(string $desde, string $hasta): int
 /** Categorías que se reparten: [{id, nombre, saco_dias}]. */
 function categorias_sacos(): array
 {
-    return db()->query('SELECT id, nombre, saco_dias, pienso FROM categorias WHERE sacos = 1 ORDER BY id')->fetchAll();
+    return db()->query('SELECT id, nombre, saco_dias FROM categorias WHERE sacos = 1 ORDER BY id')->fetchAll();
 }
 
 /**
@@ -98,17 +98,19 @@ function coste_sacos(array $linea, string $desde, string $hasta): int
 }
 
 /**
- * Índice de conversión del pienso en [desde, hasta] (sin pasar de hoy). Los kg de cada saco de las categorías de
- * pienso se reparten por igual entre sus días, como su precio (sacos_linea). Solo cuentan los días cubiertos por
+ * Índice de conversión del pienso en [desde, hasta] (sin pasar de hoy). Los kg de cada saco de la categoría
+ * CATEGORIA_PIENSO se reparten por igual entre sus días, como su precio (sacos_linea). Solo cuentan los días cubiertos por
  * sacos con peso, y los huevos y las gallinas de esos mismos días, para que un saco sin kg no falsee la cifra.
  * → {kg, dias, dias_periodo, huevos, gallina_dias, kg_docena, g_gallina_dia, sin_kg (sacos del periodo sin peso)}
- *   o null si no hay ninguna categoría de pienso.
+ *   o null si no hay categoría de pienso que vaya en sacos.
  */
 function conversion_pienso(string $desde, string $hasta): ?array
 {
     $hoy = date('Y-m-d');
     if ($hasta > $hoy) $hasta = $hoy;
-    $cats = db()->query('SELECT id, saco_dias FROM categorias WHERE sacos = 1 AND pienso = 1')->fetchAll();
+    $st = db()->prepare('SELECT id, saco_dias FROM categorias WHERE sacos = 1 AND nombre = ? COLLATE NOCASE');
+    $st->execute([CATEGORIA_PIENSO]);
+    $cats = $st->fetchAll();
     if (!$cats || $desde > $hasta) return null;
     $kgDia = [];
     $sinKg = 0;

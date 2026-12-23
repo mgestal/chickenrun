@@ -38,7 +38,7 @@ function linea(array $c): array
         'categoria_id' => (int) $c['id'],
         'categoria' => $c['nombre'],
         'saco_dias' => (int) $c['saco_dias'],
-        'pienso' => (bool) $c['pienso'],
+        'pienso' => strcasecmp($c['nombre'], CATEGORIA_PIENSO) === 0,
         'sacos' => array_reverse($sacos),
         'reserva' => $st->fetchAll(),
         'media' => $terminados ? [

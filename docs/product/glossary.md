@@ -78,7 +78,7 @@ Bot que apuesta en Adivina con la media de puesta y las horas de luz.
 Ejemplo: «Gallinator apostó 4».
 
 ### Índice de conversión
-Kilos de pienso consumidos ÷ docenas recogidas en el periodo. También en gramos por gallina y día. Los kg de cada saco se reparten por igual entre los días que dura. Solo cuentan las categorías marcadas como pienso y los días cubiertos por sacos con peso. Referencia: 1,3-1,6 kg por docena en líneas comerciales intensivas; 1,8-2,5 kg en gallinas camperas, razas autóctonas o lotes caseros.
+Kilos de pienso consumidos ÷ docenas recogidas en el periodo. También en gramos por gallina y día. Los kg de cada saco se reparten por igual entre los días que dura. Solo cuentan los sacos de la categoría «Pienso» y los días cubiertos por sacos con peso. Referencia: 1,3-1,6 kg por docena en líneas comerciales intensivas; 1,8-2,5 kg en gallinas camperas, razas autóctonas o lotes caseros.
 Ejemplo: «3,58 kg por docena, 160 g por gallina y día».
 
 ## Tiempo

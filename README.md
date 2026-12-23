@@ -88,7 +88,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - **Almacén**: el pienso y la paja no se gastan el día que se compran. La pantalla Almacén lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
 - **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. En Almacén → Inmovilizado se ve cada elemento con lo ya amortizado y lo que queda. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
 
-- **Índice de conversión** (Informes): kg de pienso por docena recogida y gramos por gallina y día, con los rangos de referencia del sector. Cada gasto de sacos lleva su **peso (kg)** y cualquier gasto su **lugar de compra**; en Ajustes → Gallinero se marca qué categorías son pienso. En Almacén, cada saco muestra sus kg, el precio por kg y los kg por docena.
+- **Índice de conversión** (Informes): kg de pienso por docena recogida y gramos por gallina y día, con los rangos de referencia del sector. Cada gasto de sacos lleva su **peso (kg)** y cualquier gasto su **lugar de compra**; cuentan los sacos de la categoría «Pienso». En Almacén, cada saco muestra sus kg, el precio por kg y los kg por docena.
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
