@@ -143,6 +143,7 @@ const estado = {
   filtroInformes: null,
   filtroPuestas: null,
   ventasMedida: 'docenas',
+  climaTramo: 'anual',      // Puestas → temperatura y luz: tramo de las barras de relación ('anual' o 'periodo')
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
@@ -4363,15 +4364,41 @@ function diasClima(dias, desde, hasta) {
   return out;
 }
 
-/** Correlaciones día a día de los huevos por gallina con máxima, mínima, luz e ITH (null con menos de CLIMA_MIN_DIAS días). */
+/** Factores que se comparan con la puesta. La temperatura media es (máxima + mínima) ÷ 2, como en los partes meteorológicos. */
+const CLIMA_FACTORES = [
+  ['☀️ Horas de luz', (d) => d.luz],
+  ['🌡️ Temp. máxima', (d) => d.max],
+  ['🌡️ Temp. media', (d) => (d.max === null || d.min === null ? null : (d.max + d.min) / 2)],
+  ['🌡️ Temp. mínima', (d) => d.min],
+  ['🥵 ITH máximo', (d) => d.ith],
+];
 const CLIMA_MIN_DIAS = 14;
+
+/**
+ * Correlación de dos listas diarias con su intervalo de confianza del 95 % (transformación z de Fisher): {r, n, desde, hasta}.
+ * Los días seguidos se parecen entre sí y aportan menos que días sueltos: el intervalo usa el número efectivo de días,
+ * n · (1 − a·b) / (1 + a·b), con a y b la autocorrelación de un día para otro de cada lista. null si no se puede calcular.
+ */
+function correlacionIntervalo(fechas, xs, ys) {
+  const r = correlacion(xs, ys);
+  if (r === null) return null;
+  const n = xs.length;
+  const seguidos = fechas.map((f, i) => i).filter((i) => i && fechas[i] === sumarDias(fechas[i - 1], 1));
+  const auto = (l) => correlacion(seguidos.map((i) => l[i - 1]), seguidos.map((i) => l[i])) ?? 0;
+  const ab = Math.min(0.99, Math.max(0, auto(xs) * auto(ys)));
+  const efectivos = n * (1 - ab) / (1 + ab);
+  const z = Math.atanh(Math.max(-0.999, Math.min(0.999, r))), margen = 1.96 / Math.sqrt(Math.max(1, efectivos - 3));
+  return { r, n, desde: Math.tanh(z - margen), hasta: Math.tanh(z + margen) };
+}
+
+/** Relación día a día de los huevos por gallina con cada factor: {n, factores: [[nombre, correlación o null]]} (null con menos de CLIMA_MIN_DIAS días). */
 function correlacionesClima(dias) {
   const ok = dias.filter((d) => d.tasa !== null && d.max !== null);
   if (ok.length < CLIMA_MIN_DIAS) return null;
-  const tasas = ok.map((d) => d.tasa);
-  const conIth = ok.filter((d) => d.ith !== null);
-  return { n: ok.length, max: correlacion(tasas, ok.map((d) => d.max)), min: correlacion(tasas, ok.map((d) => d.min)), luz: correlacion(tasas, ok.map((d) => d.luz)),
-    ith: conIth.length >= CLIMA_MIN_DIAS ? correlacion(conIth.map((d) => d.tasa), conIth.map((d) => d.ith)) : null };
+  return { n: ok.length, factores: CLIMA_FACTORES.map(([nombre, valor]) => {
+    const l = ok.filter((d) => valor(d) !== null);
+    return [nombre, l.length < CLIMA_MIN_DIAS ? null : correlacionIntervalo(l.map((d) => d.fecha), l.map(valor), l.map((d) => d.tasa))];
+  }) };
 }
 
 /**
@@ -4407,13 +4434,23 @@ function htmlEstresCalor(eP, eA, tituloA) {
     <p class="pequeno suave">ITH: índice de temperatura y humedad, con la temperatura y la humedad de cada hora. Con ${ITH_ALERTA} o más hay alerta; con 79, peligro, y con 84, emergencia. Son niveles de referencia para el ganado y en las gallinas son orientativos: cada raza y cada gallinero aguantan distinto.</p>`;
 }
 
-/** Celda de la tabla de relación: fuerza, sentido y r. */
-function celdaCorrelacion(r) {
-  if (r === null || r === undefined) return '<td class="suave">—</td>';
-  const a = Math.abs(r);
-  const fuerza = a < 0.2 ? 'apenas' : a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : 'fuerte';
-  const sentido = a < 0.2 ? '' : r > 0 ? ' <span title="Más huevos cuanto más sube">↗</span>' : ' <span title="Menos huevos cuanto más sube">↘</span>';
-  return `<td><b>${fuerza}</b>${sentido} <span class="suave">(${r.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 })})</span></td>`;
+/** Barras de la relación con cada factor: de −1 a 1 desde el centro, con el intervalo del 95 % encima. En gris si el intervalo pasa por 0. */
+function htmlBarrasClima(rel) {
+  const num = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 }).replace('-', '−');
+  const signo = (v) => (v > 0 ? '+' : '') + num(v);
+  const pos = (v) => (50 + v * 50).toFixed(1);
+  const filas = rel.factores.filter(([, c]) => c).map(([nombre, c]) => {
+    const claro = c.desde > 0 || c.hasta < 0;
+    const a = Math.abs(c.r);
+    const fuerza = !claro ? 'no concluyente' : a < 0.2 ? 'muy débil' : a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : 'fuerte';
+    const tit = `${nombre}: ${signo(c.r)}, ${fuerza}; intervalo del 95 %, de ${signo(c.desde)} a ${signo(c.hasta)}; ${c.n} días`;
+    return `<li title="${esc(tit)}">
+        <span class="cr-nombre">${esc(nombre)}<small>de ${signo(c.desde)} a ${signo(c.hasta)}</small></span>
+        <span class="cr-pista" aria-hidden="true"><i class="cr-barra ${!claro ? 'dudosa' : c.r > 0 ? 'sube' : 'baja'}" style="left:${pos(Math.min(0, c.r))}%;width:${(a * 50).toFixed(1)}%"></i><i class="cr-ic" style="left:${pos(c.desde)}%;width:${((c.hasta - c.desde) * 50).toFixed(1)}%"></i></span>
+        <span class="cr-valor"><b>${signo(c.r)}</b><small>${fuerza}</small></span></li>`;
+  }).join('');
+  return `<ul class="cr-lista">${filas}</ul>
+    <div class="cr-ley pequeno suave"><span><i class="baja"></i>Menos huevos cuanto más sube</span><span><i class="sube"></i>Más huevos cuanto más sube</span><span><i class="dudosa"></i>No concluyente</span><span><i class="ic"></i>Intervalo del 95 %</span></div>`;
 }
 
 async function rellenarClima(sec, f) {
@@ -4462,13 +4499,18 @@ async function rellenarClima(sec, f) {
     const tituloA = doce ? 'Últimos 12 meses' : `Desde el ${diaMes(an.desde)}`;   // 12 meses o desde la primera puesta
     let relacion;
     if (rP || rA) {
-      const fila = (txt, c) => `<tr><th scope="row">${txt}</th>${celdaCorrelacion(rP?.[c])}${celdaCorrelacion(rA?.[c])}</tr>`;
-      relacion = `<p class="pequeno">Relación día a día de los huevos por gallina con cada factor:</p>
-        <div class="tabla-scroll"><table class="tabla-compacta clima-tabla">
-          <thead><tr><th></th><th>Este periodo${rP ? `<br><span class="suave">${rP.n} días</span>` : ''}</th><th>${esc(tituloA)}${rA ? `<br><span class="suave">${rA.n} días</span>` : ''}</th></tr></thead>
-          <tbody>${fila('🌡️ Máxima', 'max')}${fila('🌡️ Mínima', 'min')}${fila('☀️ Luz', 'luz')}${rP?.ith != null || rA?.ith != null ? fila('🥵 ITH máx.', 'ith') : ''}</tbody>
-        </table></div>
-        <p class="pequeno suave">↗ más huevos cuanto más sube; ↘ menos. r va de −1 a 1 (0 = ninguna relación)${rP ? '' : `; el periodo necesita ${CLIMA_MIN_DIAS} días o más`}. Que dos cosas vayan juntas no quiere decir que una cause la otra: la luz y la temperatura suben y bajan a la vez con las estaciones, y también influyen la edad de las gallinas o la muda.</p>`;
+      const mismo = desde === an.desde && hasta === an.hasta;
+      const tramos = [['anual', tituloA, rA, an.desde, an.hasta], ...(mismo ? [] : [['periodo', 'Este periodo', rP, desde, hasta]])];
+      const ver = tramos.find(([k, , r]) => k === estado.climaTramo && r)?.[0] ?? tramos.find(([, , r]) => r)[0];
+      const menosDeUnAnio = ([, , , a, b]) => diasEntre(a, b) < 364;
+      relacion = `<h3 class="clima-estres-t">🔎 Qué acompaña a la puesta</h3>
+        <p class="pequeno">Relación día a día de los huevos por gallina con cada factor, de −1 a +1 (0 = ninguna).</p>
+        ${tramos.length > 1 ? `<div class="chips">${tramos.map(([k, t, r]) => `<button type="button" class="chip ${k === ver ? 'activo' : ''}" data-accion="clima-tramo" data-tramo="${k}" aria-pressed="${k === ver}" ${r ? '' : `disabled title="Hacen falta ${CLIMA_MIN_DIAS} días o más"`}>${esc(t)}${r ? ` · ${r.n} días` : ''}</button>`).join('')}</div>` : ''}
+        ${tramos.filter(([, , r]) => r).map((t) => `<div data-clima-tramo="${t[0]}" ${t[0] === ver ? '' : 'hidden'}>
+          ${tramos.length > 1 ? '' : `<p class="pequeno suave">${esc(t[1])} · ${t[2].n} días</p>`}
+          ${htmlBarrasClima(t[2])}
+          ${menosDeUnAnio(t) ? '<p class="pequeno cr-aviso">⚠️ Con menos de un año de datos, estas cifras pueden engañar: la luz, la temperatura y la edad de las gallinas cambian a la vez con las semanas y no se pueden separar.</p>' : ''}</div>`).join('')}
+        <p class="pequeno suave">La línea fina es el intervalo del 95 %: el margen en el que puede estar el valor real. Si pasa por 0, no se puede decir que haya relación. La temperatura media es la mitad entre la máxima y la mínima del día. Que dos cosas vayan juntas no quiere decir que una cause la otra.${mismo || rP ? '' : ` Para ver las de este periodo hacen falta ${CLIMA_MIN_DIAS} días o más.`}</p>`;
     } else relacion = `<p class="pequeno suave">Con ${CLIMA_MIN_DIAS} días o más se calcula también cuánto se relacionan las puestas con cada factor.</p>`;
 
     const id = 'g' + (++grafSeq);
@@ -4879,6 +4921,16 @@ async function accion(btn) {
         return await repintarAcumulado(btn.closest('.acumulado'), () => { estado.acumAnio -= d; });
       }
       case 'imprimir': return imprimirVista(btn.dataset.titulo ?? '');
+      case 'clima-tramo': {   // en el sitio, sin repintar
+        const sec = btn.closest('[data-clima]');
+        estado.climaTramo = btn.dataset.tramo;
+        for (const b of sec.querySelectorAll('[data-accion="clima-tramo"]')) {
+          b.classList.toggle('activo', b === btn);
+          b.setAttribute('aria-pressed', b === btn);
+        }
+        for (const d of sec.querySelectorAll('[data-clima-tramo]')) d.hidden = d.dataset.climaTramo !== estado.climaTramo;
+        return;
+      }
       case 'ventas-medida': estado.ventasMedida = btn.dataset.medida; return refrescar();
       case 'cal-modo': estado.cal.modo = btn.dataset.modo; return refrescar();
       case 'cal-mover': {

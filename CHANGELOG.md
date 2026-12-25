@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v147 - 2026-12-25
+
+### Cambiado
+
+- Puestas → Puestas, temperatura y luz: la tabla de relación pasa a ser una gráfica de barras de −1 a +1, «🔎 Qué acompaña a la puesta». Cada factor lleva su intervalo del 95 % y sale en gris si no es concluyente. Se elige entre los últimos 12 meses y el periodo del filtro. Con menos de un año de datos sale un aviso.
+
+### Añadido
+
+- La temperatura media del día (la mitad entre la máxima y la mínima) entre los factores que se comparan con la puesta.
+
 ## v146 - 2026-12-25
 
 ### Arreglado

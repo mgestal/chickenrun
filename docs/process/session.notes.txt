@@ -4,6 +4,7 @@ Cómo usarlas: process.playbook.md (sección Registros de sesión).
 
 NEXT
 ----
+- Idea: guardar también la radiación solar y la lluvia de la estación, para añadirlas a esas barras.
 - Estación meteorológica: InfinityFree recibe el tiempo cada hora (crontab, minuto 7). Si se quiere en la Raspberry, crear allí un token de estación y añadir su línea a ~/.config/ponedero/tiempo-weewx.conf.
 - Revisar con el propietario el ROADMAP propuesto al documentar con AIDD.
 - Comprobar en el hosting que la IP que ve PHP (REMOTE_ADDR) es la del visitante: si fuera la de un proxy, el límite volvería a ser común.
@@ -14,6 +15,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-25: Puestas, barras de relación con intervalo del 95 % y temperatura media (v147).
 - 2026-12-25: Puestas sin desplazamiento a lo ancho en ventanas de 820 a 1100 px (v146).
 - 2026-12-25: instalación nueva, la base de datos se crea bien en el primer arranque (v145).
 - 2026-12-25: Puestas, tarjeta de temperatura y luz (antes en Informes) para todos; huevos junto al nombre (v144).

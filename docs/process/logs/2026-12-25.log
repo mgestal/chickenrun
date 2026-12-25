@@ -8,3 +8,6 @@
 21:42 INFO  Arreglado: la columna del contenido en .app pasa de 1fr a minmax(0, 1fr); el mapa de calor (853 px) ensanchaba la página.
 21:42 INFO  Verificado en copia aislada: sin desplazamiento a lo ancho en Puestas (de 360 a 1280 px) ni en las otras 9 pantallas (820, 1000 y 1280 px).
 21:43 WARN  v146 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js y css/styles.css, además de lo de v144 y v145.
+21:51 INFO  Puestas: barras de correlación con intervalo del 95 % en lugar de la tabla; temperatura media = (máxima + mínima) / 2, sin cambiar el esquema.
+21:51 INFO  Verificado: intervalo calibrado con series simuladas sin relación (4-5 % de falsos positivos; hasta 25 % sin corregir la autocorrelación). Copia aislada a 360 y 1000 px: selector de tramo, periodo de menos de 14 días y factores concluyentes y no concluyentes.
+21:54 WARN  v147 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js, css/styles.css y js/app.js, además de los api/ de v144 y v145.

@@ -1053,11 +1053,29 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .clima-barra { opacity: .55; }
 .clima-h-eje { fill: var(--primario); font-weight: 600; }
 .clima-t-eje { fill: #C0392B; }
-.clima-tabla th[scope="row"] { text-align: left; white-space: nowrap; }
-.clima-tabla td { white-space: nowrap; }
-.clima-tabla td .suave { font-size: .85em; }
-@media (max-width: 480px) { .clima-tabla td .suave { display: block; } }
-.clima-tabla thead th { white-space: normal; vertical-align: bottom; }
+/* Barras de relación con cada factor (htmlBarrasClima): −1 a la izquierda, 0 en el centro, +1 a la derecha */
+.cr-lista { list-style: none; margin: .5rem 0; padding: 0; }
+.cr-lista li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 6.6rem; align-items: center; gap: .6rem; padding: .3rem 0; }
+.cr-lista small { display: block; font-size: .75rem; font-weight: 400; color: var(--tinta-suave); white-space: nowrap; }
+.cr-nombre { font-size: .9rem; white-space: nowrap; }
+.cr-valor { text-align: right; font-variant-numeric: tabular-nums; }
+.cr-pista { position: relative; height: 18px; background: #F6F0E6; border-radius: 4px; }
+.cr-pista::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--tinta-suave); }
+.cr-barra { position: absolute; top: 3px; bottom: 3px; }
+.cr-barra.sube { border-radius: 0 4px 4px 0; }
+.cr-barra.baja { border-radius: 4px 0 0 4px; }
+.cr-barra.sube, .cr-ley .sube { background: var(--azul); }
+.cr-barra.baja, .cr-ley .baja { background: var(--primario); }
+.cr-barra.dudosa, .cr-ley .dudosa { background: #B9AFA3; }
+.cr-ic { position: absolute; top: 5px; bottom: 5px; box-sizing: border-box; border: solid var(--tinta); border-width: 0 1.5px; }
+.cr-ic::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -.75px; background: var(--tinta); }
+.cr-ley { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+.cr-ley span { display: inline-flex; align-items: center; gap: .35rem; }
+.cr-ley i { width: 10px; height: 10px; border-radius: 2px; }
+.cr-ley .ic { width: 16px; height: 1.5px; border-radius: 0; background: var(--tinta); }
+.cr-aviso { background: var(--amarillo-claro); border-radius: 10px; padding: .5rem .7rem; }
+.chip:disabled { opacity: .5; cursor: default; }
+@media (max-width: 480px) { .cr-lista li { grid-template-columns: 7.4rem minmax(0, 1fr) 5.4rem; gap: .4rem; } .cr-nombre { font-size: .82rem; } .cr-lista small { font-size: .7rem; } }
 .clima-luz { fill: none; stroke: #7E57C2; stroke-width: 2.6; stroke-linejoin: round; }
 .clima-max { fill: none; stroke: #C0392B; stroke-width: 2; stroke-linejoin: round; }
 .clima-min { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; }
@@ -1067,8 +1085,6 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .g-leyenda .m-luz { background: #7E57C2; height: 3px; }
 .g-leyenda .m-max { background: #C0392B; height: 3px; }
 .g-leyenda .m-min { background: var(--azul); height: 3px; }
-.clima-rel { margin: .2rem 0 .4rem; padding-left: 1.2rem; }
-.clima-rel li { margin: .15rem 0; }
 .grafico-clima + .g-leyenda { flex-wrap: wrap; margin-left: 0; gap: .3rem .9rem; }
 
 /* Ajustes → Administración: documentación del proyecto */
