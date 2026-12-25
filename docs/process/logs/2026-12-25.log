@@ -5,3 +5,6 @@
 21:28 INFO  Arreglado: crear_esquema() ejecuta la migración v15 (kg y lugar) después de crear categorias.sacos. ESQUEMA_VERSION sigue en 15: el esquema final es el mismo.
 21:28 INFO  Verificado en copias de prueba: base nueva, bases de la primera versión y de la v141, base sin categorias.sacos e instalación con crear_usuario.php.
 21:29 WARN  v145 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js y api/comun.php, además de lo de v144.
+21:42 INFO  Arreglado: la columna del contenido en .app pasa de 1fr a minmax(0, 1fr); el mapa de calor (853 px) ensanchaba la página.
+21:42 INFO  Verificado en copia aislada: sin desplazamiento a lo ancho en Puestas (de 360 a 1280 px) ni en las otras 9 pantallas (820, 1000 y 1280 px).
+21:43 WARN  v146 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js y css/styles.css, además de lo de v144 y v145.

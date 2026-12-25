@@ -115,7 +115,7 @@ a { color: var(--primario-osc); }
 
 @media (min-width: 820px) {
   :root { --cab-alto: min(130px, 100vw * 200 / 3000); }
-  .app { display: grid; grid-template-columns: 210px 1fr; grid-template-rows: auto auto 1fr; min-height: 100vh; }
+  .app { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100vh; }
   .cabecera { grid-column: 1 / -1; grid-row: 1; }
   .app .suplantando { grid-column: 1 / -1; grid-row: 2; position: static; }   /* «Entrar como»: fila propia a todo el ancho */
   .menu, .vista { grid-row: 3; }

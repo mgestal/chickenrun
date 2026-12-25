@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v146 - 2026-12-25
+
+### Arreglado
+
+- Puestas: en ventanas de 820 a 1100 px de ancho, la página ya no se desplaza a lo ancho. El «Mapa del año» se desplaza dentro de su tarjeta, como en el móvil.
+
 ## v145 - 2026-12-25
 
 ### Arreglado
