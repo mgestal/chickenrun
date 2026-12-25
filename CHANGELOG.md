@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v145 - 2026-12-25
+
+### Arreglado
+
+- Instalación nueva: la base de datos se crea bien en el primer arranque. Antes daba el error «no such column: c.sacos». Las bases de datos que ya existían no cambian.
+
 ## v144 - 2026-12-25
 
 ### Cambiado

@@ -2,3 +2,6 @@
 21:05 INFO  Verificado en copia aislada: php -l y node --check sin errores; Puestas e Informes con administrador (1000 px) y Puestas con usuario normal (360 px); balance, gastos y compradores siguen en 403 para el usuario normal.
 21:05 WARN  Fallo anterior sin arreglar: una base de datos nueva falla en el primer arranque (migrar_kg_lugar usa c.sacos antes de crearla).
 21:11 WARN  v144 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js, css/styles.css, js/app.js, api/informes.php y api/tiempo.php.
+21:28 INFO  Arreglado: crear_esquema() ejecuta la migración v15 (kg y lugar) después de crear categorias.sacos. ESQUEMA_VERSION sigue en 15: el esquema final es el mismo.
+21:28 INFO  Verificado en copias de prueba: base nueva, bases de la primera versión y de la v141, base sin categorias.sacos e instalación con crear_usuario.php.
+21:29 WARN  v145 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js y api/comun.php, además de lo de v144.

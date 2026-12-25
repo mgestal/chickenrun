@@ -258,11 +258,6 @@ function crear_esquema(PDO $pdo): void
     }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_fallos_ip ON login_fallos(ip, ts)');
     $pdo->exec("DELETE FROM ajustes WHERE clave = 'hucha_pct'");                // v12: sin hucha (dejaba deducir las ventas)
-    if (!in_array('kg', columnas($pdo, 'gastos'), true)) {                // v15: peso del saco y lugar de compra
-        $pdo->exec('ALTER TABLE gastos ADD COLUMN kg REAL');
-        $pdo->exec("ALTER TABLE gastos ADD COLUMN lugar TEXT NOT NULL DEFAULT ''");
-        migrar_kg_lugar($pdo);
-    }
     if (!in_array('ambito', columnas($pdo, 'tokens'), true)) {            // v14: tokens de copia o de la estación
         $pdo->exec("ALTER TABLE tokens ADD COLUMN ambito TEXT NOT NULL DEFAULT 'copia'");
     }
@@ -334,6 +329,12 @@ function crear_esquema(PDO $pdo): void
     if (!in_array('vida_meses', columnas($pdo, 'gastos'), true)) {
         $pdo->exec('ALTER TABLE gastos ADD COLUMN vida_meses INTEGER');
         $pdo->exec('ALTER TABLE gastos ADD COLUMN baja TEXT');
+    }
+    // v15: peso del saco y lugar de compra. Después de crear categorias.sacos, que migrar_kg_lugar() necesita.
+    if (!in_array('kg', columnas($pdo, 'gastos'), true)) {
+        $pdo->exec('ALTER TABLE gastos ADD COLUMN kg REAL');
+        $pdo->exec("ALTER TABLE gastos ADD COLUMN lugar TEXT NOT NULL DEFAULT ''");
+        migrar_kg_lugar($pdo);
     }
 
     $pdo->exec('BEGIN');
