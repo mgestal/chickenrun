@@ -4,6 +4,7 @@ Cómo usarlas: process.playbook.md (sección Registros de sesión).
 
 NEXT
 ----
+- Arreglar la creación de una base de datos nueva: migrar_kg_lugar() usa c.sacos antes de crear la columna y falla el primer arranque.
 - Estación meteorológica: InfinityFree recibe el tiempo cada hora (crontab, minuto 7). Si se quiere en la Raspberry, crear allí un token de estación y añadir su línea a ~/.config/ponedero/tiempo-weewx.conf.
 - Revisar con el propietario el ROADMAP propuesto al documentar con AIDD.
 - Comprobar en el hosting que la IP que ve PHP (REMOTE_ADDR) es la del visitante: si fuera la de un proxy, el límite volvería a ser común.
@@ -14,6 +15,7 @@ BLOCK
 
 LAST
 ----
+- 2026-12-25: Puestas, tarjeta de temperatura y luz (antes en Informes) para todos; huevos junto al nombre (v144).
 - 2026-12-22: Salidas, Destino de los huevos y Rotación del stock (v141).
 - 2026-12-22: salidas mixtas, origen «Ambos» con propios_fijos (v140, esquema 13).
 - 2026-12-22: Puestas, recogidas agrupadas por día (v139).

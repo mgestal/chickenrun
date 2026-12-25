@@ -1,0 +1,4 @@
+21:05 INFO  Puestas: la tarjeta del clima pasa de Informes a Puestas y tipo=clima queda abierto a todos los usuarios (sin datos de dinero). «(n recogidas)» junto a la fecha y huevos junto al nombre.
+21:05 INFO  Verificado en copia aislada: php -l y node --check sin errores; Puestas e Informes con administrador (1000 px) y Puestas con usuario normal (360 px); balance, gastos y compradores siguen en 403 para el usuario normal.
+21:05 WARN  Fallo anterior sin arreglar: una base de datos nueva falla en el primer arranque (migrar_kg_lugar usa c.sacos antes de crearla).
+21:11 WARN  v144 desplegada en la Raspberry y publicada en GitHub. En InfinityFree, pendiente: index.html, sw.js, css/styles.css, js/app.js, api/informes.php y api/tiempo.php.

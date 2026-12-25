@@ -9,8 +9,8 @@ require __DIR__ . '/stock_lib.php';
 require __DIR__ . '/diario_lib.php';
 require_once __DIR__ . '/juego_lib.php';   // prevision_semana() (modelo de Gallinator)   // incluye gallinas_lib.php
 $yo = requerir_sesion();
-// resumen, stock y calendario (huevos) son para todos; el resto (dinero) solo para administradores.
-if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario'], true) && !$yo['admin']) {
+// resumen, stock, calendario y clima (huevos) son para todos; el resto (dinero) solo para administradores.
+if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario', 'clima'], true) && !$yo['admin']) {
     error_json('Solo para administradores', 403);
 }
 
@@ -178,7 +178,7 @@ switch ($_GET['tipo'] ?? '') {
         ]);
 
     case 'clima':
-        // Informes → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),
+        // Puestas → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),
         // del periodo y de los últimos 12 meses hasta la última recogida apuntada (o desde la primera puesta).
         // Solo días entre la primera y la última puesta: después de la última, aún no se ha recogido.
         [$desde, $hasta] = rango();

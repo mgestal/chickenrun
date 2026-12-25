@@ -307,18 +307,18 @@ function recogidasPorDia(recogidas) {
   return dias;
 }
 
-/** Un día de la lista de recogidas: la puesta del día y, debajo, cada recogida con quién, hora y nota. */
+/** Un día de la lista de recogidas: fecha (n recogidas), la puesta del día y, debajo, cada recogida con quién, huevos, hora y nota. */
 function filaRecogida(d) {
   const hora = (r) => (r.creado && r.creado.slice(0, 10) === r.fecha ? r.creado.slice(11, 16) : '');
+  const varias = d.recogidas.length > 1;   // con una sola, sus huevos ya son el total del día
   return `
     <li class="fila pulsable fila-dia-recogidas" data-accion="dia" data-fecha="${d.fecha}" tabindex="0" role="button">
       <div class="princ">
-        <strong>${tituloDia(d.fecha)}</strong>
+        <strong>${tituloDia(d.fecha)}${varias ? ` <span class="sub n-recogidas">(${d.recogidas.length} recogidas)</span>` : ''}</strong>
         <ul class="recogidas-dia">${d.recogidas.map((r) => `<li>
-          <span class="sub">${r.autor ? `${esc(r.autor_emoji)} ${esc(r.autor)}` : 'Sin autor'}${hora(r) ? ` · ${hora(r)}` : ''}${r.oro ? ' · 🌟' : ''}${r.nota ? ` · 📝 ${esc(r.nota)}` : ''}</span>
-          ${d.recogidas.length > 1 ? `<span class="sub c-puesta">${huevosTxt(r.huevos)}</span>` : ''}</li>`).join('')}</ul>
+          <span class="sub">${r.autor ? `${esc(r.autor_emoji)} ${esc(r.autor)}` : 'Sin autor'}${varias ? ` · <b class="c-puesta">${huevosTxt(r.huevos)}</b>` : ''}${hora(r) ? ` · ${hora(r)}` : ''}${r.oro ? ' · 🌟' : ''}${r.nota ? ` · 📝 ${esc(r.nota)}` : ''}</span></li>`).join('')}</ul>
       </div>
-      <div class="der"><span class="importe c-puesta">${huevosTxt(d.huevos)}</span>${d.recogidas.length > 1 ? `<span class="sub">${d.recogidas.length} recogidas</span>` : ''}</div>
+      <div class="der"><span class="importe c-puesta">${huevosTxt(d.huevos)}</span></div>
     </li>`;
 }
 
@@ -3659,11 +3659,7 @@ async function vistaInformes(el) {
         </tbody>
         <tfoot><tr><td>Total</td><td></td><td class="negativo">${euros(gas.total_cent)}</td></tr></tfoot>
       </table></div>` : '<p class="vacio">Sin gastos en este periodo.</p>'}
-    </section>
-
-    ${htmlClimaInforme()}`;
-  // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
-  rellenarClima($('[data-clima]', el), f);
+    </section>`;
 }
 
 // ---------------------------------------------------------------- Informes → 🌾 Índice de conversión
@@ -4333,13 +4329,13 @@ function dibujarGrafico(cont, cfg) {
   svg.addEventListener('pointerleave', ocultar);
 }
 
-// ---------------------------------------------------------------- Informes → 🌤️ Puestas, temperatura y luz
+// ---------------------------------------------------------------- Puestas → 🌤️ Puestas, temperatura y luz
 /**
- * Tarjeta de Informes: evolución de las puestas junto a la temperatura (máxima y mínima) y las horas de luz.
+ * Tarjeta de Puestas (para todos los usuarios): evolución de las puestas junto a la temperatura (máxima y mínima) y las horas de luz.
  * Se pinta vacía y se rellena sola (rellenarClima), porque el tiempo llega de Open-Meteo desde el navegador
- * (cargarTiempo, la misma caché que el calendario) y no debe retrasar el resto de Informes.
+ * (cargarTiempo, la misma caché que el calendario) y no debe retrasar el resto de Puestas.
  */
-const htmlClimaInforme = () => `
+const htmlClima = () => `
     <section class="tarjeta bloque" data-clima>
       <h2>🌤️ Puestas, temperatura y luz</h2>
       <p class="pequeno suave">Cargando el tiempo…</p>
@@ -4394,7 +4390,7 @@ function estresCalor(dias) {
     esos: media(esos), despues: media(despues), nDespues: despues.length, resto: media(resto) };
 }
 
-/** Bloque de Informes: días de estrés por calor del periodo y de los 12 meses, con la puesta esos días frente al resto. */
+/** Bloque de la tarjeta del clima: días de estrés por calor del periodo y de los 12 meses, con la puesta esos días frente al resto. */
 const ESTRES_MIN_DIAS = 3;
 function htmlEstresCalor(eP, eA, tituloA) {
   if (!eP && !eA) return '';
@@ -4426,7 +4422,9 @@ async function rellenarClima(sec, f) {
     const cl = await api(`informes.php?tipo=clima&desde=${f.desde}&hasta=${f.hasta}`);
     estado.ubicacion = cl.ubicacion;
     if (!cl.ubicacion) {
-      poner('<p class="pequeno suave">Para ver la temperatura y las horas de luz, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a> → 🐔 Gallinero.</p>');
+      poner(estado.admin
+        ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a> → 🐔 Gallinero.</p>'
+        : '<p class="pequeno suave">Para ver la temperatura y las horas de luz, un administrador tiene que indicar la ubicación del gallinero.</p>');
       return;
     }
     if (!cl.periodo) { poner('<p class="vacio">No hay puestas en este periodo.</p>'); return; }
@@ -4640,6 +4638,7 @@ async function vistaPuestas(el) {
     ${cifras}
     ${htmlGallinas(gallinas)}
     <section class="tarjeta">${cuerpo}</section>
+    ${htmlClima()}
     <section class="tarjeta bloque" id="mapa-calor">
       <div class="cabecera-bloque"><h2>🗓️ Mapa del año</h2>
         <select data-mapa aria-label="De quién"><option value="">Todos</option></select></div>
@@ -4659,6 +4658,8 @@ async function vistaPuestas(el) {
         : '<p class="vacio">No hay huevos recibidos en este periodo.</p>'}
     </section>`;
   pintarMapa($('#mapa-calor', el)).catch(() => {});
+  // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
+  rellenarClima($('[data-clima]', el), f);
 }
 
 // ---------------------------------------------------------------- Gráfica de ventas

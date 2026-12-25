@@ -35,7 +35,7 @@ Las prioridades están en el [roadmap](../../ROADMAP.md).
 - Salidas: ventas, regalos, autoconsumo y descartes. Encargos con previsión.
 - Stock por origen y por antigüedad, con frescura.
 - Gastos, sacos que se reparten por días e inmovilizado que se amortiza.
-- Informes: balance, coste por docena, acumulado del año, frescura, compradores y puestas frente al tiempo.
+- Informes: balance, coste por docena, acumulado del año, frescura y compradores.
 - Calendario y diario del gallinero.
 - Juego: ranking, medallas, apuestas diarias y semanales, bot rival, huevo de oro y minijuegos Arcade.
 - Copias de seguridad automáticas, restauración y descarga con token.

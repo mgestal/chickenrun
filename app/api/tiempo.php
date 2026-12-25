@@ -1,6 +1,6 @@
 <?php
 // Tiempo de cada día medido por la estación meteorológica del gallinero (tabla tiempo, que llena tiempo_remoto.php).
-// Para todos los usuarios con sesión (lo usan el calendario, el día e Informes).
+// Para todos los usuarios con sesión (lo usan el calendario, el día y Puestas).
 // GET ?desde&hasta → {ultima (último envío de la estación, '' si nunca), dias: {fecha: {max, min, hr, ith, estres,
 //                     desde, hasta, horas, luz (segundos de luz astronómica, con la latitud; null sin ubicación)}}}
 // Los días que falten los completa el navegador con Open-Meteo.

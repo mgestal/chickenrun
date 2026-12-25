@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v144 - 2026-12-25
+
+### Cambiado
+
+- Puestas: la tarjeta «🌤️ Puestas, temperatura y luz» pasa de Informes a Puestas, detrás de las gráficas de huevos. Usa el filtro de fechas de Puestas y ahora la ven todos los usuarios, no solo los administradores.
+- Puestas → Huevos recogidos: el número de recogidas va junto a la fecha («(2 recogidas)») y los huevos de cada persona, junto a su nombre y antes de la hora.
+
 ## v143 - 2026-12-24
 
 ### Cambiado

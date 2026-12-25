@@ -230,11 +230,14 @@ strong.pulsable, b.pulsable { cursor: pointer; text-decoration: underline dotted
 .fila .princ strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila .sub { font-size: .85rem; color: var(--tinta-suave); }
 .fila .sub.amort { display: block; }
-.fila-dia-recogidas .princ { flex: 1; }
-.recogidas-dia { list-style: none; margin: .15rem 0 0; padding: 0 0 0 .6rem; border-left: 2px solid color-mix(in srgb, var(--c-puesta) 30%, transparent); }
-.recogidas-dia li { display: flex; justify-content: space-between; gap: .6rem; }
-.recogidas-dia li .sub:first-child { min-width: 0; overflow-wrap: anywhere; }
-.recogidas-dia li .sub + .sub { flex-shrink: 0; white-space: nowrap; }
+/* Fecha y total en la primera línea; las recogidas, debajo a todo el ancho */
+.fila-dia-recogidas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .15rem .4rem; }
+.fila-dia-recogidas .princ { display: contents; }
+.fila-dia-recogidas .der { grid-area: 1 / 2; }
+.recogidas-dia { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0 0 0 .6rem; border-left: 2px solid color-mix(in srgb, var(--c-puesta) 30%, transparent); }
+.recogidas-dia li { overflow-wrap: anywhere; }
+.fila-dia-recogidas .princ strong { white-space: normal; }
+.fila .n-recogidas { font-size: .8rem; font-weight: 400; white-space: nowrap; }
 .fila .der { text-align: right; flex-shrink: 0; display: grid; justify-items: end; gap: 2px; }
 .importe { font-weight: 700; font-variant-numeric: tabular-nums; }
 .vacio { color: var(--tinta-suave); text-align: center; padding: 1.2rem .5rem; }
@@ -1045,7 +1048,7 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .arcade-juego .vacio { padding: .3rem 0; margin: 0; text-align: left; }
 .arcade-tops h3 { margin: .4rem 0 .2rem; }
 
-/* Informes → 🌤️ Puestas, temperatura y luz (dibujarClima) */
+/* Puestas → 🌤️ Puestas, temperatura y luz (dibujarClima) */
 .grafico-clima { min-height: 276px; }
 .clima-barra { opacity: .55; }
 .clima-h-eje { fill: var(--primario); font-weight: 600; }
