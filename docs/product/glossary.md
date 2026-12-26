@@ -63,6 +63,10 @@ Ejemplo: «Caja 60 €, según consumo 23 €».
 Coste según consumo ÷ docenas propias puestas en el periodo.
 Ejemplo: «Costes producción: 1,85 €/docena».
 
+### Si se vendiera todo
+Huevos que entran en el año × precio medio de lo vendido ese año, sin regalos. Es un máximo teórico, no un objetivo.
+Ejemplo: «Ingresos 120 €; si se vendiera todo, 310 €».
+
 ## Juego
 
 ### Medalla única

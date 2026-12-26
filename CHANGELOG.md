@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v150 - 2026-12-26
+
+### Añadido
+
+- Informes → Acumulado del año: línea «Si se vendiera todo», con los ingresos si se vendieran todos los huevos del año al precio medio de lo vendido. Debajo del resumen dice desde cuándo cubrirían el coste, o cuánto faltaría, y la diferencia con lo ingresado. El interruptor «Solo huevos propios» decide si cuentan los recibidos.
+
+### Arreglado
+
+- Informes → Acumulado del año: si el punto de equilibrio previsto queda a varios años, dice «dentro de unos 4 años» y no «ya el año que viene».
+
 ## v149 - 2026-12-26
 
 ### Arreglado

@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), informes.php?tipo=balance y las tarjetas de Informes.
+# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), informes.php?tipo=balance|acumulado y las tarjetas de Informes.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F02
@@ -60,3 +60,26 @@ Feature: Coste de los huevos propios por docena
       Then el balance según consumo es 0,00 €
       And la caja es 0,00 €
       And sin el interruptor son − 10,00 € y − 365,00 €
+
+  Rule: Los ingresos si se vendiera todo deben ser los huevos del año al precio medio de lo vendido ese año
+
+    @F02-S7
+    Scenario: Los regalos y el autoconsumo no cambian el precio medio
+      Given las gallinas ponen 48 huevos y no hay huevos recibidos
+      And se venden 12 huevos por 3 €, se regalan 12 y la familia come 6
+      When el administrador abre «Acumulado del año»
+      Then los ingresos son 3 € y, si se vendiera todo, serían 12 €
+
+    @F02-S8
+    Scenario: «Solo huevos propios» decide qué huevos y qué ventas cuentan
+      Given las gallinas ponen 24 huevos y se reciben 24
+      And se venden 12 huevos propios por 4 € y 12 recibidos por 2 €
+      When el administrador abre «Acumulado del año»
+      Then si se vendiera todo, los ingresos serían 12 €
+      And con «Solo huevos propios» serían 8 €
+
+    @F02-S9
+    Scenario: Sin ventas no hay precio medio
+      Given las gallinas ponen 48 huevos y este año no hay ventas
+      When el administrador abre «Acumulado del año»
+      Then la línea «Si se vendiera todo» no se muestra

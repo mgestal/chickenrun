@@ -321,11 +321,7 @@ switch ($_GET['tipo'] ?? '') {
         $ingresosPropiosF = 0.0;
         // Precio medio de venta del periodo (por docena) y lo regalado valorado a precio de venta: cada regalo al
         // precio de su comprador (se guarda aunque sea gratis) o, si no tiene, al precio medio.
-        $hVendidos = 0; $cVendidos = 0;
-        foreach ($salidasPeriodo as $v) {
-            if (!$v['gratis'] && !$v['autoconsumo'] && !$v['descarte']) { $hVendidos += (int) $v['huevos']; $cVendidos += (int) $v['total_cent']; }
-        }
-        $precioMedio = $hVendidos ? (int) round($cVendidos * 12 / $hVendidos) : null;
+        $precioMedio = precio_medio_venta($desde, $hasta, $sim)['todos']['docena_cent'];
         $regaladoValor = 0;
         // Frescura de lo entregado (ventas, regalos y autoconsumo; no los descartes): huevos por grado y edad al salir.
         $fresGrados = array_fill(0, count(FRESCURA_LIMITES) + 1, 0);
@@ -465,11 +461,17 @@ switch ($_GET['tipo'] ?? '') {
         $dias = [];
         $aIng = $aGas = 0;
         $aProp = 0.0;
+        // Ingresos si se vendiera todo, al precio medio de lo vendido en el año (null si no hay ventas).
+        $precio = precio_medio_venta($desde, $hasta, $sim);
+        $ideal = ingresos_ideales($desde, $hasta, $precio);
+        $aIdeal = array_map(fn($x) => $x === null ? null : 0, $ideal);
         foreach ($coste as $d => $c) {
+            foreach ($ideal as $cuales => $x) $aIdeal[$cuales] = $x[$d] ?? $aIdeal[$cuales];
             $aIng += $ing[$d] ?? 0;
             $aProp += $ingProp[$d] ?? 0;
             $aGas += $gas[$d] ?? 0;
-            $dias[] = [$d, $aIng, $aGas, $c, (int) round($aProp)];   // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios]
+            // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios, si se vendiera todo, ídem solo propios]
+            $dias[] = [$d, $aIng, $aGas, $c, (int) round($aProp), $aIdeal['todos'], $aIdeal['propios']];
         }
         $hayInmov = (bool) amortizables();
         responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
@@ -477,6 +479,8 @@ switch ($_GET['tipo'] ?? '') {
                    // Inmovilizado comprado en el año (hasta hoy) y su amortización del año (incluida en el coste según consumo).
                    'inmovilizado_cent' => $cp['inmovilizado_compras'],
                    'amortizacion_cent' => $cp['amortizacion'],
+                   // Precio medio por docena de lo vendido en el año: {todos, propios}.
+                   'precio_medio_cent' => array_map(fn($x) => $x['docena_cent'], $precio),
                    'dias' => $dias]);
 
     case 'exportar':

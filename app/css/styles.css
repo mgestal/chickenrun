@@ -836,10 +836,14 @@ dialog.stock-graf:not([open]) { display: none; }
 .grafico.acumulado .g-area { fill: var(--c-venta); opacity: .08; }
 .grafico.acumulado .g-linea2 { stroke: var(--c-gasto); stroke-dasharray: none; }
 .grafico.acumulado .g-linea3 { stroke: #A39A8E; stroke-dasharray: 4 4; }
+.grafico.acumulado .g-linea4 { fill: none; stroke: var(--c-venta); stroke-width: 2; stroke-dasharray: 7 4; stroke-linejoin: round; opacity: .75; }
 .grafico.acumulado .g-hover { fill: rgba(63, 143, 74, .08); }
 .g-leyenda.acumulado .m1 { background: var(--c-venta); }
 .g-leyenda.acumulado .m2 { background: var(--c-gasto); }
 .g-leyenda.acumulado .m3 { background: #A39A8E; }
+.g-leyenda.acumulado .m4 { height: 0; border-top: 3px dashed var(--c-venta); border-radius: 0; vertical-align: 3px; width: 1.2rem; }
+.g-leyenda.acumulado { flex-wrap: wrap; gap: .2rem .9rem; }
+.acum-ideal { margin: 0 0 .6rem; }
 /* Informes: exportar (a la derecha de los atajos de fechas; en el móvil, solo el icono) */
 .presets-fila { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
 .presets-fila .presets { flex: 1 1 auto; min-width: 0; }

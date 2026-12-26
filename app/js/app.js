@@ -3266,7 +3266,7 @@ function periodoAnterior(desde, hasta) {
 /**
  * 📈 Acumulado del año (no depende del filtro): ingresos frente a coste según consumo (y gastos de caja, si hay
  * sacos), sumados día a día desde el 1 de enero; ‹ › cambia de año (estado.acumAnio). Dice desde cuándo los
- * ingresos cubren el coste o cuánto falta.
+ * ingresos cubren el coste o cuánto falta, y lo mismo si se vendieran todos los huevos del año al precio medio.
  */
 const RITMO_EQUILIBRIO = 30;   // días con los que se calcula el ritmo para prever el punto de equilibrio
 
@@ -3297,59 +3297,73 @@ async function htmlAcumulado() {
       <button class="btn btn-peq" data-accion="acum-anio" data-d="1" ${anio >= a.ultimo_anio ? 'disabled' : ''} aria-label="Año siguiente">›</button></div>`;
   // Solo huevos propios: los ingresos pasan a ser los de los huevos propios (los gastos son los mismos).
   const solo = estado.acumSoloPropios;
-  const dias = solo ? a.dias.map(([f, , g, c, p]) => [f, p, g, c]) : a.dias;
+  const dias = solo ? a.dias.map(([f, , g, c, p, , ip]) => [f, p, g, c, ip]) : a.dias.map(([f, i, g, c, , it]) => [f, i, g, c, it]);
   const hayRec = a.dias.some(([, i, , , p]) => i !== p);
   const interruptor = hayRec || solo ? `<label class="interruptor" title="Cuenta solo lo cobrado por los huevos de vuestras gallinas, sin lo de vender huevos recibidos">
       <input type="checkbox" role="switch" data-acum-propios ${solo ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Solo huevos propios</label>` : '';
   const ingTxt = solo ? 'Ingresos propios' : 'Ingresos';
   // Empieza el primer día con ingresos o gastos (el primer año no suele empezar el 1 de enero).
-  const i0 = dias.findIndex(([, i, g, c]) => i || g || c);
+  const i0 = dias.findIndex(([, i, g, c, x]) => i || g || c || x);
   const D = i0 > 0 ? dias.slice(Math.max(0, i0 - 1)) : dias;
   const ult = D[D.length - 1];
   const hay = D.length && (ult[1] || ult[2] || ult[3]);
   let cuerpo = '<p class="vacio">No hay ingresos ni gastos este año.</p>';
   if (hay) {
-    const [, ing, gas, coste] = ult;
+    const [, ing, gas, coste, ideal] = ult;
+    const hayIdeal = ideal != null;   // null: sin ventas en el año no hay precio medio
     const bal = ing - coste;
-    // Último día en que el coste iba por delante: desde el siguiente, los ingresos lo cubren.
-    let iDef = -1;
-    D.forEach(([, i, , c], k) => { if (i < c) iDef = k; });
+    // Desde cuándo una serie (1, ingresos; 4, si se vendiera todo) cubre el coste: el día después del último en que iba por detrás.
+    const cubreDesde = (col) => {
+      const iDef = D.findLastIndex((d) => d[col] < d[3]);
+      return iDef < 0 ? 'desde el principio del año' : `desde el ${fmtFecha(D[iDef + 1][0])}`;
+    };
     // Punto de equilibrio previsto: cuándo alcanzarían los ingresos al coste, con dos ritmos (mínimo 7 días cada uno):
     // el de los últimos RITMO_EQUILIBRIO días (o los que haya) y, del día 7 al 20, el del mes en curso. Solo en el año en curso.
     const enCurso = ult[0] === hoy();
-    const prevision = (k, nombre) => {
+    const prevision = (k, nombre, col = 1) => {
       if (k < 7) return '';
-      const ref = D[D.length - 1 - k] ?? [null, 0, 0, 0];   // antes del 1 de enero, todo a cero
-      const ritmoIng = (ing - ref[1]) / k, ritmoCoste = (coste - ref[3]) / k;
+      const ref = D[D.length - 1 - k] ?? [null, 0, 0, 0, 0];   // antes del 1 de enero, todo a cero
+      const ritmoIng = (ult[col] - ref[col]) / k, ritmoCoste = (coste - ref[3]) / k;
       const ritmo = `+${euros(Math.round(ritmoIng))}/día de ingresos y ${euros(Math.round(ritmoCoste))}/día de coste`;
       let r = 'no se alcanza';
       if (ritmoIng > ritmoCoste) {
-        const f = sumarDias(hoy(), Math.ceil(-bal / (ritmoIng - ritmoCoste)));
+        const f = sumarDias(hoy(), Math.ceil((coste - ult[col]) / (ritmoIng - ritmoCoste)));
         const saltos = +f.slice(0, 4) - anio, anios = Math.max(1, Math.round(diasEntre(hoy(), f) / 365.25));
         const cuando = saltos < 1 ? '' : saltos === 1 ? ' (ya el año que viene)' : ` (dentro de ${anios === 1 ? 'un año' : `unos ${anios} años`})`;
         r = `hacia el <b>${esc(fmtFecha(f))}</b>${cuando}`;
       }
       return `<li>${ritmoIng > ritmoCoste ? '📈' : '📉'} ${nombre}: ${r} <span class="suave">(${ritmo})</span></li>`;
     };
+    const k30 = Math.min(RITMO_EQUILIBRIO, D.length - 1);
     let previsiones = '';
     if (bal < 0 && enCurso) {
       const diaMesHoy = deIso(hoy()).getDate();
       const mes = deIso(hoy()).toLocaleDateString('es-ES', { month: 'long' });
-      const k30 = Math.min(RITMO_EQUILIBRIO, D.length - 1);
       const items = prevision(k30, `Con el ritmo de los últimos ${k30} días`)
         // Del día 21 en adelante, el mes ya se parece a los últimos 30 días: solo esa medida.
         + (diaMesHoy <= 20 ? prevision(diaMesHoy, `Con el ritmo de lo que va de ${mes} (${diaMesHoy} días)`) : '');
       if (items) previsiones = `<p class="pequeno acum-prev-tit"><b>Punto de equilibrio previsto</b></p><ul class="pequeno acum-prev">${items}</ul>`;
     }
     const cruce = bal >= 0
-      ? `✅ Los ingresos cubren el coste ${iDef < 0 ? 'desde el principio del año' : `desde el ${fmtFecha(D[iDef + 1][0])}`}.`
+      ? `✅ Los ingresos cubren el coste ${cubreDesde(1)}.`
       : enCurso
         ? `⏳ Hasta hoy, a los ingresos les faltan <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`
         : `⏳ Al terminar el año, a los ingresos les faltaron <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`;
-    const puntos = D.map(([f, i, g, c]) => {
+    // Punto de equilibrio ideal: el mismo cálculo si se vendieran todos los huevos del año al precio medio de lo vendido.
+    let txtIdeal = '';
+    if (hayIdeal) {
+      const dif = ideal - ing;
+      const prev = ideal < coste && enCurso ? prevision(k30, `Vendiendo todo, con el ritmo de los últimos ${k30} días`, 4) : '';
+      txtIdeal = `<p class="pequeno acum-ideal">🥚 <b>Si se vendiera todo</b> (${solo ? 'los huevos propios' : a.dias.at(-1)[5] === a.dias.at(-1)[6] ? 'todos los huevos' : 'los huevos propios y los recibidos'} del año, a ${euros(a.precio_medio_cent[solo ? 'propios' : 'todos'])}/docena, el precio medio de lo vendido), los ingresos serían <b>${euros(ideal)}</b> y ${ideal >= coste
+        ? `cubrirían el coste ${cubreDesde(4)}.`
+        : `aun así faltarían <b class="negativo">${euros(coste - ideal)}</b> para cubrir el coste.`} ${dif > 0
+        ? `Son ${euros(dif)} más que lo ingresado: huevos consumidos en casa, regalados, descartados o en stock.`
+        : dif < 0 ? `Son ${euros(-dif)} menos que lo ingresado, porque también se vendieron huevos del año anterior.` : ''}</p>${prev ? `<ul class="pequeno acum-prev">${prev}</ul>` : ''}`;
+    }
+    const puntos = D.map(([f, i, g, c, x]) => {
       const d = deIso(f);
       return {
-        clave: f, largo: fmtFecha(f), valor: i, valor2: c, valor3: g,
+        clave: f, largo: fmtFecha(f), valor: i, valor2: c, valor3: g, valor4: x,
         marca: d.getDate() === 1 ? d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '') : '',
         extra: `Balance: <span class="${clase(i - c)}">${esc(firmado(i - c))}</span>`,
       };
@@ -3360,11 +3374,12 @@ async function htmlAcumulado() {
         <span>${a.hay_sacos ? 'Coste según consumo' : 'Gastos'} <b class="negativo">${euros(coste)}</b></span>
         <span>Balance <b class="${clase(bal)}">${firmado(bal)}</b></span>
       </div>
-      <p class="pequeno acum-cruce">${cruce}</p>${previsiones}
+      <p class="pequeno acum-cruce">${cruce}</p>${previsiones}${txtIdeal}
       ${htmlGrafico({
         titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
         colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: a.inmovilizado_cent ? 'Gastos (caja, sin inmovilizado)' : 'Gastos (caja)' } : {}),
+        ...(hayIdeal ? { serie4: 'Si se vendiera todo' } : {}),
       })}
       ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).${a.inmovilizado_cent
         ? ` La línea de caja no incluye los <b>${euros(a.inmovilizado_cent)}</b> de inmovilizado comprados este año (gallinero, comederos…), que en el coste según consumo cuentan por su amortización: <b>${euros(a.amortizacion_cent)}</b> ${enCurso ? 'hasta hoy' : 'en el año'}.`
@@ -4265,7 +4280,7 @@ function htmlGrafico(cfg) {
   GRAF.set(id, cfg);
   return `
     <div class="grafico${cfg.tono ? ' ' + cfg.tono : ''}" data-grafico="${id}" role="img" aria-label="${esc(cfg.titulo)}"></div>
-    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span>${cfg.serie3 ? `<span><i class="m3"></i>${esc(cfg.serie3)}</span>` : ''}</div>` : ''}`;
+    ${cfg.serie2 ? `<div class="g-leyenda${cfg.tono ? ' ' + cfg.tono : ''}"><span><i class="m1"></i>${esc(cfg.colValor)}</span><span><i class="m2"></i>${esc(cfg.serie2)}</span>${cfg.serie3 ? `<span><i class="m3"></i>${esc(cfg.serie3)}</span>` : ''}${cfg.serie4 ? `<span><i class="m4"></i>${esc(cfg.serie4)}</span>` : ''}</div>` : ''}`;
 }
 
 function dibujarGraficos(raiz = document) {
@@ -4288,9 +4303,10 @@ function dibujarGrafico(cont, cfg) {
   const P = cfg.puntos, n = P.length;
   const dos = !!cfg.serie2;                     // segunda serie (valor2): barra al lado, más clara
   const tres = dos && !!cfg.serie3;             // tercera serie (valor3), otra barra al lado
+  const cuatro = dos && !!cfg.serie4;           // cuarta serie (valor4), solo en gráficas de líneas
   const k = tres ? 3 : dos ? 2 : 1;             // barras por punto
   const max = Math.max(0, ...P.map((p) => p.valor));
-  const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []), ...(tres ? P.map((p) => p.valor3 ?? 0) : []));
+  const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []), ...(tres ? P.map((p) => p.valor3 ?? 0) : []), ...(cuatro ? P.map((p) => p.valor4 ?? 0) : []));
   const { paso, tope } = escalaNice(maxEje, 4, cfg.pasoMin ?? 1);
   const y = (v) => m.t + ph - (tope ? (v / tope) * ph : 0);
   const slot = pw / Math.max(1, n);
@@ -4319,6 +4335,7 @@ function dibujarGrafico(cont, cfg) {
     s += `<path class="g-linea" d="M${pts.join('L')}"/>`;
     if (dos) s += `<path class="g-linea2" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor2 ?? 0).toFixed(1)}`).join('L')}"/>`;
     if (tres) s += `<path class="g-linea3" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor3 ?? 0).toFixed(1)}`).join('L')}"/>`;
+    if (cuatro) s += `<path class="g-linea4" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor4 ?? 0).toFixed(1)}`).join('L')}"/>`;
     s += '<circle class="g-mk" r="4" visibility="hidden"/>';
   } else {
     P.forEach((p, i) => {
@@ -4349,7 +4366,7 @@ function dibujarGrafico(cont, cfg) {
     hov.setAttribute('visibility', 'visible');
     if (mk) { mk.setAttribute('cx', xc(i)); mk.setAttribute('cy', y(p.valor)); mk.setAttribute('visibility', 'visible'); }
     tip.innerHTML = dos
-      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}${p.extra && cfg.extraEnVarias ? `<br>${p.extra}` : ''}`
+      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}${cuatro ? `<br>${esc(cfg.serie4)}: ${esc(cfg.fmt(p.valor4 ?? 0))}` : ''}${p.extra && cfg.extraEnVarias ? `<br>${p.extra}` : ''}`
       : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${p.extra ? `<br>${esc(p.extra)}` : ''}`;
     tip.hidden = false;
     const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));

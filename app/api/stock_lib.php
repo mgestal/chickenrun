@@ -283,3 +283,50 @@ function stock_viejos(?array $lotes = null): array
     }
     return $r;
 }
+
+/**
+ * Lo vendido en el periodo (sin regalos, autoconsumo ni descartes), para el precio medio de venta:
+ * {todos|propios: {huevos, cent, docena_cent}}. En «propios», cada venta cuenta según el origen real de sus huevos.
+ * docena_cent es null si no hay ventas. $sim: stock_simular() hasta el final del periodo.
+ */
+function precio_medio_venta(string $desde, string $hasta, array $sim): array
+{
+    $st = db()->prepare('SELECT v.id, v.huevos, v.total_cent FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                         WHERE v.gratis = 0 AND c.autoconsumo = 0 AND c.descarte = 0 AND v.huevos > 0 AND v.fecha BETWEEN ? AND ?');
+    $st->execute([$desde, $hasta]);
+    $r = ['todos' => ['huevos' => 0, 'cent' => 0], 'propios' => ['huevos' => 0, 'cent' => 0.0]];
+    foreach ($st->fetchAll() as $v) {
+        $n = (int) $v['huevos'];
+        $prop = $sim['salidas'][(int) $v['id']]['propios'] ?? $n;
+        $r['todos']['huevos'] += $n;
+        $r['todos']['cent'] += (int) $v['total_cent'];
+        $r['propios']['huevos'] += $prop;
+        $r['propios']['cent'] += (int) $v['total_cent'] * $prop / $n;
+    }
+    return array_map(fn($x) => $x + ['docena_cent' => $x['huevos'] ? (int) round($x['cent'] * 12 / $x['huevos']) : null], $r);
+}
+
+/**
+ * Ingresos acumulados si se vendieran todos los huevos que entran desde $desde, al precio medio de lo vendido en todo el
+ * periodo ($precio: precio_medio_venta()): {todos: [fecha => céntimos], propios: [...]}, solo con los días en que entran
+ * huevos. «todos» cuenta puestos y recibidos; «propios», solo los puestos. null si no hay ventas.
+ */
+function ingresos_ideales(string $desde, string $hasta, array $precio): array
+{
+    $tablas = ['propios' => 'SELECT fecha, huevos FROM puestas',
+               'todos'   => 'SELECT fecha, huevos FROM puestas UNION ALL SELECT fecha, huevos FROM entradas'];
+    $r = [];
+    foreach ($tablas as $cuales => $sql) {
+        $r[$cuales] = null;
+        if (!$precio[$cuales]['huevos']) continue;
+        $st = db()->prepare("SELECT fecha, SUM(huevos) FROM ($sql) WHERE fecha BETWEEN ? AND ? GROUP BY fecha ORDER BY fecha");
+        $st->execute([$desde, $hasta]);
+        $huevos = 0;
+        $r[$cuales] = [];
+        foreach ($st->fetchAll(PDO::FETCH_KEY_PAIR) as $f => $n) {
+            $huevos += (int) $n;
+            $r[$cuales][$f] = (int) round($huevos * $precio[$cuales]['cent'] / $precio[$cuales]['huevos']);
+        }
+    }
+    return $r;
+}

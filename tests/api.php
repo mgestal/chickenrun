@@ -156,6 +156,34 @@ test('F02-S6 El balance sin amortización quita el inmovilizado', function () {
     igual([0, 0], [$b['coste_cent'] - $b['amortizacion_cent'], $b['gastos_cent'] - $b['inmovilizado_compras_cent']]);
 });
 
+/** Última fila del acumulado de este año: [ingresos, ingresos propios, si se vendiera todo, ídem solo propios]. */
+function acumulado_hoy(): array
+{
+    $d = bien(200, 'GET', 'informes.php?tipo=acumulado')['dias'];
+    $u = end($d);
+    return [$u[1], $u[4], $u[5], $u[6]];
+}
+test('F02-S7 Regalos y autoconsumo no cambian el precio medio', function () {
+    global $P;
+    puestas($P, HOY, 48);
+    vende(201, 12, ['precio_docena_cent' => 300]);
+    vende(201, 12, ['precio_docena_cent' => 300, 'gratis' => true]);
+    bien(201, 'POST', 'autoconsumo.php', ['fecha' => HOY, 'huevos' => 6]);
+    igual([300, 300, 1200, 1200], acumulado_hoy());
+});
+test('F02-S8 «Solo huevos propios» decide qué huevos y ventas cuentan', function () {
+    global $P;
+    puestas($P, HOY, 24); recibidos(HOY, 24);
+    vende(201, 12, ['precio_docena_cent' => 400, 'origen' => 'propios']);
+    vende(201, 12, ['precio_docena_cent' => 200, 'origen' => 'recibidos']);
+    igual([600, 400, 1200, 800], acumulado_hoy());
+});
+test('F02-S9 Sin ventas no hay precio medio', function () {
+    global $P;
+    puestas($P, HOY, 48);
+    igual([0, 0, null, null], acumulado_hoy());
+});
+
 // ---------------------------------------------------------------- F03 Arcade
 
 function partida(int $codigo, int $puntos, string $quien, string $juego = 'vuela'): array
