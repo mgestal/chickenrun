@@ -3325,7 +3325,9 @@ async function htmlAcumulado() {
       let r = 'no se alcanza';
       if (ritmoIng > ritmoCoste) {
         const f = sumarDias(hoy(), Math.ceil(-bal / (ritmoIng - ritmoCoste)));
-        r = `hacia el <b>${esc(fmtFecha(f))}</b>${f.slice(0, 4) > String(anio) ? ' (ya el año que viene)' : ''}`;
+        const saltos = +f.slice(0, 4) - anio, anios = Math.max(1, Math.round(diasEntre(hoy(), f) / 365.25));
+        const cuando = saltos < 1 ? '' : saltos === 1 ? ' (ya el año que viene)' : ` (dentro de ${anios === 1 ? 'un año' : `unos ${anios} años`})`;
+        r = `hacia el <b>${esc(fmtFecha(f))}</b>${cuando}`;
       }
       return `<li>${ritmoIng > ritmoCoste ? '📈' : '📉'} ${nombre}: ${r} <span class="suave">(${ritmo})</span></li>`;
     };
