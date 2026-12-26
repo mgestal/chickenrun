@@ -1,34 +1,43 @@
 # Chicken Run — Roadmap
 
-> Objetivos previstos para Chicken Run.
-
-> [!NOTE]
-> Los horizontes muestran la confianza, no fechas. En cada horizonte, el objetivo 1 tiene la prioridad más alta.
+> Qué objetivos queremos cumplir en Chicken Run.
 
 ## Ahora
 
-### 1. Datos fiables en el día a día
+> [!IMPORTANT]
+> Trabajamos en estos objetivos. El objetivo 1 tiene la prioridad más alta.
 
-![estado](https://img.shields.io/badge/estado-en_curso-blue) ![confianza](https://img.shields.io/badge/confianza-alta-brightgreen)
+### 1. La familia se fía de los datos del día a día
 
-- Capacidad: recogidas, salidas y stock apuntados al momento por toda la familia, con copias diarias y copia externa.
-- Medida de éxito: el stock de la app coincide con los huevos de casa en la revisión mensual.
+- **Medida:** el stock de la app coincide con los huevos de casa en la revisión mensual, y todas las recogidas tienen autor.
+- **Funciones:** recogidas, salidas y stock apuntados al momento, con copias diarias y copia externa.
 
-### 2. Documentación AIDD al día
+### 2. Quien retoma el proyecto puede seguir sin preguntas
 
-![estado](https://img.shields.io/badge/estado-en_curso-blue) ![confianza](https://img.shields.io/badge/confianza-alta-brightgreen)
-
-- Capacidad: cada cambio actualiza el changelog, las notas de sesión y, si cambia el comportamiento, sus Features.
-- Medida de éxito: una sesión nueva puede seguir el trabajo sin preguntas.
+- **Medida:** una sesión nueva sigue el trabajo solo con `SESSION.txt` y los documentos.
+- **Funciones:** documentación AIDD al día en cada cambio.
 
 ## Siguiente
 
-Nada previsto todavía.
+> [!NOTE]
+> Planeamos estos objetivos, por orden de prioridad, pero antes hay que responder una pregunta.
+
+### 1. El propietario sabe que las cuentas están bien antes de publicar
+
+Tests automáticos de las reglas de negocio: stock por origen, sacos, amortización, coste por docena y previsiones.
+
+- **Incógnita:** ¿basta un script PHP propio con una base de datos temporal, para no añadir dependencias?
+
+### 2. Quien cambia una pantalla no rompe las demás
+
+Dividir `app/js/app.js` poco a poco en ficheros por funcionalidad, sin frameworks ni compilación. Primero, utilidades y gráficas; después, Informes.
+
+- **Incógnita:** ¿módulos ES o scripts clásicos? Los ficheros se suben a mano, y con módulos ES olvidar uno puede impedir que arranque la app.
 
 ## Más adelante
 
-### 1. ¿Qué factores explican la puesta?
+> [!TIP]
+> Son ideas, no planes. Añade la tuya en una línea.
 
-![estado](https://img.shields.io/badge/estado-idea-lightgrey) ![confianza](https://img.shields.io/badge/confianza-baja-orange)
-
-Investigar con un año de datos si la luz, la temperatura o la edad de las gallinas explican la puesta, y si el bot Gallinator puede usarlo.
+- Saber con un año de datos si la luz, la temperatura o la edad de las gallinas explican la puesta, y si Gallinator puede usarlo.
+- Guardar también la radiación solar y la lluvia de la estación, para compararlas con la puesta.

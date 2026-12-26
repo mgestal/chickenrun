@@ -7,7 +7,7 @@ require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
 require __DIR__ . '/stock_lib.php';
 require __DIR__ . '/diario_lib.php';
-require_once __DIR__ . '/juego_lib.php';   // prevision_semana() (modelo de Gallinator)   // incluye gallinas_lib.php
+require_once __DIR__ . '/prevision_lib.php';   // prevision_semana(); incluye gallinas_lib.php
 $yo = requerir_sesion();
 // resumen, stock, calendario y clima (huevos) son para todos; el resto (dinero) solo para administradores.
 if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario', 'clima'], true) && !$yo['admin']) {
@@ -33,16 +33,7 @@ function rango(): array
     return [$desde, $hasta];
 }
 
-/** Huevos en stock al final del día $hasta (por defecto, hoy). */
-function stock(?string $hasta = null): int
-{
-    $h = $hasta ?? date('Y-m-d');
-    return escalar('SELECT COALESCE((SELECT SUM(huevos) FROM puestas WHERE fecha <= ?), 0)
-                         + COALESCE((SELECT SUM(huevos) FROM entradas WHERE fecha <= ?), 0)
-                         - COALESCE((SELECT SUM(huevos) FROM ventas WHERE fecha <= ?), 0)', [$h, $h, $h]);
-}
-
-// stock_lotes() y stock_desde(): stock_lib.php (cada salida se lleva los huevos más antiguos o más recientes de su origen).
+// stock_total(), stock_lotes() y stock_desde(): stock_lib.php (cada salida se lleva los huevos más antiguos o más recientes de su origen).
 
 $sumaPuestas  = 'SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?';
 $sumaEntradas = 'SELECT COALESCE(SUM(huevos), 0) FROM entradas WHERE fecha BETWEEN ? AND ?';
@@ -75,7 +66,7 @@ switch ($_GET['tipo'] ?? '') {
             'hoy'           => escalar($sumaPuestas, [$hoy, $hoy]),
             'semana'        => escalar($sumaPuestas, [$lunes, $domingo]),
             'mes'           => escalar($sumaPuestas, [date('Y-m-01'), date('Y-m-t')]),
-            'stock'         => stock(),
+            'stock'         => stock_total(),
             'stock_desde'   => stock_desde(),
             'frescura'      => stock_viejos(),     // huevos para consumir pronto y pasados
             'fecha'         => $hoy,
@@ -92,12 +83,12 @@ switch ($_GET['tipo'] ?? '') {
             if ($fecha > date('Y-m-d')) error_json('No se puede consultar el stock de un día futuro');
             $por = ['propios' => 0, 'recibidos' => 0];
             foreach (stock_lotes($fecha) as $l) $por[$l['origen']] += $l['huevos'];
-            responder(['fecha' => $fecha, 'stock' => stock($fecha), 'por_origen' => $por]);
+            responder(['fecha' => $fecha, 'stock' => stock_total($fecha), 'por_origen' => $por]);
         }
         $lotes = stock_lotes();   // [{fecha, huevos, origen}]
         $por = ['propios' => 0, 'recibidos' => 0];
         foreach ($lotes as $l) $por[$l['origen']] += $l['huevos'];
-        responder(['stock' => stock(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'reservados' => reservados(), 'fecha' => date('Y-m-d')]);
+        responder(['stock' => stock_total(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'reservados' => reservados(), 'fecha' => date('Y-m-d')]);
 
     case 'calendario':
         [$desde, $hasta] = rango();
@@ -408,10 +399,10 @@ switch ($_GET['tipo'] ?? '') {
             'descartados'   => escalar(SQL_SALIDAS . ' AND c.descarte = 1', [$desde, $hasta]),   // tirados: restan stock, no son consumo
             // Las mismas salidas por origen: {vendidos|regalados|autoconsumo: {propios, recibidos}}.
             'salidas_origen'  => $salidasOrigen,
-            'stock_ini'       => max(0, stock($iniStock)),
+            'stock_ini'       => max(0, stock_total($iniStock)),
             'stock_ini_origen' => $stockIniOrigen,   // {propios, recibidos}
             'stock_ini_fecha' => $iniStock,
-            'stock_fin'       => max(0, stock($finStock)),
+            'stock_fin'       => max(0, stock_total($finStock)),
             'stock_fin_origen' => $stockFinOrigen,   // {propios, recibidos}
             'stock_fin_fecha' => $finStock,
             'ingresos_cent' => $ingresos,
@@ -459,8 +450,6 @@ switch ($_GET['tipo'] ?? '') {
         // Gastos de caja sin el inmovilizado (es una inversión: su compra aplastaría la gráfica); va aparte, en inmovilizado_cent.
         $gas = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
                         WHERE c.amortiza = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
-        $gasDirecto = $porDia('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
-                               WHERE c.sacos = 0 AND c.amortiza = 0 AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
         // Ingresos de huevos propios por día: el importe de cada venta repartido según el origen real de sus huevos (como el balance).
         $sim = stock_simular($hasta);
         $ingProp = [];
@@ -471,33 +460,23 @@ switch ($_GET['tipo'] ?? '') {
             $prop = $sim['salidas'][(int) $v['id']]['propios'] ?? $n;
             if ($n > 0) $ingProp[$v['fecha']] = ($ingProp[$v['fecha']] ?? 0) + (int) $v['total_cent'] * $prop / $n;
         }
-        $lineas = [];
-        foreach (categorias_sacos() as $c) $lineas[] = sacos_linea((int) $c['id'], (int) $c['saco_dias']);
-        $amort = amortizables();
-        $vispera = date('Y-m-d', strtotime($desde . ' -1 day'));
-        $amortIni = 0.0;
-        foreach ($amort as $g) $amortIni += amortizado($g, $vispera);
+        $coste = coste_acumulado($desde, $hasta);
+        $cp = costes_periodo($desde, $hasta);
         $dias = [];
-        $aIng = $aGas = $aDir = 0;
+        $aIng = $aGas = 0;
         $aProp = 0.0;
-        for ($d = $desde; $d <= $hasta; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+        foreach ($coste as $d => $c) {
             $aIng += $ing[$d] ?? 0;
             $aProp += $ingProp[$d] ?? 0;
             $aGas += $gas[$d] ?? 0;
-            $aDir += $gasDirecto[$d] ?? 0;
-            $consumido = 0;
-            foreach ($lineas as $l) $consumido += coste_sacos($l, $desde, $d);
-            $am = -$amortIni;
-            foreach ($amort as $g) $am += amortizado($g, $d);
-            $consumido += (int) round($am);
-            $dias[] = [$d, $aIng, $aGas, $aDir + $consumido, (int) round($aProp)];   // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios]
+            $dias[] = [$d, $aIng, $aGas, $c, (int) round($aProp)];   // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios]
         }
+        $hayInmov = (bool) amortizables();
         responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
-                   'hay_sacos' => (bool) $lineas || (bool) $amort, 'hay_inmovilizado' => (bool) $amort,
+                   'hay_sacos' => (bool) categorias_sacos() || $hayInmov, 'hay_inmovilizado' => $hayInmov,
                    // Inmovilizado comprado en el año (hasta hoy) y su amortización del año (incluida en el coste según consumo).
-                   'inmovilizado_cent' => (int) escalar('SELECT COALESCE(SUM(g.importe_cent), 0) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
-                                                         WHERE c.amortiza = 1 AND g.fecha BETWEEN ? AND ?', [$desde, $hasta]),
-                   'amortizacion_cent' => amortizacion($amort, $desde, $hasta),
+                   'inmovilizado_cent' => $cp['inmovilizado_compras'],
+                   'amortizacion_cent' => $cp['amortizacion'],
                    'dias' => $dias]);
 
     case 'exportar':

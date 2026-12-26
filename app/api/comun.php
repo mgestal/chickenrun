@@ -775,7 +775,17 @@ function comprobar_csrf(): void
 
 // ---------------------------------------------------------------- Errores
 
+/** Una regla de negocio no se cumple. La lanzan los *_lib.php, sin saber de HTTP; el código es el de la respuesta. */
+class ErrorRegla extends DomainException
+{
+    public function __construct(string $mensaje, int $codigo = 400)
+    {
+        parent::__construct($mensaje, $codigo);
+    }
+}
+
 set_exception_handler(function (Throwable $e): void {
+    if ($e instanceof ErrorRegla && PHP_SAPI !== 'cli') error_json($e->getMessage(), $e->getCode());
     error_log('[ponedero] ' . $e::class . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
     if (PHP_SAPI === 'cli') {
         fwrite(STDERR, 'Error: ' . $e->getMessage() . PHP_EOL);

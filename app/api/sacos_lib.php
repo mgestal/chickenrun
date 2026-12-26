@@ -10,6 +10,8 @@
 // el reparto solo cambia el coste por docena.
 declare(strict_types=1);
 
+const SQL_GASTO_DIRECTO = 'c.sacos = 0 AND c.amortiza = 0';   // cuenta entero el día de la compra (c: categorias)
+
 /** Días de $a a $b ($b − $a). */
 function dias_entre(string $a, string $b): int
 {
@@ -158,16 +160,6 @@ function conversion_pienso(string $desde, string $hasta): ?array
     return $out;
 }
 
-/** Lo consumido de todas las categorías que se reparten en [desde, hasta], en céntimos. */
-function coste_repartido(string $desde, string $hasta): int
-{
-    $total = 0;
-    foreach (categorias_sacos() as $c) {
-        $total += coste_sacos(sacos_linea((int) $c['id'], (int) $c['saco_dias']), $desde, $hasta);
-    }
-    return $total;
-}
-
 /**
  * Detalle por categoría que se reparte, para el balance: [{nombre, compras_cent, consumido_cent, sin_consumir_cent,
  *  inicio_cent, fin_cent}] (inicio/fin: valor del almacén al final de la víspera del periodo y al final del periodo u hoy).
@@ -224,14 +216,14 @@ function reparto_detalle(string $desde, string $hasta): array
     return $r;
 }
 
-/** Comprueba que no se abrió otro saco de la misma categoría ese día y que no es una fecha futura. */
+/** Comprueba que no se abrió otro saco de la misma categoría ese día y que no es una fecha futura (si no, ErrorRegla). */
 function apertura_valida(string $apertura, int $id, int $categoria): void
 {
-    if ($apertura > date('Y-m-d')) error_json('La fecha de apertura no puede ser futura');
+    if ($apertura > date('Y-m-d')) throw new ErrorRegla('La fecha de apertura no puede ser futura');
     $st = db()->prepare('SELECT descripcion FROM gastos WHERE categoria_id = ? AND apertura = ? AND id <> ?');
     $st->execute([$categoria, $apertura, $id]);
     if (($otro = $st->fetchColumn()) !== false) {
-        error_json('Ese día ya se abrió otro de la misma categoría' . ($otro !== '' ? " («{$otro}»)" : ''), 409);
+        throw new ErrorRegla('Ese día ya se abrió otro de la misma categoría' . ($otro !== '' ? " («{$otro}»)" : ''), 409);
     }
 }
 
@@ -314,9 +306,27 @@ function inmovilizado_detalle(string $desde, string $hasta): array
 }
 
 /**
+ * Coste según consumo de [desde, hasta], en céntimos: {consumido (sacos), amortizacion, coste}. Es el único sitio con
+ * la fórmula: coste = gastos directos (ni sacos ni inmovilizado) + sacos consumidos + amortización.
+ * $lineas: sacos_linea() de cada categoría que se reparte; $amort: amortizables().
+ */
+function coste_segun_consumo(int $directos, array $lineas, array $amort, string $desde, string $hasta): array
+{
+    $consumido = 0;
+    foreach ($lineas as $l) $consumido += coste_sacos($l, $desde, $hasta);
+    $amortizacion = amortizacion($amort, $desde, $hasta);
+    return ['consumido' => $consumido, 'amortizacion' => $amortizacion, 'coste' => $directos + $consumido + $amortizacion];
+}
+
+/** Sacos de cada categoría que se reparte: una sacos_linea() por categoría. */
+function sacos_lineas(): array
+{
+    return array_map(fn($c) => sacos_linea((int) $c['id'], (int) $c['saco_dias']), categorias_sacos());
+}
+
+/**
  * Gastos de [desde, hasta] en caja y según consumo: {gastos (caja), reparto_compras, reparto_consumido,
- * inmovilizado_compras, amortizacion, coste}. coste = caja − compras de sacos − compras de inmovilizado
- * + sacos consumidos + amortización.
+ * inmovilizado_compras, amortizacion, coste (coste_segun_consumo)}.
  */
 function costes_periodo(string $desde, string $hasta): array
 {
@@ -326,8 +336,25 @@ function costes_periodo(string $desde, string $hasta): array
         $st->execute([$desde, $hasta]);
         return (int) $st->fetchColumn();
     };
-    $r = ['gastos' => $suma('1'), 'reparto_compras' => $suma('c.sacos = 1'), 'reparto_consumido' => coste_repartido($desde, $hasta),
-          'inmovilizado_compras' => $suma('c.amortiza = 1'), 'amortizacion' => amortizacion(amortizables(), $desde, $hasta)];
-    $r['coste'] = $r['gastos'] - $r['reparto_compras'] - $r['inmovilizado_compras'] + $r['reparto_consumido'] + $r['amortizacion'];
+    $c = coste_segun_consumo($suma(SQL_GASTO_DIRECTO), sacos_lineas(), amortizables(), $desde, $hasta);
+    return ['gastos' => $suma('1'), 'reparto_compras' => $suma('c.sacos = 1'), 'reparto_consumido' => $c['consumido'],
+            'inmovilizado_compras' => $suma('c.amortiza = 1'), 'amortizacion' => $c['amortizacion'], 'coste' => $c['coste']];
+}
+
+/** Coste según consumo acumulado desde $desde hasta cada día: [fecha => céntimos]. El último día coincide con costes_periodo(). */
+function coste_acumulado(string $desde, string $hasta): array
+{
+    $st = db()->prepare('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                         WHERE ' . SQL_GASTO_DIRECTO . ' AND g.fecha BETWEEN ? AND ? GROUP BY g.fecha');
+    $st->execute([$desde, $hasta]);
+    $porDia = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    $lineas = sacos_lineas();
+    $amort = amortizables();
+    $directos = 0;
+    $r = [];
+    for ($d = $desde; $d <= $hasta; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+        $directos += $porDia[$d] ?? 0;
+        $r[$d] = coste_segun_consumo($directos, $lineas, $amort, $desde, $d)['coste'];
+    }
     return $r;
 }

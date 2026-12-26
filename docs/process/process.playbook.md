@@ -1,42 +1,67 @@
 # Chicken Run — Playbook
 
-> Cambia, verifica y publica Chicken Run de forma que cada cambio tenga un motivo, una prueba y un registro.
+> Este playbook dice cómo actuar en cada paso de un cambio, del acuerdo a la entrega.
 
-## Objetivos
+## Sesión
 
-- Cada cambio tiene un motivo claro y una comprobación que lo demuestra.
-- La sesión siguiente, de una persona o de un agente, puede seguir sin preguntas.
-- Los documentos son cortos porque los agentes los cargan como contexto. Cada documento base tiene de 10 a 100 frases. Los demás documentos tienen 100 líneas o menos. El changelog y los logs diarios pueden ser más largos.
-- Los documentos base muestran primero lo esencial y enlazan a los detalles. Cada detalle enlaza hacia arriba.
+`SESSION.txt` dice por dónde seguir. Es el estado actual, no un historial. Sobrescríbelo en cada uno de estos momentos, sin esperar al final:
 
-## Caminos de cambio
+| Cuándo | Qué hacer |
+|---|---|
+| Empiezas | Léelo. Compáralo con Git y corrígelo si no está al día. |
+| Terminas un paso | Escribe el resultado en LAST y el paso siguiente en NEXT. |
+| No puedes seguir | Escribe la causa en BLOCK. |
+| Tiene que decidir una persona | Escríbelo en QUESTION. Quítalo cuando tengas la respuesta. |
+| Haces un commit | Inclúyelo, con el estado de después del commit. |
 
-Usa el camino que elija el usuario. Si no elige, usa el más ligero que deje el cambio trazable. Ver el [flujo de trabajo](workflow.diagram.md).
+`docs/process/logs/` es historial hasta el 25 de diciembre de 2026. No añadas más.
 
-- **Sin Spec:** el cambio no altera un Escenario ni una restricción. Ejemplos: texto, estilo, un arreglo que devuelve el comportamiento esperado.
-- **Spec primero:** una Spec temporal ayuda a acordar el cambio antes del código. Archívala después de verificar.
-- **Spec anclada:** el cambio altera los Escenarios de una Feature o una restricción `B` del Blueprint. Abre una petición y actualiza las Features afectadas.
+## 1. Acordar
 
-Conserva en todos los caminos las Features que siguen vigentes. Los ID son únicos en el proyecto: Features `F01`, Escenarios `F01-S1`, problemas `I1`, restricciones `B1`. Busca también en los archivos antes de dar un ID nuevo.
+¿Cabe el cambio en la conversación? Si cabe, sigue sin Spec. Si no cabe, escribe una Spec en `docs/programming/specs/` por uno de estos motivos:
 
-<!-- Si un cambio necesita un diagrama, un ADR, un sistema de diseño, una Spec o una petición, usa su plantilla de https://github.com/AIDDlabs/AIDDbook/tree/main/examples/templates/docs -->
+- **Validar:** el propietario tiene que aprobar el cambio escrito antes del código.
+- **Delegar:** lo hace otra persona, otro agente u otra sesión.
+- **Controlar:** el trabajo tiene muchas partes y hay que ver lo que falta.
 
-## Flujo de git
+El agente propone la respuesta en una frase y sigue. El propietario puede corregirla. El agente solo se para si cree que el propietario tiene que aprobar el cambio antes del código.
 
-Trabaja en la rama `main`. Escribe los mensajes de commit como «Área: cambio (vN)», en español; por ejemplo «Informes: gráfica de puestas por gallina (v124)». El propietario revisa y aprueba cada cambio antes del commit y del push.
+Si cambia el comportamiento, cambia antes su fichero en `docs/product/features/`. Si un Escenario contradice el cambio, dilo al propietario.
 
-## Verificación y publicación
+### Escribe cada dato en un solo sitio
 
-- Un cambio está hecho cuando pasa el comando de verificación de [AGENTS.md](../../AGENTS.md#verificación), se ha probado en la copia aislada y el [log diario](logs/) registra el resultado.
-- Antes de publicar, sube el número de versión N (ver [Despliegue](../programming/programming.blueprint.md#despliegue)).
-- Apunta los cambios que ve el usuario en el [changelog](../../CHANGELOG.md), con la versión y la fecha.
-- Publica: commit y push a `main`. Después sube los ficheros cambiados de `app/` al hosting y abre la app para comprobar la versión nueva.
-- Dile al propietario qué ficheros concretos tiene que subir.
-- Si el cambio altera una función descrita en el [README](../../README.md), actualízalo.
-- Archiva las peticiones cerradas y las Specs temporales terminadas.
+Si alguien rompe una regla dentro de seis meses, ¿es un fallo? Si no lo es, la regla es temporal: va en la Spec, en EARS. Si lo es, tiene que durar. Escríbela una vez, en su sitio:
 
-## Registros de sesión
+| Dato | Sitio | Sintaxis |
+|---|---|---|
+| Para quién y para qué | Descripción de la Feature | Historia de usuario |
+| Regla de negocio | `Rule` en la Feature | RuleSpeak |
+| Un caso | Escenario en la Feature | Given, When, Then |
+| Límite del sistema | [Blueprint](../programming/programming.blueprint.md#requisitos) | EARS |
+| Elección entre alternativas | [Blueprint](../programming/programming.blueprint.md#arquitectura) | Contexto, decisión, consecuencia |
 
-- **Notas de sesión** ([session.notes.txt](session.notes.txt)): léelas primero. Escribe NEXT en cuanto lo sepas, porque una sesión se puede parar en cualquier momento. Si nadie dio la acción siguiente, usa el trabajo sin terminar, un problema abierto o el objetivo actual del [roadmap](../../ROADMAP.md). Antes de parar, pasa lo terminado a LAST.
-- **Log diario** (`logs/AAAA-MM-DD.log`): apunta lo que hiciste y la prueba.
-- **Registro de problemas** ([ISSUELOG.md](../../ISSUELOG.md)): apunta los problemas abiertos. Quita cada uno cuando su arreglo pasa la verificación.
+Los ID son únicos y no se reutilizan: Features `F01`, Escenarios `F01-S1`, límites `B1`, Specs `S0001`.
+
+## 2. Desarrollar
+
+Trabaja en la rama `main` y solo en la copia maestra `app/`. Una regla de negocio va en un `*_lib.php`.
+
+## 3. Verificar
+
+Cumple la [lista de «Hecho»](../../AGENTS.md#hecho). Comprueba cada Escenario que cambió. Prueba en una copia aislada:
+
+1. Copia `app/` a una carpeta de pruebas, con una base de datos de prueba en `datos/ponedero.db`.
+2. Crea un administrador con `php tools/crear_usuario.php [nombre]`, desde la carpeta `app/` de esa copia.
+3. Arranca `php -S 127.0.0.1:8099` desde la carpeta que contiene `app/` y abre `http://127.0.0.1:8099/app/`.
+
+Escribe en `FINDINGS.md` solo lo que no pudiste corregir.
+
+## 4. Entregar
+
+1. Cierra la Spec: archívala o bórrala. La Feature sigue vigente.
+2. Si cambia un fichero de la interfaz, sube el número de versión N en `app/index.html` (`?v=N`) y en `app/sw.js` (`CACHE` y `SHELL`).
+3. Si cambia el esquema, sube `ESQUEMA_VERSION` en `app/api/comun.php`.
+4. Apunta en `CHANGELOG.md` lo que ven los usuarios. Si cambia una función del README, actualízalo.
+5. Pide la aprobación del propietario. Después haz el commit y el push a `main`. El mensaje es «Área: cambio (vN)», en español; el cuerpo da el motivo y la prueba. No los copies en otro documento.
+6. Dile al propietario qué ficheros de `app/` tiene que subir por FTP, y en qué orden si importa. Nunca se sobrescribe la carpeta `datos/` del servidor.
+7. Abre la app y comprueba que carga la versión nueva.

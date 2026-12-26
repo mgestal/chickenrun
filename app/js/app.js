@@ -3815,14 +3815,14 @@ function ventanaDocs() {
 const DOCS_REPO = 'https://github.com/mgestal/chickenrun/';   // + blob/main/<fichero> o tree/main/<carpeta>
 const DOCS_PROYECTO = [
   ['blob/main/README.md', 'README', 'qué hace la app, instalación y uso'],
-  ['blob/main/docs/product/product.brief.md', 'Brief', 'usuarios, problema y alcance del producto'],
+  ['blob/main/docs/product/product.brief.md', 'Brief', 'usuarios, problema, funciones y alcance'],
   ['blob/main/docs/product/glossary.md', 'Glosario', 'términos del gallinero, el dinero y el juego'],
-  ['tree/main/docs/product/features', 'Features', 'escenarios de comportamiento (stock, coste, Arcade)'],
-  ['blob/main/docs/programming/programming.blueprint.md', 'Blueprint', 'tecnología, arquitectura, requisitos y despliegue'],
-  ['blob/main/docs/process/process.playbook.md', 'Playbook', 'cómo se hace, verifica y publica un cambio'],
+  ['tree/main/docs/product/features', 'Features', 'reglas y escenarios de comportamiento (stock, coste, ventas y juego)'],
+  ['blob/main/docs/programming/programming.blueprint.md', 'Blueprint', 'tecnología, arquitectura y requisitos'],
+  ['blob/main/docs/process/process.playbook.md', 'Playbook', 'cómo se acuerda, desarrolla, verifica y entrega un cambio'],
   ['blob/main/AGENTS.md', 'AGENTS.md', 'instrucciones para agentes de IA'],
   ['blob/main/ROADMAP.md', 'Roadmap', 'objetivos previstos'],
-  ['blob/main/ISSUELOG.md', 'Problemas abiertos', 'registro de problemas'],
+  ['blob/main/FINDINGS.md', 'Hallazgos', 'problemas abiertos, riesgos y deuda'],
   ['blob/main/CHANGELOG.md', 'Changelog', 'cambios de cada versión'],
 ];
 

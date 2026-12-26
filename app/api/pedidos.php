@@ -12,9 +12,9 @@
 // Se entregan desde ventas.php (POST con pedido_id).
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
+require __DIR__ . '/stock_lib.php';
+require __DIR__ . '/prevision_lib.php';
 $yo = requerir_admin();
-
-const RITMO_DIAS = 14;   // días con los que se calcula el ritmo para prever los encargos
 
 const SQL_PEDIDO = 'SELECT p.id, p.fecha, p.comprador_id, c.nombre AS comprador, p.huevos, p.nota, p.entregado, p.venta_id,
                            u.nombre AS autor, u.emoji AS autor_emoji
@@ -47,52 +47,12 @@ switch (metodo()) {
             unset($p);
             responder($todos);
         }
-        $h = date('Y-m-d');
-        $st = db()->prepare('SELECT COALESCE((SELECT SUM(huevos) FROM puestas WHERE fecha <= ?), 0)
-                                  + COALESCE((SELECT SUM(huevos) FROM entradas WHERE fecha <= ?), 0)
-                                  - COALESCE((SELECT SUM(huevos) FROM ventas WHERE fecha <= ?), 0)');
-        $st->execute([$h, $h, $h]);
-        $stock = (int) $st->fetchColumn();
+        $stock = stock_total();
         $pend = db()->query(SQL_PEDIDO . ' WHERE p.entregado IS NULL ORDER BY p.fecha, p.id')->fetchAll();
-        $queda = max(0, $stock);
-        foreach ($pend as &$p) {
-            $p['huevos'] = (int) $p['huevos'];
-            $p['listo'] = $p['huevos'] <= $queda;
-            $p['faltan'] = $p['listo'] ? 0 : $p['huevos'] - $queda;
-            if ($p['listo']) $queda -= $p['huevos'];
-        }
-        unset($p);
-        // Ritmo de los últimos RITMO_DIAS días (sin hoy): puestas propias (sin recibidos) y, aparte, el autoconsumo, por
-        // día. Con él se prevé cuándo habrá huevos para cada encargo pendiente, por orden de encargo: solo con las puestas
-        // y descontando también el autoconsumo. Las ventas sueltas y los regalos no se restan: esperan a los encargos;
-        // los descartes tampoco (si faltan huevos, no se llegan a pasar).
-        $ini = date('Y-m-d', strtotime('-' . RITMO_DIAS . ' days'));
-        $ayer = date('Y-m-d', strtotime('-1 day'));
-        $suma = function (string $sql) use ($ini, $ayer): int {
-            $st = db()->prepare($sql);
-            $st->execute([$ini, $ayer]);
-            return (int) $st->fetchColumn();
-        };
-        $puestas = $suma('SELECT COALESCE(SUM(huevos), 0) FROM puestas WHERE fecha BETWEEN ? AND ?');
-        $salen = $suma('SELECT COALESCE(SUM(v.huevos), 0) FROM ventas v JOIN compradores c ON c.id = v.comprador_id
-                        WHERE v.fecha BETWEEN ? AND ? AND c.autoconsumo = 1
-                        AND v.id NOT IN (SELECT venta_id FROM pedidos WHERE venta_id IS NOT NULL)');
-        $porDia = $puestas / RITMO_DIAS;
-        $neto = ($puestas - $salen) / RITMO_DIAS;
-        $fecha = fn (int $falta, float $r): ?string => $r > 0 ? date('Y-m-d', strtotime('+' . max(1, (int) ceil($falta / $r)) . ' days')) : null;
-        $acum = 0;
-        foreach ($pend as &$p) {
-            $acum += $p['huevos'];
-            // Fechas estimadas en las que habrá huevos (null si ya está listo o no se puede prever)
-            $p['prevision'] = $p['listo'] ? null : $fecha($acum - $stock, $porDia);
-            $p['prevision_neta'] = $p['listo'] ? null : $fecha($acum - $stock, $neto);
-        }
-        unset($p);
-        $ritmo = ['dias' => RITMO_DIAS, 'puestas' => round($porDia, 2), 'salen' => round($salen / RITMO_DIAS, 2),
-                  'neto' => round($neto, 2)];
+        $prev = prevision_encargos($pend, $stock);
         $entr = db()->query(SQL_PEDIDO . ' WHERE p.entregado IS NOT NULL ORDER BY p.entregado DESC, p.id DESC LIMIT ' . max(0, (int) ajustes()['encargos_entregados']))->fetchAll();
         $nEntr = (int) db()->query('SELECT COUNT(*) FROM pedidos WHERE entregado IS NOT NULL')->fetchColumn();
-        responder(['stock' => $stock, 'pendientes' => $pend, 'entregados' => $entr, 'n_entregados' => $nEntr, 'ritmo' => $ritmo]);
+        responder(['stock' => $stock, 'pendientes' => $prev['pendientes'], 'entregados' => $entr, 'n_entregados' => $nEntr, 'ritmo' => $prev['ritmo']]);
 
     case 'POST':
         $p = leer_pedido(cuerpo_json());

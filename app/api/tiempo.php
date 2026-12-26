@@ -6,7 +6,7 @@
 // Los días que falten los completa el navegador con Open-Meteo.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
-require __DIR__ . '/juego_lib.php';
+require __DIR__ . '/prevision_lib.php';   // horas_luz()
 requerir_sesion();
 if (metodo() !== 'GET') metodo_no_permitido();
 

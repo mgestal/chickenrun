@@ -1,3 +1,5 @@
+Historial hasta el 25 de diciembre de 2026. El estado actual está en SESSION.txt, en la raíz.
+
 Notas de sesión
 ===============
 Cómo usarlas: process.playbook.md (sección Registros de sesión).

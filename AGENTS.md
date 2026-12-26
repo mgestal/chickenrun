@@ -1,35 +1,40 @@
 # Chicken Run — Instrucciones para agentes
 
-> Sigue estas reglas cuando trabajes en Chicken Run.
+> Chicken Run debe ayudar a una familia a llevar su gallinero con datos fiables y sin esfuerzo. Elige cómo llegar a ese objetivo dentro de los límites de abajo.
 
-## Antes de empezar
+## Contexto
 
-- Lee las [notas de sesión](docs/process/session.notes.txt). Escribe cada acción siguiente en NEXT en cuanto la sepas. El [Playbook](docs/process/process.playbook.md#registros-de-sesión) explica las otras secciones.
-- Comprueba el [alcance del producto](docs/product/product.brief.md#alcance).
-- Revisa la [arquitectura](docs/programming/programming.blueprint.md#arquitectura).
-- Sigue el camino de cambio que pida el usuario ([caminos de cambio](docs/process/process.playbook.md#caminos-de-cambio)).
+Lee primero `SESSION.txt`. Sigue el [Playbook](docs/process/process.playbook.md) en cada cambio.
 
-## Reglas del proyecto
+- [Brief](docs/product/product.brief.md): usuarios, funciones y lo que queda fuera del alcance.
+- [Blueprint](docs/programming/programming.blueprint.md): arquitectura y límites del sistema.
+- Features en `docs/product/features/`: el contrato de comportamiento.
+- Specs en `docs/programming/specs/`: acuerdos temporales para cambios que no caben en una conversación, si existen.
+- `FINDINGS.md`: problemas abiertos, riesgos y deuda.
 
-- Escribe los documentos y las instrucciones en español sencillo, con frases cortas (estilo ASD-STE100).
-- Escribe la interfaz de la app en español de España.
-- Haz los cambios solo en `app/`, `docs/` y los documentos de la raíz.
+## Límites
+
+El propietario fija el objetivo, las prioridades y los límites. Tú eliges cómo, y das pruebas. Pregunta cuando se aplique un límite.
+
+- Pide aprobación antes del commit y del push.
+- Pide aprobación antes de salir del alcance del Brief.
+- Pide aprobación antes de cambiar la configuración del servidor, tareas programadas, paquetes del sistema o permisos globales.
+- Pide aprobación antes de copiar una base de datos de una instalación a otra.
+- Nunca escribas datos de prueba en una base de datos real. Prueba siempre en una copia aislada.
 - Nunca subas al repositorio una base de datos, sesiones, copias, nombres reales de la familia, correos, la URL del hosting ni coordenadas. Este repositorio es público.
-- Prueba siempre en una copia aislada con datos de prueba. Nunca escribas datos de prueba en una base de datos real.
-- Pide aprobación al propietario antes de cambiar la configuración del servidor, tareas programadas, paquetes del sistema o permisos globales.
-- Pide aprobación al propietario antes de copiar una base de datos de una instalación a otra.
+- Haz los cambios solo en `app/`, `docs/` y los documentos de la raíz.
 - Usa siempre `esc()` al poner texto en plantillas HTML.
-- Guarda los importes en céntimos enteros y las fechas como `AAAA-MM-DD`.
+- No escribas código para una Spec en `draft`. Solo una persona cambia su estado a `approved`.
+- Escribe los documentos en español sencillo, con frases cortas (estilo ASD-STE100), y la interfaz en español de España.
 
-<!-- Añade un documento solo cuando un cambio lo necesite. Catálogo: https://aiddlabs.github.io/AIDDbook/AIDD-Catalog.html -->
-<!-- Plantillas: https://github.com/AIDDlabs/AIDDbook/tree/main/examples/templates. Enlaza el documento nuevo desde su documento base. -->
+## Hecho
 
-## Verificación
-
-Ejecuta desde la raíz:
+- Este comando pasa, desde la raíz:
 
 ```sh
 for f in app/api/*.php app/tools/*.php; do php -l "$f" || exit 1; done && for f in app/js/*.js; do node --check "$f" || exit 1; done
 ```
 
-Después prueba el cambio en la copia aislada (ver [Blueprint](docs/programming/programming.blueprint.md#desarrollo-local)). Informa de los comandos, sus resultados y qué pantallas comprobaste.
+- Cada Escenario que cambió está comprobado en la copia aislada, y la prueba nombra su ID.
+- Los documentos coinciden con el código: la Feature, `CHANGELOG.md`, `SESSION.txt` y `FINDINGS.md`.
+- Tu informe dice qué cambió, las pruebas, qué no comprobaste y cada decisión que el propietario tiene que confirmar.

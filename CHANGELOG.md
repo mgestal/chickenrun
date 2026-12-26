@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v148 - 2026-12-26
+
+### Cambiado
+
+- Ajustes → Documentación: «Problemas abiertos» pasa a ser «Hallazgos» (problemas, riesgos y deuda).
+- Por dentro, el stock, el coste y las previsiones se calculan en un solo sitio. Las cifras no cambian.
+
 ## v147 - 2026-12-25
 
 ### Cambiado

@@ -1,0 +1,25 @@
+Estado de la sesión
+===================
+
+El estado de ahora, no un historial. Sobrescríbelo: de 0 a 3 puntos en cada sección.
+Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo sepas.
+¿Más puntos? Un objetivo va a ROADMAP.md, un problema a FINDINGS.md y un acuerdo a una Spec.
+
+NEXT
+----
+- Subir al hosting los ficheros de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
+- Tests automáticos de las reglas de negocio (ROADMAP, Siguiente 1).
+- Dividir app.js por funcionalidad (ROADMAP, Siguiente 2).
+
+LAST
+----
+- v148: reglas de stock, coste y previsiones definidas una sola vez en los *_lib.php.
+- Documentación adaptada a AIDDbook 1.2.2.
+
+BLOCK
+-----
+- Ninguno.
+
+QUESTION
+--------
+- Ninguna.

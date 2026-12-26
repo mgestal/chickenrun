@@ -10,7 +10,7 @@
 //   - completar: si no hay bastantes del origen elegido, se completa con el otro. Al guardar una salida
 //     sin completar y sin huevos suficientes de su origen, ventas.php y autoconsumo.php dan un 409
 //     (ver comprobar_origen). Si una salida antigua se queda corta por un cambio posterior, se completa
-//     igualmente con el otro origen para que el total siga cuadrando con stock().
+//     igualmente con el otro origen para que el total siga cuadrando con stock_total().
 declare(strict_types=1);
 
 const ORIGENES    = ['propios', 'recibidos'];
@@ -132,7 +132,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
                 $resto = stock_tomar_mezcla($pool, $n, $antiguos, $t, $fe);
             } elseif ($v['origen'] === ORIGEN_MIXTO) {
                 // Cada parte de su origen. Si una guardada se queda corta por un cambio posterior, lo que falta
-                // se toma del otro origen (como las demás), para que el total siga cuadrando con stock().
+                // se toma del otro origen (como las demás), para que el total siga cuadrando con stock_total().
                 $quiere = ['propios' => min($n, max(0, (int) $v['propios_fijos']))];
                 $quiere['recibidos'] = $n - $quiere['propios'];
                 $falta = [];
@@ -188,6 +188,17 @@ function stock_lotes(?string $hasta = null): array
     return $lotes;
 }
 
+/** Huevos en stock al final del día $hasta (por defecto, hoy): recogidas + recibidos − salidas. */
+function stock_total(?string $hasta = null): int
+{
+    $h = $hasta ?? date('Y-m-d');
+    $st = db()->prepare('SELECT COALESCE((SELECT SUM(huevos) FROM puestas WHERE fecha <= ?), 0)
+                              + COALESCE((SELECT SUM(huevos) FROM entradas WHERE fecha <= ?), 0)
+                              - COALESCE((SELECT SUM(huevos) FROM ventas WHERE fecha <= ?), 0)');
+    $st->execute([$h, $h, $h]);
+    return (int) $st->fetchColumn();
+}
+
 /** Fecha del huevo más antiguo que queda en stock (de cualquier origen). null si no queda stock. */
 function stock_desde(): ?string
 {
@@ -204,7 +215,7 @@ function stock_por_origen(): array
 
 /**
  * Antes de guardar una salida con origen y sin «completar»: si su origen no tiene bastantes huevos
- * (teniendo en cuenta las demás salidas), responde 409 con cuántos hay.
+ * (teniendo en cuenta las demás salidas), lanza ErrorRegla (409) con cuántos hay.
  */
 function comprobar_origen(array $salida, bool $completar): void
 {
@@ -218,14 +229,14 @@ function comprobar_origen(array $salida, bool $completar): void
             $falta = $sim['corto_origen'][$o];
             if ($falta > 0) $partes[] = ($quiere - $falta ? 'solo hay ' . ($quiere - $falta) : 'no hay ninguno') . " $o (pides $quiere)";
         }
-        error_json('No hay bastantes huevos para ese reparto: ' . implode(' y ', $partes) . '. Cambia el reparto o la cantidad.', 409);
+        throw new ErrorRegla('No hay bastantes huevos para ese reparto: ' . implode(' y ', $partes) . '. Cambia el reparto o la cantidad.', 409);
     }
     if ($corto <= 0) return;
     $hay = (int) $salida['huevos'] - $corto;
     $o = $salida['origen'];
     $otro = $o === 'propios' ? 'recibidos' : 'propios';
     $nombre = $hay === 1 ? 'huevo ' . ($o === 'propios' ? 'propio' : 'recibido') : "huevos $o";
-    error_json(($hay ? "Solo hay $hay $nombre" : "No hay huevos $o")
+    throw new ErrorRegla(($hay ? "Solo hay $hay $nombre" : "No hay huevos $o")
         . " para esa salida. Baja la cantidad, cambia el origen o marca «Completar con huevos {$otro}».", 409);
 }
 

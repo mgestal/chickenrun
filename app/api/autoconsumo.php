@@ -25,16 +25,6 @@ function comprador_autoconsumo(bool $crear): ?int
     return (int) db()->lastInsertId();
 }
 
-function stock_hoy(): int
-{
-    $h = date('Y-m-d');
-    $st = db()->prepare('SELECT COALESCE((SELECT SUM(huevos) FROM puestas WHERE fecha <= ?), 0)
-                              + COALESCE((SELECT SUM(huevos) FROM entradas WHERE fecha <= ?), 0)
-                              - COALESCE((SELECT SUM(huevos) FROM ventas WHERE fecha <= ?), 0)');
-    $st->execute([$h, $h, $h]);
-    return (int) $st->fetchColumn();
-}
-
 /** Autoconsumo que $yo puede corregir o borrar; si no, termina con error. */
 function autoconsumo_editable(int $id, array $yo): array
 {
@@ -59,7 +49,7 @@ switch (metodo()) {
             $st->execute([$c, date('Y-m-d')]);
             $hoy = (int) $st->fetchColumn();
         }
-        $r = ['stock' => stock_hoy(), 'hoy' => $hoy, 'por_origen' => stock_por_origen(), 'viejos' => stock_viejos()];
+        $r = ['stock' => stock_total(), 'hoy' => $hoy, 'por_origen' => stock_por_origen(), 'viejos' => stock_viejos()];
         if (isset($_GET['fecha'])) {
             $f = validar_fecha($_GET['fecha']);
             $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.nota, v.antiguedad, v.origen, v.completar, v.propios_fijos, v.usuario_id, u.nombre AS autor, u.emoji AS autor_emoji,
@@ -92,7 +82,7 @@ switch (metodo()) {
                                           antiguedad, origen, completar, propios_fijos, usuario_id)
                        VALUES (?, ?, ?, 0, 1, 1, 0, ?, ?, ?, ?, ?, ?)')->execute([$fecha, $c, $huevos, $nota, $ant, $ori, $comp, $pf, $yo['id']]);
         db()->commit();
-        responder(['ok' => true, 'huevos' => $huevos, 'stock' => stock_hoy()], 201);
+        responder(['ok' => true, 'huevos' => $huevos, 'stock' => stock_total()], 201);
 
     case 'PUT':
         $d = cuerpo_json();
@@ -106,13 +96,13 @@ switch (metodo()) {
         comprobar_origen(['id' => $id, 'fecha' => $fecha, 'huevos' => $huevos, 'antiguedad' => $ant, 'origen' => $ori, 'propios_fijos' => $pf], (bool) $comp);
         db()->prepare('UPDATE ventas SET fecha = ?, huevos = ?, nota = ?, antiguedad = ?, origen = ?, completar = ?, propios_fijos = ? WHERE id = ?')
             ->execute([$fecha, $huevos, $nota, $ant, $ori, $comp, $pf, $id]);
-        responder(['ok' => true, 'stock' => stock_hoy()]);
+        responder(['ok' => true, 'stock' => stock_total()]);
 
     case 'DELETE':
         $id = id_param();
         autoconsumo_editable($id, $yo);
         db()->prepare('DELETE FROM ventas WHERE id = ?')->execute([$id]);
-        responder(['ok' => true, 'stock' => stock_hoy()]);
+        responder(['ok' => true, 'stock' => stock_total()]);
 
     default:
         metodo_no_permitido();

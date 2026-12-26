@@ -14,7 +14,7 @@ Funciona en el navegador del ordenador y del móvil, y se puede **instalar en el
 
 > Las capturas usan datos inventados de una familia de ejemplo.
 
-Estado: en uso diario por una familia desde noviembre de 2026. La versión actual está en el [changelog](CHANGELOG.md).
+**Estado:** en uso diario por una familia desde noviembre de 2026. La versión actual está en el [changelog](CHANGELOG.md).
 
 ## Empezar
 
@@ -27,13 +27,13 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 
 ## Documentos del proyecto
 
-- Lee el [Brief](docs/product/product.brief.md) para conocer el alcance del producto.
+- Lee el [Brief](docs/product/product.brief.md) para conocer los usuarios, el problema y las funciones.
 - Consulta el [Blueprint](docs/programming/programming.blueprint.md) para el diseño técnico.
 - Sigue el [Playbook](docs/process/process.playbook.md) para hacer un cambio.
 - Lee [AGENTS.md](AGENTS.md) para las instrucciones de los agentes.
 
 > [!TIP]
-> Los objetivos previstos están en el [Roadmap](ROADMAP.md) y los problemas abiertos en el [registro de problemas](ISSUELOG.md).
+> Los objetivos previstos están en el [Roadmap](ROADMAP.md), el trabajo abierto en `SESSION.txt` y los problemas en `FINDINGS.md`.
 
 ---
 
@@ -290,6 +290,7 @@ app/
 │   ├── auth.php          Login, sesión, avatar, contraseña, preferencias y «entrar como»
 │   ├── puestas.php       Recogidas
 │   ├── ventas.php  entradas.php  pedidos.php  autoconsumo.php  compradores.php
+│   ├── stock_lib.php  prevision_lib.php   Reglas de stock y previsiones
 │   ├── gastos.php  categorias.php  sacos.php  sacos_lib.php
 │   ├── informes.php      Resumen, calendario, balance, gastos y compradores
 │   ├── juego.php  juego_lib.php   Ranking, medallas, trofeos, rachas, apuestas y huevo de oro
