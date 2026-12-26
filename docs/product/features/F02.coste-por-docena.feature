@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), informes.php?tipo=balance|acumulado y las tarjetas de Informes.
+# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), super_lib.php, informes.php?tipo=balance|acumulado y las tarjetas de Informes.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F02
@@ -90,3 +90,28 @@ Feature: Coste de los huevos propios por docena
       Given las gallinas ponen 48 huevos y este año no hay ventas
       When el administrador abre «Acumulado del año»
       Then la línea «Si se vendiera todo» no se muestra
+
+  Rule: El ahorro frente al supermercado debe ser lo que costaría comprar los huevos propios comidos en casa menos lo que costó el gallinero
+
+    @F02-S11
+    Scenario: Ahorro con los camperos y con la talla M
+      Given los camperos cuestan 3,00 € por docena y la talla M el 80 %
+      And la familia come 24 huevos propios, regala 12 y vende 12 por 4 €
+      And el coste según consumo es 5 €
+      When el administrador abre Informes del periodo
+      Then el gallinero costó 1 €
+      And el ahorro es 5,00 € frente a los camperos y 3,80 € frente a la talla M
+      And contando también los regalados, 8,00 € y 6,20 €
+
+    @F02-S12
+    Scenario: Los huevos recibidos no cuentan como ahorro
+      Given la familia come 12 huevos propios y 12 recibidos
+      When el administrador abre Informes del periodo
+      Then solo se comparan 12 huevos con el supermercado
+
+    @F02-S13
+    Scenario: Un precio nuevo no cambia lo comido antes
+      Given los camperos costaban 3,00 € por docena y desde hoy cuestan 4,00 €
+      And la familia comió 12 huevos ayer y come 12 hoy
+      When el administrador abre Informes de los dos días
+      Then comprarlos habría costado 7,00 €

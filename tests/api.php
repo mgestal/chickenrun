@@ -192,6 +192,44 @@ test('F02-S10 El acumulado sin amortización quita el inmovilizado', function ()
     igual([600, 500], [$u[3], $u[3] - $u[7]]);
 });
 
+function precio_super(int $codigo, int $cent, string $desde, int $pct = 80, string $quien = 'Ana'): array
+{
+    return bien($codigo, 'PUT', 'ajustes.php', ['super_campero_cent' => $cent, 'super_desde' => $desde, 'super_m_pct' => $pct], $quien);
+}
+function come(int $huevos, string $fecha = HOY, array $mas = []): void
+{
+    bien(201, 'POST', 'autoconsumo.php', $mas + ['fecha' => $fecha, 'huevos' => $huevos]);
+}
+// El ahorro (comprarlos − coste + ingresos propios) lo resta el navegador, que aplica «Sin amortización»: aquí, con las cifras de la API.
+test('F02-S11 Ahorro con los camperos y con la talla M', function () {
+    global $P;
+    precio_super(200, 300, D(-30));
+    puestas($P, HOY, 60); gasto($P, HOY, 'Medicamentos', 500);
+    come(24); vende(201, 12, ['precio_docena_cent' => 400, 'gratis' => true]); vende(201, 12, ['precio_docena_cent' => 400]);
+    $b = balance(); $s = $b['super'];
+    $gallinero = $b['coste_cent'] - $b['ingresos_propios_cent'];
+    igual([100, 500, 380], [$gallinero, $s['comidos']['camperos_cent'] - $gallinero, $s['comidos']['m_cent'] - $gallinero]);
+    igual([800, 620], [$s['comidos']['camperos_cent'] + $s['regalados']['camperos_cent'] - $gallinero,
+                       $s['comidos']['m_cent'] + $s['regalados']['m_cent'] - $gallinero]);
+    igual([300, 240], [$s['camperos_docena_cent'], $s['m_docena_cent']]);
+});
+test('F02-S12 Los huevos recibidos no cuentan como ahorro', function () {
+    global $P;
+    puestas($P, HOY, 12); recibidos(HOY, 12);
+    come(12, HOY, ['origen' => 'propios']); come(12, HOY, ['origen' => 'recibidos']);
+    igual([24, 12], [balance()['autoconsumo'], balance()['super']['comidos']['huevos']]);
+});
+test('F02-S13 Un precio nuevo no cambia lo comido antes', function () {
+    global $P;
+    precio_super(200, 300, D(-30)); precio_super(200, 400, HOY);
+    puestas($P, D(-1), 24);
+    come(12, D(-1)); come(12);
+    igual(700, balance()['super']['comidos']['camperos_cent']);
+});
+test('Supermercado: no se guardan precios imposibles ni los cambia quien no administra', function () {
+    precio_super(400, 0, HOY); precio_super(400, 300, D(1)); precio_super(400, 300, HOY, 5); precio_super(403, 300, HOY, 80, 'Leo');
+});
+
 // ---------------------------------------------------------------- F03 Arcade
 
 function partida(int $codigo, int $puntos, string $quien, string $juego = 'vuela'): array

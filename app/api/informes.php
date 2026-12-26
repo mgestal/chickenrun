@@ -7,6 +7,7 @@ require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
 require __DIR__ . '/stock_lib.php';
 require __DIR__ . '/diario_lib.php';
+require __DIR__ . '/super_lib.php';
 require_once __DIR__ . '/prevision_lib.php';   // prevision_semana(); incluye gallinas_lib.php
 $yo = requerir_sesion();
 // resumen, stock, calendario y clima (huevos) son para todos; el resto (dinero) solo para administradores.
@@ -311,7 +312,7 @@ switch ($_GET['tipo'] ?? '') {
         // Origen real de cada salida del periodo (propios o recibidos), según la simulación del stock: cada salida
         // dice de qué origen sale y, si se completó con el otro, se sabe cuántos huevos salieron de cada uno.
         $sim = stock_simular($hasta);
-        $st = db()->prepare('SELECT v.id, v.huevos, v.total_cent, v.gratis, v.precio_docena_cent, c.id AS comprador_id,
+        $st = db()->prepare('SELECT v.id, v.fecha, v.huevos, v.total_cent, v.gratis, v.precio_docena_cent, c.id AS comprador_id,
                                     c.nombre AS comprador, c.autoconsumo, c.descarte
                              FROM ventas v JOIN compradores c ON c.id = v.comprador_id WHERE v.fecha BETWEEN ? AND ?');
         $st->execute([$desde, $hasta]);
@@ -421,6 +422,7 @@ switch ($_GET['tipo'] ?? '') {
             'coste_neto_docena_cent' => $porDocena($coste - $ingresosPropios),
             'precio_medio_cent'      => $precioMedio,
             'regalados_valor_cent'   => $regaladoValor,
+            'super'                  => super_compra($salidasPeriodo, $sim, min($hasta, date('Y-m-d'))),   // comprar esos huevos en el supermercado
             // grados: huevos de cada grado (recién puestos, extrafrescos, frescos, consumir pronto, pasados) al salir.
             'frescura' => ['huevos' => $fresHuevos, 'grados' => $fresGrados,
                            'edad_media' => $fresHuevos ? round($fresEdades / $fresHuevos, 1) : null, 'compradores' => $fresComp],

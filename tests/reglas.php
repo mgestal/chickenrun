@@ -3,7 +3,7 @@
 // Los resultados esperados están calculados a mano, no con las funciones que se prueban.
 declare(strict_types=1);
 require __DIR__ . '/base.php';
-foreach (['comun', 'stock_lib', 'sacos_lib', 'prevision_lib', 'juego_lib', 'diario_lib'] as $f) require_once "$DIR/api/$f.php";
+foreach (['comun', 'stock_lib', 'sacos_lib', 'prevision_lib', 'juego_lib', 'diario_lib', 'super_lib'] as $f) require_once "$DIR/api/$f.php";
 restore_exception_handler();
 if (!str_starts_with(realpath(dirname(PONEDERO_DB)), $DIR)) exit("La base de datos no es la temporal\n");
 
@@ -110,6 +110,23 @@ function coste_repartido_test(string $desde, string $hasta): int
 {
     return costes_periodo($desde, $hasta)['reparto_consumido'];
 }
+
+// ---------------------------------------------------------------- Supermercado
+
+test('Supermercado: cada precio vale desde su fecha; corregir quita los posteriores', function () {
+    $p = fn(string $f): int => super_precio(super_precios()['precios'], $f);
+    poner_super_precio(300, D(-20), 80);   // antes de esa fecha siguen los precios de partida, si son anteriores
+    poner_super_precio(400, D(-5), 80);
+    igual([300, 300, 400, 400], [$p(D(-20)), $p(D(-6)), $p(D(-5)), $p(D(0))]);
+    $n = count(super_precios()['precios']);
+    poner_super_precio(400, D(0), 85);     // mismo precio: solo cambia el porcentaje y la revisión
+    igual([$n, 85, HOY], [count(super_precios()['precios']), super_precios()['m_pct'], super_precios()['revisado']]);
+    poner_super_precio(350, D(-10), 85);   // corrección
+    igual([300, 350, 350], [$p(D(-11)), $p(D(-10)), $p(D(0))]);
+    $codigo = 0;
+    try { poner_super_precio(350, D(1), 85); } catch (ErrorRegla $e) { $codigo = $e->getCode(); }
+    igual(400, $codigo);
+});
 
 // ---------------------------------------------------------------- Amortización y coste
 

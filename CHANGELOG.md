@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v152 - 2026-12-26
+
+### Añadido
+
+- Informes → Coste huevos propios por docena: «🛒 Frente a comprarlos en el supermercado» dice cuánto se ha ahorrado, o gastado de más, con el gallinero. Compara con huevos camperos y con la talla M, y respeta «Sin amortización».
+- Ajustes → Ventas: precio de la docena de camperos en el supermercado, con la fecha desde la que vale y un enlace para consultarlo. La talla M se calcula como un porcentaje (85 % al principio). Informes avisa si hace más de 90 días que no se revisa.
+
 ## v151 - 2026-12-26
 
 ### Añadido

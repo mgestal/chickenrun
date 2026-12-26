@@ -1,13 +1,16 @@
 <?php
-// GET → ajustes   PUT {clave: valor, ...} (solo claves permitidas)
+// GET → ajustes y super (super_lib.php)   PUT {clave: valor, ...} (solo claves permitidas)
+// PUT {super_campero_cent, super_desde, super_m_pct} → precio de los huevos en el supermercado
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
+require __DIR__ . '/super_lib.php';
 requerir_admin();
 
 const EDITABLES = ['precio_min_cent', 'precio_max_cent', 'precio_paso_cent',
                    'lat', 'lon', 'copias_diarias', 'encargos_entregados',
                    'adivina_cierre', 'adivina_apertura', 'adivina_resultado', 'adivina_exacto', 'adivina_a_uno',
                    'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre', 'arcade_velocidad'];
+const EDITABLES_SUPER = ['super_campero_cent', 'super_desde', 'super_m_pct'];
 
 function validar_hora(mixed $v, string $campo): string
 {
@@ -17,10 +20,20 @@ function validar_hora(mixed $v, string $campo): string
 
 switch (metodo()) {
     case 'GET':
-        responder(ajustes());
+        responder(['super' => super_precios()] + ajustes());
 
     case 'PUT':
         $d = cuerpo_json();
+        if (array_intersect(array_keys($d), EDITABLES_SUPER)) {
+            if (array_diff(array_keys($d), EDITABLES_SUPER)) error_json('El precio de supermercado se guarda aparte de los demás ajustes');
+            $cent = validar_entero($d['super_campero_cent'] ?? null, 'super_campero_cent', 1, 10000);
+            $pct = validar_entero($d['super_m_pct'] ?? null, 'super_m_pct', 10, 150);
+            $desde = validar_fecha($d['super_desde'] ?? null, 'super_desde');
+            db()->beginTransaction();
+            poner_super_precio($cent, $desde, $pct);
+            db()->commit();
+            responder(['super' => super_precios()] + ajustes());
+        }
         $extra = array_diff(array_keys($d), EDITABLES);
         if ($extra) error_json('Clave no permitida: ' . implode(', ', $extra));
         $n = array_intersect_key($d, array_flip(EDITABLES)) + ajustes();
@@ -69,7 +82,7 @@ switch (metodo()) {
         poner_ajuste('precio_max_cent', (string) $max);
         poner_ajuste('precio_paso_cent', (string) $paso);
         db()->commit();
-        responder(ajustes());
+        responder(['super' => super_precios()] + ajustes());
 
     default:
         metodo_no_permitido();
