@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v154 - 2026-12-26
+
+### Cambiado
+
+- Informes: «🛒 Frente al supermercado» tiene su propia tarjeta, debajo de «Coste huevos propios por docena», con su interruptor «Sin amortización». Muestra las dos cuentas: solo con el coste de producir los huevos comidos (v153), y con los gastos y las ventas de todo el gallinero (v152).
+
 ## v153 - 2026-12-26
 
 ### Cambiado

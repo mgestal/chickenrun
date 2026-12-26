@@ -40,7 +40,8 @@ function poner_super_precio(int $cent, string $desde, int $mPct): void
 /**
  * Lo que habría costado comprar los huevos propios que salieron en el periodo, al precio de supermercado del día de cada
  * salida: {comidos|regalados: {huevos, camperos_cent, m_cent}}, más los precios por docena al final del periodo.
- * El ahorro es eso menos lo que costó producirlos (coste según consumo × esos huevos ÷ puestos). $salidas: filas de ventas con
+ * El ahorro es eso menos lo que costó producirlos (coste según consumo × esos huevos ÷ puestos) o, contando todo el
+ * gallinero, menos el coste − los ingresos de huevos propios. $salidas: filas de ventas con
  * {id, fecha, huevos, gratis, autoconsumo, descarte}; $sim: stock_simular(), para el origen real de cada una.
  */
 function super_compra(array $salidas, array $sim, string $hasta): array

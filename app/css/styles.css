@@ -447,8 +447,8 @@ dialog.celebracion { overflow: hidden; text-align: center; padding: 0; max-width
 .cifras.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .super-tit { margin: 1.1rem 0 .3rem; font-size: 1.05rem; }
 .super-neto { margin: 0 0 .6rem; }
-.coste-docena .cifras.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 639px) { .coste-docena .cifras.dos { gap: .5rem; } .coste-docena .cifras.dos .cifra { padding: .65rem .6rem; } .coste-docena .cifras.dos .val { font-size: 1.5rem; } }
+.frente-super .cifras.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 639px) { .frente-super .cifras.dos { gap: .5rem; } .frente-super .cifras.dos .cifra { padding: .65rem .6rem; } .frente-super .cifras.dos .val { font-size: 1.5rem; } }
 
 @media (max-width: 639px) { .cifras.tres { gap: .5rem; } .cifras.tres .cifra { padding: .65rem .6rem; } .cifras.tres .val { font-size: 1.3rem; } .cifras.tres .det { font-size: .75rem; } .cifras.tres .etq { font-size: .66rem; letter-spacing: 0; } }
 .explica { margin: .9rem 0 0; padding-left: 1.1rem; color: var(--tinta-suave); display: grid; gap: .45rem; }

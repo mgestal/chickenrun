@@ -148,6 +148,7 @@ const estado = {
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización
   costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
+  superSinAmort: localStorage.getItem('ponedero-super-sin-amort') === '1',   // Informes → Frente al supermercado: sin la amortización
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
@@ -3420,33 +3421,49 @@ function imprimirVista(titulo) {
 }
 
 /**
- * 🛒 Frente al supermercado: comprar los huevos propios comidos en casa (camperos o talla M) menos lo que costó producirlos
- * (coste según consumo × esos huevos ÷ puestos). Las ventas no cuentan. s: balance.super (super_lib.php).
+ * Tarjeta 🛒 Frente al supermercado: comprar los huevos propios comidos en casa (camperos o talla M) menos su coste, de dos
+ * maneras: lo que costó producirlos (coste según consumo × esos huevos ÷ puestos) y todo el gallinero (coste − ingresos de
+ * huevos propios). bal: balance del periodo; bal.super viene de super_lib.php.
  */
 const DIAS_REVISAR_SUPER = 90;
-function htmlSuper(s, coste, puestos) {
+function htmlSuper(bal) {
+  const s = bal.super;
   if (!s) return '';
-  const producir = (h) => Math.round(coste * h / puestos);
-  const costo = producir(s.comidos.huevos);
+  const { comidos, regalados } = s;
+  const sinAmort = estado.superSinAmort && !!bal.amortizacion_cent;
+  const coste = bal.coste_cent - (sinAmort ? bal.amortizacion_cent : 0);
+  const ingresos = bal.ingresos_propios_cent;
+  const producir = (h) => Math.round(coste * h / bal.puestos);
+  const neto = coste - ingresos;
   const doc = (h) => `${(h / 12).toLocaleString('es-ES', { maximumFractionDigits: 1 })} doc.`;
   const dif = (c) => (c >= 0 ? `ahorro de <b class="positivo">${euros(c)}</b>` : `gasto de más de <b class="negativo">${euros(-c)}</b>`);
-  const tarjeta = (nombre, docena, k) => {
-    const a = s.comidos[k] - costo;
+  // costeDe(huevos): lo que se resta a comprar esos huevos.
+  const tarjeta = (nombre, docena, k, costeDe) => {
+    const a = comidos[k] - costeDe(comidos.huevos);
     return `<div class="tarjeta cifra"><div class="etq">${nombre} <span class="suave">${euros(docena)}/doc.</span></div>
           <div class="val ${a >= 0 ? 'positivo' : 'negativo'}">${euros(Math.abs(a))}</div>
-          <div class="det"><b>${a >= 0 ? 'Ahorrado' : 'Gastado de más'}</b> · comprarlos: ${euros(s.comidos[k])}</div>
-          ${s.regalados.huevos ? `<div class="det min-docenas">Contando los regalados (${doc(s.regalados.huevos)}): ${dif(s.comidos[k] + s.regalados[k] - producir(s.comidos.huevos + s.regalados.huevos))}</div>` : ''}</div>`;
+          <div class="det"><b>${a >= 0 ? 'Ahorrado' : 'Gastado de más'}</b> · comprarlos: ${euros(comidos[k])}</div>
+          ${regalados.huevos ? `<div class="det min-docenas">Contando los regalados (${doc(regalados.huevos)}): ${dif(comidos[k] + regalados[k] - costeDe(comidos.huevos + regalados.huevos))}</div>` : ''}</div>`;
   };
+  const tarjetas = (costeDe) => `<div class="cifras dos">
+        ${tarjeta('Camperos', s.camperos_docena_cent, 'camperos_cent', costeDe)}
+        ${tarjeta('Talla M', s.m_docena_cent, 'm_cent', costeDe)}
+      </div>`;
   return `
-      <h3 class="super-tit">🛒 Frente a comprarlos en el supermercado</h3>
-      ${!s.comidos.huevos ? '<p class="vacio">La familia no ha comido huevos propios en este periodo: no hay nada que comparar.</p>'
-        : !puestos ? '<p class="vacio">No hay puestas en este periodo: no se sabe cuánto costó producir los huevos comidos.</p>' : `
-      <p class="pequeno super-neto">Producir los <b>${s.comidos.huevos}</b> huevos propios que os habéis comido (${doc(s.comidos.huevos)}) costó <b>${euros(costo)}</b>, a ${euros(producir(12))} la docena.</p>
-      <div class="cifras dos">
-        ${tarjeta('Camperos', s.camperos_docena_cent, 'camperos_cent')}
-        ${tarjeta('Talla M', s.m_docena_cent, 'm_cent')}
-      </div>`}
-      ${diasEntre(s.revisado, hoy()) > DIAS_REVISAR_SUPER ? `<p class="pequeno">⚠️ El precio de supermercado se revisó el ${fmtFecha(s.revisado)}. Compruébalo en <a href="#ajustes">Ajustes</a> → Ventas.</p>` : ''}`;
+    <section class="tarjeta bloque frente-super">
+      <div class="balance-cab"><h2>🛒 Frente al supermercado</h2>
+        ${bal.amortizacion_cent || estado.superSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
+          <input type="checkbox" role="switch" data-super-sin-amort ${estado.superSinAmort ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Sin amortización</label>` : ''}</div>
+      ${!comidos.huevos ? '<p class="vacio">La familia no ha comido huevos propios en este periodo: no hay nada que comparar.</p>' : `
+      <p class="pequeno">Os habéis comido <b>${comidos.huevos}</b> huevos propios (${doc(comidos.huevos)}). ¿Y si los hubierais comprado?</p>
+      <h3 class="super-tit">Solo el coste de producción</h3>
+      ${bal.puestos ? `<p class="pequeno super-neto">Producir esos huevos costó <b>${euros(producir(comidos.huevos))}</b>, a ${euros(producir(12))} la docena. Las ventas no cuentan.</p>
+      ${tarjetas(producir)}` : '<p class="vacio">No hay puestas en este periodo: no se sabe cuánto costó producirlos.</p>'}
+      <h3 class="super-tit">Todo el gallinero: gastos y ventas</h3>
+      <p class="pequeno super-neto">${neto >= 0 ? `El gallinero costó <b>${euros(neto)}</b>` : `El gallinero dejó <b class="positivo">${euros(-neto)}</b>`} en el periodo: ${euros(coste)} de coste − ${euros(ingresos)} de ventas propias. Incluye el coste de los huevos vendidos, regalados y en stock.</p>
+      ${tarjetas(() => neto)}`}
+      ${diasEntre(s.revisado, hoy()) > DIAS_REVISAR_SUPER ? `<p class="pequeno">⚠️ El precio de supermercado se revisó el ${fmtFecha(s.revisado)}. Compruébalo en <a href="#ajustes">Ajustes</a> → Ventas.</p>` : ''}
+    </section>`;
 }
 
 async function vistaInformes(el) {
@@ -3717,7 +3734,6 @@ async function vistaInformes(el) {
           ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}
           ${costeSoloAuto !== null || costeConRec !== null ? `<div class="det min-docenas">${costeSoloAuto !== null ? `Solo autoconsumo: ${eurGratis(costeSoloAuto)} <span class="suave explica-det">(÷ ${dz1(so.autoconsumo.propios)} propias)</span>` : ''}${costeSoloAuto !== null && costeConRec !== null ? '<br>' : ''}${costeConRec !== null ? `Con los recibidos: ${eurGratis(costeConRec)} <span class="suave explica-det">((${euros(cb.coste_cent)} − ${euros(bal.ingresos_cent)}) ÷ ${dz1(nConRec)})</span>` : ''}</div>` : ''}</div>
       </div>
-      ${htmlSuper(bal.super, cb.coste_cent, bal.puestos)}
       <button type="button" class="btn btn-peq btn-explica" data-accion="coste-explica" aria-expanded="${estado.costeExplica}">${estado.costeExplica ? 'Ocultar explicaciones' : 'ℹ️ Ver explicaciones'}</button>
       <ul class="explica pequeno">
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(cb.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#almacen">Almacén</a>.</li>` : ''}
@@ -3725,9 +3741,9 @@ async function vistaInformes(el) {
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
         <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
         <li><b>Costes autoconsumo:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
-        <li>🛒 <b>Frente al supermercado:</b> lo que habría costado comprar los huevos <b>propios</b> que os habéis <b>comido</b>, al precio de supermercado de cada día, menos lo que costó <b>producirlos</b>: sus docenas × los costes de producción de arriba. Lo vendido no cuenta, ni sus ingresos ni su coste. Los regalados van aparte, porque seguramente no los habríais comprado. Los recibidos no entran. El precio se apunta en Ajustes → Ventas.</li>
       </ul>`}
     </section>
+${htmlSuper(bal)}
 
     <section class="tarjeta bloque">
       <h2>🍳 Autoconsumo</h2>
@@ -5150,6 +5166,11 @@ function instalarEventos() {
     if (ev.target.matches('[data-coste-sin-amort]')) {
       estado.costeSinAmort = ev.target.checked;
       localStorage.setItem('ponedero-coste-sin-amort', ev.target.checked ? '1' : '0');
+      return refrescar();
+    }
+    if (ev.target.matches('[data-super-sin-amort]')) {
+      estado.superSinAmort = ev.target.checked;
+      localStorage.setItem('ponedero-super-sin-amort', ev.target.checked ? '1' : '0');
       return refrescar();
     }
     if (ev.target.matches('[data-balance-sin-amort]')) {
