@@ -927,7 +927,7 @@ a.btn { text-decoration: none; }
 .caja-balance.almacen { min-width: 0; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 480px) { .tabla-almacen th { white-space: normal; } .tabla-almacen td:first-child { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 480px) { .caja-balance.almacen { padding-left: .6rem; padding-right: .6rem; } }
-.acum-propios { display: flex; justify-content: flex-end; margin: -.2rem 0 .5rem; }
+.acum-propios { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem 1.2rem; margin: -.2rem 0 .5rem; }
 
 /* Almacén → Inmovilizado: elementos con lo amortizado (barra) y lo pendiente */
 .tabla-inmov td:not(:first-child), .tabla-inmov th:not(:first-child) { text-align: right; }

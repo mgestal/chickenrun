@@ -61,6 +61,13 @@ Feature: Coste de los huevos propios por docena
       And la caja es 0,00 €
       And sin el interruptor son − 10,00 € y − 365,00 €
 
+    @F02-S10
+    Scenario: El acumulado del año sin amortización quita el inmovilizado del coste
+      Given un comedero que se amortiza a 1 € al día, comprado hoy, y un medicamento de 5 €
+      When el administrador activa «Sin amortización» en «Acumulado del año»
+      Then el coste acumulado hasta hoy es 5 €
+      And sin el interruptor es 6 €
+
   Rule: Los ingresos si se vendiera todo deben ser los huevos del año al precio medio de lo vendido ese año
 
     @F02-S7

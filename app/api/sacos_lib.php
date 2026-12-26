@@ -341,7 +341,7 @@ function costes_periodo(string $desde, string $hasta): array
             'inmovilizado_compras' => $suma('c.amortiza = 1'), 'amortizacion' => $c['amortizacion'], 'coste' => $c['coste']];
 }
 
-/** Coste según consumo acumulado desde $desde hasta cada día: [fecha => céntimos]. El último día coincide con costes_periodo(). */
+/** Coste según consumo acumulado desde $desde hasta cada día: [fecha => coste_segun_consumo()]. El último día coincide con costes_periodo(). */
 function coste_acumulado(string $desde, string $hasta): array
 {
     $st = db()->prepare('SELECT g.fecha, SUM(g.importe_cent) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
@@ -354,7 +354,7 @@ function coste_acumulado(string $desde, string $hasta): array
     $r = [];
     for ($d = $desde; $d <= $hasta; $d = date('Y-m-d', strtotime("$d +1 day"))) {
         $directos += $porDia[$d] ?? 0;
-        $r[$d] = coste_segun_consumo($directos, $lineas, $amort, $desde, $d)['coste'];
+        $r[$d] = coste_segun_consumo($directos, $lineas, $amort, $desde, $d);
     }
     return $r;
 }

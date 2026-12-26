@@ -184,6 +184,14 @@ test('F02-S9 Sin ventas no hay precio medio', function () {
     igual([0, 0, null, null], acumulado_hoy());
 });
 
+test('F02-S10 El acumulado sin amortización quita el inmovilizado', function () {
+    global $P;
+    comedero($P, HOY); gasto($P, HOY, 'Medicamentos', 500);
+    $d = bien(200, 'GET', 'informes.php?tipo=acumulado')['dias'];
+    $u = end($d);
+    igual([600, 500], [$u[3], $u[3] - $u[7]]);
+});
+
 // ---------------------------------------------------------------- F03 Arcade
 
 function partida(int $codigo, int $puntos, string $quien, string $juego = 'vuela'): array

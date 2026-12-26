@@ -7,13 +7,13 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir al hosting los ficheros de la v150 (api/stock_lib.php antes que api/informes.php) y los de la v149 y, si faltan, los de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
+- Subir al hosting los ficheros de la v151 (api/stock_lib.php y api/sacos_lib.php antes que api/informes.php) y los de la v149 y, si faltan, los de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
 - Dividir app.js por funcionalidad (ROADMAP, Siguiente 1). Antes, decidir módulos ES o scripts clásicos.
 
 LAST
 ----
-- Tests de las reglas de negocio: php tests/ejecutar.php (50 tests, 24 de 25 Escenarios; F02-S5 es solo de interfaz).
-- v150: Acumulado del año, línea «Si se vendiera todo» (F02-S7 a S9).
+- Tests de las reglas de negocio: php tests/ejecutar.php (51 tests, 25 de 26 Escenarios; F02-S5 es solo de interfaz).
+- v150 y v151: Acumulado del año, línea «Si se vendiera todo» e interruptor «Sin amortización» (F02-S7 a S10).
 - v149: Tirachinas, zorro fuera de la pantalla y botón para girar. Falta probar el giro en un Android real.
 
 BLOCK

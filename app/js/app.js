@@ -146,6 +146,7 @@ const estado = {
   climaTramo: 'anual',      // Puestas → temperatura y luz: tramo de las barras de relación ('anual' o 'periodo')
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
+  acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización
   costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
@@ -3136,7 +3137,7 @@ function htmlInmovilizado(d) {
       <ul class="explica pequeno">
         <li>El <b>inmovilizado</b> son las cosas que duran años: comederos, bebederos, el gallinero, el cierre… Cada una se <b>amortiza</b>: su precio se reparte a partes iguales entre los días de su vida útil, desde el día de la compra.</li>
         <li><b>Amortizado</b> es lo que ya ha contado como coste hasta hoy; <b>pendiente</b>, lo que falta (lo que vale ahora). Si algo se rompe o se retira antes, pulsa en él y pon «Dado de baja el»: lo pendiente cuenta ese día.</li>
-        <li>En <b>Informes</b>, el coste por docena y el balance según consumo cuentan la amortización (con el interruptor «Sin amortización» se ve sin ella); la caja cuenta la compra el día que se paga.</li>
+        <li>En <b>Informes</b>, el coste por docena, el balance según consumo y el acumulado del año cuentan la amortización (con el interruptor «Sin amortización» se ve sin ella); la caja cuenta la compra el día que se paga.</li>
         <li>Los años que se proponen al apuntar uno nuevo se cambian en Ajustes → Gallinero (ahora ${fmtAnios(cat.vida_anios)}).</li>
       </ul>
     </section>`;
@@ -3297,16 +3298,21 @@ async function htmlAcumulado() {
       <button class="btn btn-peq" data-accion="acum-anio" data-d="1" ${anio >= a.ultimo_anio ? 'disabled' : ''} aria-label="Año siguiente">›</button></div>`;
   // Solo huevos propios: los ingresos pasan a ser los de los huevos propios (los gastos son los mismos).
   const solo = estado.acumSoloPropios;
-  const dias = solo ? a.dias.map(([f, , g, c, p, , ip]) => [f, p, g, c, ip]) : a.dias.map(([f, i, g, c, , it]) => [f, i, g, c, it]);
+  // Sin amortización: el coste según consumo, sin la del inmovilizado (la caja ya no lo cuenta).
+  const sinAmort = estado.acumSinAmort && !!a.amortizacion_cent;
+  // [fecha, ingresos, gastos (caja), coste, si se vendiera todo, amortización] según los dos interruptores.
+  const dias = a.dias.map(([f, i, g, c, p, it, ip, am = 0]) => [f, solo ? p : i, g, sinAmort ? c - am : c, solo ? ip : it, am]);
   const hayRec = a.dias.some(([, i, , , p]) => i !== p);
   const interruptor = hayRec || solo ? `<label class="interruptor" title="Cuenta solo lo cobrado por los huevos de vuestras gallinas, sin lo de vender huevos recibidos">
       <input type="checkbox" role="switch" data-acum-propios ${solo ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Solo huevos propios</label>` : '';
+  const interruptorAmort = a.amortizacion_cent || estado.acumSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
+      <input type="checkbox" role="switch" data-acum-sin-amort ${estado.acumSinAmort ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Sin amortización</label>` : '';
   const ingTxt = solo ? 'Ingresos propios' : 'Ingresos';
   // Empieza el primer día con ingresos o gastos (el primer año no suele empezar el 1 de enero).
-  const i0 = dias.findIndex(([, i, g, c, x]) => i || g || c || x);
+  const i0 = dias.findIndex((d) => d.slice(1).some(Boolean));
   const D = i0 > 0 ? dias.slice(Math.max(0, i0 - 1)) : dias;
   const ult = D[D.length - 1];
-  const hay = D.length && (ult[1] || ult[2] || ult[3]);
+  const hay = D.length && (ult[1] || ult[2] || ult[3] || ult[5]);
   let cuerpo = '<p class="vacio">No hay ingresos ni gastos este año.</p>';
   if (hay) {
     const [, ing, gas, coste, ideal] = ult;
@@ -3381,15 +3387,16 @@ async function htmlAcumulado() {
         colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: a.inmovilizado_cent ? 'Gastos (caja, sin inmovilizado)' : 'Gastos (caja)' } : {}),
         ...(hayIdeal ? { serie4: 'Si se vendiera todo' } : {}),
       })}
-      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).${a.inmovilizado_cent
-        ? ` La línea de caja no incluye los <b>${euros(a.inmovilizado_cent)}</b> de inmovilizado comprados este año (gallinero, comederos…), que en el coste según consumo cuentan por su amortización: <b>${euros(a.amortizacion_cent)}</b> ${enCurso ? 'hasta hoy' : 'en el año'}.`
-        : a.amortizacion_cent ? ` El coste según consumo incluye ${euros(a.amortizacion_cent)} de amortización del inmovilizado.` : ''}</p>` : ''}`;
+      ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado && !sinAmort ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).${a.inmovilizado_cent
+        ? ` La línea de caja no incluye los <b>${euros(a.inmovilizado_cent)}</b> de inmovilizado comprados este año (gallinero, comederos…)${sinAmort ? '' : `, que en el coste según consumo cuentan por su amortización: <b>${euros(a.amortizacion_cent)}</b> ${enCurso ? 'hasta hoy' : 'en el año'}`}.`
+        : a.amortizacion_cent && !sinAmort ? ` El coste según consumo incluye ${euros(a.amortizacion_cent)} de amortización del inmovilizado.` : ''}</p>` : ''}`;
   }
   return `
     <section class="tarjeta bloque acumulado">
       <div class="cabecera-bloque"><h2>📈 Acumulado del año</h2>${nav}</div>
-      ${interruptor ? `<div class="acum-propios">${interruptor}</div>` : ''}
+      ${interruptor || interruptorAmort ? `<div class="acum-propios">${interruptor}${interruptorAmort}</div>` : ''}
       ${solo ? '<p class="pequeno suave">🥚 Solo huevos propios: los ingresos no incluyen lo cobrado por vender huevos recibidos. Los gastos son los mismos.</p>' : ''}
+      ${sinAmort ? `<p class="pequeno suave">🏗️ Sin la amortización del inmovilizado (${euros(a.amortizacion_cent)} ${a.dias.at(-1)[0] === hoy() ? 'hasta hoy' : 'en el año'}). Con ella, el coste sería ${euros(a.dias.at(-1)[3])}.</p>` : ''}
       ${cuerpo}
     </section>`;
 }
@@ -5076,6 +5083,13 @@ function instalarEventos() {
       estado.acumSoloPropios = ev.target.checked;
       localStorage.setItem('ponedero-acum-propios', ev.target.checked ? '1' : '0');
       repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSoloPropios = antes; }).catch((e) => aviso(e.message, true));
+      return;
+    }
+    if (ev.target.matches('[data-acum-sin-amort]')) {
+      const antes = estado.acumSinAmort;
+      estado.acumSinAmort = ev.target.checked;
+      localStorage.setItem('ponedero-acum-sin-amort', ev.target.checked ? '1' : '0');
+      repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSinAmort = antes; }).catch((e) => aviso(e.message, true));
       return;
     }
     if (ev.target.matches('[data-coste-sin-amort]')) {

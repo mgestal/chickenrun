@@ -470,8 +470,9 @@ switch ($_GET['tipo'] ?? '') {
             $aIng += $ing[$d] ?? 0;
             $aProp += $ingProp[$d] ?? 0;
             $aGas += $gas[$d] ?? 0;
-            // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios, si se vendiera todo, ídem solo propios]
-            $dias[] = [$d, $aIng, $aGas, $c, (int) round($aProp), $aIdeal['todos'], $aIdeal['propios']];
+            // [fecha, ingresos, gastos (caja, sin inmovilizado), coste según consumo, ingresos propios,
+            //  si se vendiera todo, ídem solo propios, amortización (incluida en el coste)]
+            $dias[] = [$d, $aIng, $aGas, $c['coste'], (int) round($aProp), $aIdeal['todos'], $aIdeal['propios'], $c['amortizacion']];
         }
         $hayInmov = (bool) amortizables();
         responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,

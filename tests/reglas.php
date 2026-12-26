@@ -146,7 +146,7 @@ test('Coste: el acumulado de cada día es el del balance hasta ese día', functi
     }
     $a = coste_acumulado('2023-01-01', '2023-12-31');
     igual(365, count($a));
-    foreach ($a as $dia => $c) igual(costes_periodo('2023-01-01', $dia)['coste'], $c, $dia);
+    foreach ($a as $dia => $c) igual(array_intersect_key(costes_periodo('2023-01-01', $dia), ['coste' => 1, 'amortizacion' => 1]), ['amortizacion' => $c['amortizacion'], 'coste' => $c['coste']], $dia);
 });
 test('Coste: el cierre de mes del diario usa el mismo coste', function () {
     puestas(db(), '2023-01-15', 12);

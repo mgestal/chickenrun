@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v151 - 2026-12-26
+
+### Añadido
+
+- Informes → Acumulado del año: interruptor «Sin amortización», que quita del coste la del inmovilizado (gallinero, comederos…). Cambian la línea del coste, el balance y los puntos de equilibrio. La app recuerda la elección.
+
 ## v150 - 2026-12-26
 
 ### Añadido
