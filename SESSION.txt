@@ -7,12 +7,12 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v161 (incluye la v160) al hosting: api/gallinas_lib.php, api/diario_lib.php, api/juego_lib.php, api/gallinas.php y api/informes.php; js/nucleo/, js/comun/ y js/pantallas/; css/styles.css, index.html, js/app.js y sw.js.
+- Probar la v161 en un móvil real: gráficas de Puestas, récords y participantes del podio.
 
 LAST
 ----
-- v161: récords de puesta y todos los participantes en el podio y en el resumen del mes. v160: hitos en las gráficas de Puestas y gráfica de huevos por gallina y día. Probadas con tests y en Chromium a 400 y 1100 px con datos ficticios. Falta un móvil real.
-- v159 (con la v158): tareas del gallinero, revisión de stock y aviso de pienso. En main y en el hosting (26 dic 2026).
+- v161 (con la v160): hitos en las gráficas de Puestas, huevos por gallina y día, récords y todos los participantes. En main y subida al hosting por el propietario (26 dic 2026).
+- v159 (con la v158): tareas del gallinero, revisión de stock y aviso de pienso. En main y en el hosting.
 - v149: falta probar el giro de Tirachinas en un Android real.
 
 BLOCK
