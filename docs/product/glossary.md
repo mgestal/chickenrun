@@ -64,8 +64,8 @@ Coste según consumo ÷ docenas propias puestas en el periodo.
 Ejemplo: «Costes producción: 1,85 €/docena».
 
 ### Ahorro frente al supermercado
-Precio de supermercado de los huevos propios comidos en casa − (coste según consumo − ingresos de huevos propios).
-Ejemplo: «Comprar 10 docenas: 33,50 €; el gallinero costó 21,50 €; ahorro, 12 €».
+Precio de supermercado de los huevos propios comidos en casa − lo que costó producirlos (sus docenas × coste por docena). Las ventas no cuentan.
+Ejemplo: «Comprar 10 docenas: 33,50 €; producirlas costó 18,50 €; ahorro, 15 €».
 
 ### Si se vendiera todo
 Huevos que entran en el año × precio medio de lo vendido ese año, sin regalos. Es un máximo teórico, no un objetivo.

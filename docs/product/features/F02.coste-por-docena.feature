@@ -91,17 +91,17 @@ Feature: Coste de los huevos propios por docena
       When el administrador abre «Acumulado del año»
       Then la línea «Si se vendiera todo» no se muestra
 
-  Rule: El ahorro frente al supermercado debe ser lo que costaría comprar los huevos propios comidos en casa menos lo que costó el gallinero
+  Rule: El ahorro frente al supermercado debe ser lo que costaría comprar los huevos propios comidos en casa menos lo que costó producirlos
 
     @F02-S11
     Scenario: Ahorro con los camperos y con la talla M
       Given los camperos cuestan 3,00 € por docena y la talla M el 80 %
+      And las gallinas ponen 60 huevos y el coste según consumo es 5 €
       And la familia come 24 huevos propios, regala 12 y vende 12 por 4 €
-      And el coste según consumo es 5 €
       When el administrador abre Informes del periodo
-      Then el gallinero costó 1 €
-      And el ahorro es 5,00 € frente a los camperos y 3,80 € frente a la talla M
-      And contando también los regalados, 8,00 € y 6,20 €
+      Then producir los huevos comidos costó 2 €, sin contar lo ingresado por las ventas
+      And el ahorro es 4,00 € frente a los camperos y 2,80 € frente a la talla M
+      And contando también los regalados, 6,00 € y 4,20 €
 
     @F02-S12
     Scenario: Los huevos recibidos no cuentan como ahorro

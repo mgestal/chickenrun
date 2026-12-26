@@ -7,12 +7,13 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir al hosting los ficheros de la v152 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v149 y, si faltan, los de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
+- Subir al hosting los ficheros de la v153 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v149 y, si faltan, los de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
 - Dividir app.js por funcionalidad (ROADMAP, Siguiente 1). Antes, decidir módulos ES o scripts clásicos.
 
 LAST
 ----
 - Tests de las reglas de negocio: php tests/ejecutar.php (56 tests, 28 de 29 Escenarios; F02-S5 es solo de interfaz).
+- v153: el ahorro frente al supermercado compara con lo que costó producir los huevos comidos (sin ventas). Solo cambia la interfaz.
 - v150 a v152: Acumulado del año (línea «Si se vendiera todo» y «Sin amortización») y ahorro frente al supermercado (super_lib.php; precio en Ajustes → Ventas). Reglas F02-S7 a S13.
 - v149: Tirachinas, zorro fuera de la pantalla y botón para girar. Falta probar el giro en un Android real.
 

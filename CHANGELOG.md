@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v153 - 2026-12-26
+
+### Cambiado
+
+- Informes → Coste huevos propios por docena: «🛒 Frente a comprarlos en el supermercado» compara lo que costó producir los huevos que os habéis comido con lo que habría costado comprarlos. Ya no cuentan las ventas ni el coste de los huevos vendidos, regalados o en stock.
+
 ## v152 - 2026-12-26
 
 ### Añadido
