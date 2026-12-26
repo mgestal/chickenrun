@@ -10,7 +10,7 @@
 ### 1. La familia se fía de los datos del día a día
 
 - **Medida:** el stock de la app coincide con los huevos de casa en la revisión mensual, y todas las recogidas tienen autor.
-- **Funciones:** recogidas, salidas y stock apuntados al momento, con copias diarias y copia externa.
+- **Funciones:** recogidas, salidas y stock apuntados al momento, revisión de stock, con copias diarias y copia externa.
 
 ### 2. Quien retoma el proyecto puede seguir sin preguntas
 

@@ -105,6 +105,18 @@ test('Sacos: no se abren dos de la misma categoría el mismo día ni en el futur
     igual([409, 0, 0, 400], [$codigo(D(-5), 'Pienso'), $codigo(D(-5), 'Saneamiento'), $codigo(D(-4), 'Pienso'), $codigo(D(1), 'Pienso')]);
 });
 
+test('Tareas: dos meses después, sin pasarse de fin de mes', function () {
+    igual(['2027-02-28', '2026-03-15', '2026-03-02'], [tarea_proxima('2026-12-31', 2, 'meses'), tarea_proxima('2026-01-15', 2, 'meses'), tarea_proxima('2026-02-28', 2, 'dias')]);
+});
+test('Sacos: sin terminados, la previsión usa la duración de la categoría', function () {
+    igual(null, prevision_pienso());
+    db()->exec('UPDATE categorias SET saco_dias = 30');
+    gasto(db(), D(0), 'Pienso', 1000);
+    igual([30, 1, null], [prevision_pienso()['dias'], prevision_pienso()['sin_abrir'], prevision_pienso()['fin_previsto']]);
+    gasto(db(), D(-40), 'Pienso', 1000, ['apertura' => D(-40)]);   // ya dura más de los 30 previstos
+    igual([30, true], [prevision_pienso()['dias'], prevision_pienso()['pasado']]);
+});
+
 /** Lo consumido de los sacos en un periodo, tal como lo ve el balance. */
 function coste_repartido_test(string $desde, string $hasta): int
 {

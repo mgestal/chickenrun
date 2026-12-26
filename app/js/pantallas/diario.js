@@ -27,7 +27,7 @@ export async function vistaDiario(el) {
   const vacias = Math.max(3, 16 - lineas.length);
   el.innerHTML = `
     <div class="cabecera-bloque">
-      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren, los huevos descartados y el cierre de cada mes se apuntan solos.</p>
+      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren, los huevos descartados, las limpiezas (desde Inicio) y el cierre de cada mes se apuntan solos.</p>
       <button class="btn btn-primario" data-accion="nueva-nota">+ Anotar</button>
     </div>
     <article class="libreta">

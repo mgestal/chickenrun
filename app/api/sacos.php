@@ -2,7 +2,7 @@
 // Sacos (solo administradores): gastos que se reparten según se consumen (Pienso, Saneamiento…; ver sacos_lib.php).
 // GET → {hoy, lineas: [{categoria_id, categoria, saco_dias, sacos: [...], reserva: [...], media | null}]}
 //   sacos: abiertos alguna vez, del más reciente al más antiguo, con huevos puestos mientras duraron
-//   y coste por docena (el que está en uso, con lo repartido hasta hoy).
+//   y coste por docena (el que está en uso, con lo repartido hasta hoy). prevision: prevision_sacos().
 // POST {id, apertura?} → abre un saco de la reserva (apertura = hoy por defecto).
 // PUT {categoria_id, saco_dias} → duración prevista mientras la categoría no tenga ningún saco terminado.
 // La respuesta del GET lleva también inmovilizado (pantalla Almacén): {categorias: [{id, nombre, vida_anios}],
@@ -41,6 +41,7 @@ function linea(array $c): array
         'pienso' => strcasecmp($c['nombre'], CATEGORIA_PIENSO) === 0,
         'sacos' => array_reverse($sacos),
         'reserva' => $st->fetchAll(),
+        'prevision' => prevision_sacos($c),
         'media' => $terminados ? [
             'sacos' => $terminados,
             'dias' => round($dias / $terminados, 1),

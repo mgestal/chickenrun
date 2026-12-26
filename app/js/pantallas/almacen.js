@@ -54,7 +54,8 @@ export async function vistaAlmacen(el) {
         ${cifra('Se acabará', quedan < 0 ? '¿Ya?' : fmtFechaCorta(uso.fin_previsto), quedan < 0 ? `se esperaba hacia el ${fmtFechaCorta(uso.fin_previsto)}` : quedan === 0 ? 'hoy, según lo previsto' : `en ${fmtDias(quedan)} (unos ${fmtDias(uso.dias_previstos)} en total)`)}
       </div>
       ${kgDoc(uso) !== null ? `<p class="pequeno">🌾 Hasta hoy, unos <b>${kgTxt(kgDoc(uso))}</b> de ${catMin} por docena (${kgTxt(kgUsados(uso), 1)} estimados para ${docenas(uso.huevos)}). Ver el índice de conversión en <a href="#informes">Informes</a>.</p>` : ''}
-      ${quedan !== null && quedan <= 3 ? `<p class="nota-saco">⚠️ ${quedan < 0 ? 'Ya dura más de lo previsto. Cuando se acabe, abrid el siguiente para que el reparto sea exacto.' : 'Queda poco: toca tener otro a mano.'}</p>` : ''}
+      ${quedan !== null && quedan <= 3 ? `<p class="nota-saco">⚠️ ${quedan < 0 ? 'Ya dura más de lo previsto. Cuando se acabe, abrid el siguiente para que el reparto sea exacto.' : L.reserva.length ? 'Queda poco: pronto habrá que abrir el siguiente.' : 'Queda poco: toca tener otro a mano.'}</p>` : ''}
+      ${L.reserva.length ? `<p class="pequeno">🛒 Con lo que hay sin abrir queda ${catMin} para unos <b>${fmtDias(L.prevision.dias)}</b>, hasta el ${fmtFechaCorta(L.prevision.hasta)}.</p>` : ''}
       <p class="pequeno suave">${uso.fuente === 'historial'
         ? 'La previsión supone que se gasta al mismo ritmo que los anteriores de esta categoría (días por euro).'
         : `Todavía no hay ninguno terminado, así que se supone que dura ${fmtDias(L.saco_dias)} (se cambia en Ajustes → Gallinero).`}</p>`

@@ -28,6 +28,7 @@ switch (metodo()) {
         if ($desde > $hasta) error_json("'desde' es posterior a 'hasta'");
         $primera = db()->query("SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM diario UNION ALL SELECT MIN(fecha) FROM gallinas
                                 UNION ALL SELECT MIN(apertura) FROM gastos WHERE categoria_id IN (SELECT id FROM categorias WHERE sacos = 1)
+                                UNION ALL SELECT MIN(fecha) FROM tareas_hechas WHERE tarea = 'limpieza'
                                 UNION ALL SELECT MIN(fecha) FROM ventas WHERE comprador_id IN (SELECT id FROM compradores WHERE descarte = 1))")
             ->fetchColumn();
         responder(['entradas' => diario_entradas($desde, $hasta), 'primera' => $primera ?: null]);

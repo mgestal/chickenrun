@@ -8,6 +8,7 @@ require __DIR__ . '/sacos_lib.php';
 require __DIR__ . '/stock_lib.php';
 require __DIR__ . '/diario_lib.php';
 require __DIR__ . '/super_lib.php';
+require_once __DIR__ . '/revision_lib.php';
 require_once __DIR__ . '/prevision_lib.php';   // prevision_semana(); incluye gallinas_lib.php
 $yo = requerir_sesion();
 // resumen, stock, calendario y clima (huevos) son para todos; el resto (dinero) solo para administradores.
@@ -74,6 +75,8 @@ switch ($_GET['tipo'] ?? '') {
             'ventas_mes'    => $ventasMes,     // null si no es administrador
             'reservados'    => reservados(),   // huevos de los encargos pendientes (solo totales)
             'prevision_semana' => prevision_semana(),
+            'tareas'        => tareas_estado(),
+            'pienso'        => $yo['admin'] ? prevision_pienso() : null,
             'ubicacion'     => ubicacion(),    // para el aviso de calor de Inicio (previsión de Open-Meteo)
         ]);
 
@@ -89,7 +92,8 @@ switch ($_GET['tipo'] ?? '') {
         $lotes = stock_lotes();   // [{fecha, huevos, origen}]
         $por = ['propios' => 0, 'recibidos' => 0];
         foreach ($lotes as $l) $por[$l['origen']] += $l['huevos'];
-        responder(['stock' => stock_total(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'reservados' => reservados(), 'fecha' => date('Y-m-d')]);
+        responder(['stock' => stock_total(), 'lotes' => $lotes, 'por_origen' => $por, 'viejos' => stock_viejos($lotes), 'reservados' => reservados(), 'fecha' => date('Y-m-d'),
+                   'revision' => $yo['admin'] ? ultima_revision() : null]);
 
     case 'calendario':
         [$desde, $hasta] = rango();
@@ -524,6 +528,9 @@ switch ($_GET['tipo'] ?? '') {
         }
         foreach ($q("SELECT t.fecha, t.texto, u.nombre AS autor FROM diario t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
             $filas[] = [$r['fecha'], 'Nota del diario', '', '', '', '', $r['texto'], $r['autor']];
+        }
+        foreach ($q("SELECT t.fecha, t.nota, u.nombre AS autor FROM tareas_hechas t $autor WHERE t.tarea = 'limpieza' AND t.fecha BETWEEN ? AND ? ORDER BY t.fecha") as $r) {
+            $filas[] = [$r['fecha'], 'Limpieza del gallinero', '', '', '', '', $r['nota'], $r['autor']];
         }
         usort($filas, fn($a, $b) => $a[0] <=> $b[0]);   // estable: dentro del día, en el orden de arriba
         $csv = fopen('php://temp', 'w+');

@@ -10,7 +10,8 @@ require __DIR__ . '/comun.php';
 $yo = requerir_admin();
 
 /** Tablas con usuario_id: si tiene algo en alguna, no se puede borrar. */
-const TABLAS_AUTOR = ['puestas', 'ventas', 'entradas', 'gastos', 'predicciones', 'predicciones_semana', 'pedidos', 'arcade_partidas'];
+const TABLAS_AUTOR = ['puestas', 'ventas', 'entradas', 'gastos', 'predicciones', 'predicciones_semana', 'pedidos', 'arcade_partidas',
+                      'tareas_hechas', 'revisiones'];
 
 function listar(): array
 {

@@ -777,6 +777,15 @@ dialog.stock-graf:not([open]) { display: none; }
 .dia.estres-calor::before { content: '🥵'; position: absolute; top: 1px; left: 2px; font-size: .62rem; line-height: 1; }
 .cal.semana .dia.estres-calor::before { font-size: .85rem; top: 3px; left: 4px; }
 /* Inicio: aviso de calor de hoy o mañana */
+.aviso-pienso { border-left: 4px solid var(--c-gasto); }
+.tareas.tocan { border-left: 4px solid var(--amarillo); }
+.aviso-pienso h2, .tareas h2 { font-size: 1rem; margin: 0 0 .3rem; }
+.aviso-pienso p { margin: .2rem 0 .5rem; }
+.tareas .fila { gap: .7rem; }
+.tareas .fila .btn { flex-shrink: 0; }
+.tareas .fila .sub { display: block; }
+.tareas summary { cursor: pointer; color: var(--tinta-suave); font-size: .9rem; }
+.tareas .lista + details { margin-top: .4rem; }
 .aviso-calor { border-left: 4px solid #D9480F; }
 .aviso-calor h2 { font-size: 1rem; margin: 0 0 .3rem; }
 .aviso-calor p { margin: .2rem 0; }
@@ -802,7 +811,7 @@ dialog.stock-graf:not([open]) { display: none; }
 .libreta-hoja .lin.pulsable:hover, .libreta-hoja .lin.pulsable:focus-visible { background: rgba(245, 192, 74, .14); outline: none; }
 .l-fecha { padding: 0 .55rem 0 .4rem; text-align: right; font-size: .8rem; font-weight: 700; color: #B0413E; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .l-texto { padding: 0 .8rem 0 .7rem; color: #1F3A68; overflow-wrap: anywhere; }
-.lin.gallinas .l-texto, .lin.saco .l-texto { color: #4E5D73; font-style: italic; }
+.lin.gallinas .l-texto, .lin.saco .l-texto, .lin.limpieza .l-texto { color: #4E5D73; font-style: italic; }
 .lin.mes .l-texto { color: #1F3A68; font-weight: 600; }
 .lin.mes.sigue .l-texto { font-weight: 400; padding-left: 1.4rem; }
 .l-autor { font-size: .8rem; font-style: normal; }

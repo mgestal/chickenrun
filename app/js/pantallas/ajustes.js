@@ -39,7 +39,7 @@ export async function dialogoComprador(c = null) {
 // guardar algo, se vuelve a pintar abierta (refrescar() la abre y conserva su scroll).
 const SECCIONES_AJUSTES = {
   perfil: { emoji: '👤', titulo: 'Perfil', desc: 'Avatar, contraseña, listas y sesión', html: ventanaPerfil },
-  gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos y ubicación', html: ventanaGallinero, admin: true },
+  gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos, tareas y ubicación', html: ventanaGallinero, admin: true },
   juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Apuestas, huevo de oro y Arcade', html: ventanaJuego, admin: true },
   ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, supermercado, compradores y encargos', html: ventanaVentas, admin: true },
   admin: { emoji: '🛠️', titulo: 'Administración', desc: 'Usuarios: altas, contraseñas, roles y bajas', html: ventanaAdmin, admin: true },
@@ -376,6 +376,17 @@ async function ventanaGallinero() {
     </section>` : ''}
 
     <section class="seccion-ventana">
+      <h3>🔔 Tareas: cada cuánto</h3>
+      <form class="rejilla" data-form="tareas">
+        <label>🧹 Limpiar el gallinero (meses) <input type="number" name="limpieza" min="0" max="24" step="1" required value="${esc(a.tarea_limpieza_meses)}"></label>
+        <label>💧 Revisar el agua (días) <input type="number" name="agua" min="0" max="365" step="1" required value="${esc(a.tarea_agua_dias)}"></label>
+        <label>🌽 Revisar la comida (días) <input type="number" name="comida" min="0" max="365" step="1" required value="${esc(a.tarea_comida_dias)}"></label>
+        <p class="pequeno suave">Inicio avisa a toda la familia cuando toca. Con 0 no hay recordatorio. Las limpiezas quedan en el diario.</p>
+        <div class="botonera"><button class="btn btn-primario" type="submit">Guardar</button></div>
+      </form>
+    </section>
+
+    <section class="seccion-ventana">
       <h3>Ubicación del gallinero</h3>
       <form class="rejilla" data-form="ubicacion">
         <label>Latitud <input name="lat" inputmode="decimal" value="${esc(a.lat)}" placeholder="40,4168"></label>
@@ -461,6 +472,12 @@ export async function enviarAjustes(form) {
   } else if (tipo === 'sacos') {
     await api('sacos.php', { method: 'PUT', body: { categoria_id: Number(form.dataset.id), saco_dias: Number(form.dias.value) } });
     aviso('Duración prevista guardada');
+  } else if (tipo === 'tareas') {
+    if (!form.reportValidity()) return;
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: {
+      tarea_limpieza_meses: Number(form.limpieza.value), tarea_agua_dias: Number(form.agua.value), tarea_comida_dias: Number(form.comida.value),
+    } });
+    aviso('Tareas guardadas');
   } else if (tipo === 'vida') {
     await api('categorias.php', { method: 'PUT', body: { id: Number(form.dataset.id), vida_anios: Number(form.vida.value) } });
     aviso('Vida útil guardada');

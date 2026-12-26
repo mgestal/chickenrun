@@ -42,12 +42,16 @@ const AJUSTES_DEFECTO = [
     'bot_activo'        => '1',      // la gallina-bot también apuesta (juego_lib.php, bot_prediccion)
     'bot_nombre'        => 'Gallinator',
     'arcade_velocidad'  => '100',    // velocidad de los juegos de Arcade en % (50-200)
+    // Tareas del gallinero (tareas_lib.php): cada cuánto tocan (0 = sin recordatorio)
+    'tarea_limpieza_meses' => '2',
+    'tarea_agua_dias'      => '2',
+    'tarea_comida_dias'    => '5',
 ];
 
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 15;
+const ESQUEMA_VERSION = 16;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -59,6 +63,7 @@ const GALLINAS_INICIALES = 7;
 // descarte = 1, que no sale en las listas de compradores; no cuentan como venta, regalo ni consumo.
 const MOTIVOS_DESCARTE = ['pasado' => 'Pasado', 'roto' => 'Roto', 'sucio' => 'Sucio', 'animales' => 'Para los animales', 'otro' => 'Otro'];
 const COMPRADOR_DESCARTE = 'Descartes';
+const NOTA_REVISION = 'Revisión de stock';                // nota (u origen) de los movimientos que crea una revisión (revision_lib.php)
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)
 const CATEGORIA_INMOVILIZADO = 'Inmovilizado';          // se amortiza: comederos, gallinero, cierre… (sacos_lib.php)
 const VIDA_ANIOS_DEFECTO = 5;                             // vida útil por defecto de la categoría Inmovilizado
@@ -242,6 +247,27 @@ function crear_esquema(PDO $pdo): void
             creado     TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_diario_fecha ON diario(fecha);
+        -- v16: tareas periódicas hechas (tarea: clave de TAREAS, tareas_lib.php). Una vez por tarea y día.
+        CREATE TABLE IF NOT EXISTS tareas_hechas (
+            id         INTEGER PRIMARY KEY,
+            tarea      TEXT NOT NULL,
+            fecha      TEXT NOT NULL,
+            nota       TEXT NOT NULL DEFAULT '',
+            usuario_id INTEGER REFERENCES usuarios(id),
+            creado     TEXT NOT NULL DEFAULT '',
+            UNIQUE (tarea, fecha)
+        );
+        -- v16: revisiones de stock: lo que decía la app y lo contado, por origen (revision_lib.php).
+        CREATE TABLE IF NOT EXISTS revisiones (
+            id            INTEGER PRIMARY KEY,
+            fecha         TEXT NOT NULL,
+            propios_app   INTEGER NOT NULL,
+            recibidos_app INTEGER NOT NULL,
+            propios       INTEGER NOT NULL,
+            recibidos     INTEGER NOT NULL,
+            usuario_id    INTEGER REFERENCES usuarios(id),
+            creado        TEXT NOT NULL DEFAULT ''
+        );
     SQL);
 
     // Migración: compradores.autoconsumo (huevos que comemos nosotros). Al crear la columna se

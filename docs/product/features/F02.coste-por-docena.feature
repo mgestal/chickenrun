@@ -126,3 +126,17 @@ Feature: Coste de los huevos propios por docena
       And la familia comió 12 huevos ayer y come 12 hoy
       When el administrador abre Informes de los dos días
       Then comprarlos habría costado 7,00 €
+
+  Rule: El aviso de pienso debe contar lo que queda del saco abierto y los sacos sin abrir, al ritmo de los terminados
+
+    @F02-S15
+    Scenario: Queda poco pienso y no hay reserva
+      Given el saco de pienso abierto se acabará dentro de 6 días
+      When el administrador abre Inicio
+      Then la app avisa de que queda pienso para unos 6 días
+
+    @F02-S16
+    Scenario: Con un saco sin abrir no hay aviso
+      Given el saco de pienso abierto se acabará dentro de 6 días y hay otro igual sin abrir de 10 días
+      When el administrador abre Inicio
+      Then queda pienso para unos 16 días y la app no avisa

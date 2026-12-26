@@ -8,6 +8,7 @@ import { dialogoGallinas } from './gallinas.js';
 import { dialogoGasto } from './gastos.js';
 import { abrirResumen } from './resumen.js';
 import { dialogoVenta } from './salidas.js';
+import { dialogoLimpieza } from './tareas.js';
 
 /** Abre lo que hay detrás de una entrada: la nota, el movimiento de gallinas o el gasto del saco. */
 export function abrirEntradaDiario(e) {
@@ -15,6 +16,7 @@ export function abrirEntradaDiario(e) {
   if (e.tipo === 'nota') return dialogoNota(e);
   if (e.tipo === 'gallinas') return dialogoGallinas(e.mov);
   if (e.tipo === 'descarte') return dialogoVenta(e.venta);
+  if (e.tipo === 'limpieza') return dialogoLimpieza(e.limpieza);
   if (e.tipo === 'mes') return abrirResumen(e.mes);
   return dialogoGasto(e.gasto);
 }
@@ -28,7 +30,7 @@ export async function dialogoNota(n = null, fecha = null, dia = false) {
       ${extra?.html ?? ''}
       ${campoFecha(n ? n.fecha : fecha ?? hoy(), dia)}
       <label>Nota <input name="texto" maxlength="300" required value="${esc(n?.texto ?? '')}" autocomplete="off"
-        placeholder="p. ej. Limpieza del ponedero, una gallina clueca…"></label>
+        placeholder="p. ej. Una gallina clueca, empieza la muda…"></label>
       ${n?.autor ? `<p class="pequeno suave">Apuntada por ${esc(n.autor_emoji)} ${esc(n.autor)}.</p>` : ''}`,
     alAbrir(form, dlg) {
       extra?.alAbrir(form, dlg);

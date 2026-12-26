@@ -31,7 +31,7 @@ function entrada(int $id): array
 switch (metodo()) {
     case 'GET':
         if (($_GET['accion'] ?? '') === 'origenes') {
-            responder(db()->query("SELECT DISTINCT origen FROM entradas WHERE origen <> '' ORDER BY origen COLLATE NOCASE")
+            responder(db()->query("SELECT DISTINCT origen FROM entradas WHERE origen NOT IN ('', '" . NOTA_REVISION . "') ORDER BY origen COLLATE NOCASE")
                 ->fetchAll(PDO::FETCH_COLUMN));
         }
         $where = [];

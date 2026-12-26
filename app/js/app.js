@@ -18,6 +18,7 @@ import { dialogoPuesta } from './comun/recogidas.js';
 import { abrirResumen } from './comun/resumen.js';
 import { dialogoAutoconsumo, dialogoVenta } from './comun/salidas.js';
 import { abrirStock } from './comun/stock.js';
+import { deshacerTarea, marcarTarea } from './comun/tareas.js';
 import { dialogoComprador, dialogoUsuario, enviarAjustes, trasRestaurar, vistaAjustes } from './pantallas/ajustes.js';
 import { vistaAlmacen } from './pantallas/almacen.js';
 import { vistaCalendario } from './pantallas/calendario.js';
@@ -152,6 +153,8 @@ async function accion(btn) {
         }, () => { btn.disabled = false; aviso('No se pudo obtener la ubicación', true); }, { enableHighAccuracy: false, timeout: 15000 });
         return;
       }
+      case 'tarea-hecha': return await marcarTarea(btn.dataset.tarea);
+      case 'tarea-deshacer': return await deshacerTarea(id);
       case 'recargar': return refrescar();
       case 'acum-anio': {
         const d = Number(btn.dataset.d);

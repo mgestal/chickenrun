@@ -6,6 +6,20 @@
 
 - Nada todavía.
 
+## v159 - 2026-12-26
+
+### Cambiado
+
+- Inicio: las tareas del gallinero y el aviso de comprar pienso pasan al final, debajo del ranking.
+
+## v158 - 2026-12-26
+
+### Añadido
+
+- Inicio: tareas del gallinero. Avisa a toda la familia cuando toca limpiar el gallinero (cada 2 meses), revisar el agua (cada 2 días) y revisar la comida (cada 5 días). Se marcan con «✓ Hecho». Las limpiezas quedan en el diario. La periodicidad se cambia en Ajustes → Gallinero.
+- Stock: «🔎 Revisar stock», para administradores. Se cuentan los huevos de casa y, si no cuadran, la app apunta la diferencia.
+- Inicio: aviso «🌾 Toca comprar pienso», para administradores, cuando queda pienso para 7 días o menos. Almacén cuenta también los sacos sin abrir en la previsión.
+
 ## v157 - 2026-12-26
 
 ### Cambiado

@@ -11,6 +11,7 @@
 declare(strict_types=1);
 
 const SQL_GASTO_DIRECTO = 'c.sacos = 0 AND c.amortiza = 0';   // cuenta entero el día de la compra (c: categorias)
+const SACOS_AVISO_DIAS = 7;   // con lo que queda para estos días o menos, toca comprar (prevision_sacos)
 
 /** Días de $a a $b ($b − $a). */
 function dias_entre(string $a, string $b): int
@@ -83,6 +84,41 @@ function sacos_linea(int $categoria, int $diasDefecto): array
         unset($s);
     }
     return $sacos;
+}
+
+/**
+ * Para cuánto queda de una categoría de sacos (id y saco_dias en $c): lo que falta del saco abierto (fin_previsto) más los
+ * sacos sin abrir, al ritmo de los terminados (días por euro) o, si no hay, con la duración prevista de la categoría.
+ * → {categoria_id, dias (después de hoy), hasta (último día con existencias), sin_abrir, pasado (el abierto ya dura más de lo
+ *    previsto), fin_previsto (del abierto o null), avisar}, o null si no hay ningún saco.
+ */
+function prevision_sacos(array $c): ?array
+{
+    $hoy = date('Y-m-d');
+    $sacos = sacos_linea((int) $c['id'], (int) $c['saco_dias']);
+    $uso = $sacos ? $sacos[count($sacos) - 1] : null;
+    $st = db()->prepare('SELECT importe_cent FROM gastos WHERE categoria_id = ? AND apertura IS NULL');
+    $st->execute([$c['id']]);
+    $reserva = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    if (!$uso && !$reserva) return null;
+    $terminados = array_filter($sacos, fn($s) => !$s['en_uso']);
+    $dias = array_sum(array_column($terminados, 'dias'));
+    $cent = array_sum(array_column($terminados, 'importe_cent'));
+    $quedan = $uso ? dias_entre($hoy, $uso['fin_previsto']) : 0;
+    $total = max(0, $quedan);
+    foreach ($reserva as $importe) {
+        $total += !$dias ? (int) $c['saco_dias'] : ($cent ? (int) round($importe * $dias / $cent) : (int) round($dias / count($terminados)));
+    }
+    return ['categoria_id' => (int) $c['id'], 'dias' => $total, 'hasta' => date('Y-m-d', strtotime("$hoy +$total days")),
+            'sin_abrir' => count($reserva), 'pasado' => $quedan < 0, 'fin_previsto' => $uso['fin_previsto'] ?? null,
+            'avisar' => $total <= SACOS_AVISO_DIAS];
+}
+
+/** prevision_sacos() de la categoría del pienso, para el aviso de Inicio. */
+function prevision_pienso(): ?array
+{
+    foreach (categorias_sacos() as $c) if (strcasecmp($c['nombre'], CATEGORIA_PIENSO) === 0) return prevision_sacos($c);
+    return null;
 }
 
 /** Parte del precio de unos sacos que corresponde a los días de [desde, hasta] (sin pasar de hoy), en céntimos. */

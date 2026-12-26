@@ -4,12 +4,14 @@
 //   - altas y bajas de gallinas (tabla gallinas);
 //   - apertura de sacos de las categorías que se reparten (gastos.apertura): pienso, saneamiento…
 //   - descartes de huevos (ventas al comprador interno de descartes);
+//   - limpiezas del gallinero (tareas_hechas; las demás tareas son solo recordatorios);
 //   - cierre de cada mes terminado, el último día: huevos recogidos (en total y por persona), docenas vendidas e
 //     ingresos (propios + recibidos) y gastos (según consumo y totales de caja).
 declare(strict_types=1);
 require_once __DIR__ . '/gallinas_lib.php';
 require_once __DIR__ . '/sacos_lib.php';
 require_once __DIR__ . '/stock_lib.php';
+require_once __DIR__ . '/tareas_lib.php';
 
 /**
  * Cierres de los meses terminados (antes de hoy) cuyo último día cae en [desde, hasta] y que tienen algún movimiento:
@@ -61,7 +63,7 @@ function diario_cierres(string $desde, string $hasta): array
     return $out;
 }
 
-/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | saco | descarte | mes. */
+/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | saco | descarte | limpieza | mes. */
 function diario_entradas(string $desde, string $hasta): array
 {
     $out = [];
@@ -88,6 +90,9 @@ function diario_entradas(string $desde, string $hasta): array
     foreach ($st->fetchAll() as $v) {
         $out[] = ['tipo' => 'descarte', 'orden' => 1, 'clave' => (int) $v['id'], 'fecha' => $v['fecha'],
                   'motivo_txt' => MOTIVOS_DESCARTE[$v['motivo']] ?? $v['motivo'], 'venta' => $v];
+    }
+    foreach (limpiezas($desde, $hasta) as $l) {
+        $out[] = ['tipo' => 'limpieza', 'orden' => 1, 'clave' => (int) $l['id'], 'fecha' => $l['fecha'], 'limpieza' => $l];
     }
     array_push($out, ...diario_cierres($desde, $hasta));
     usort($out, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: ($a['orden'] <=> $b['orden']) ?: ($a['clave'] <=> $b['clave']));

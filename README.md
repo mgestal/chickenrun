@@ -82,14 +82,20 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - **Stock** en tiempo real y fecha del huevo más antiguo que queda. En cada salida se elige qué huevos se lleva: los **más antiguos** (por defecto en ventas y regalos) o los **más recientes** (por defecto en autoconsumo), y si son **propios**, **recibidos** o **ambos** (con el reparto elegido, por ejemplo 8 propios y 4 recibidos); si no hay bastantes de ese origen, la app avisa y deja completar con el otro. Al pulsar la tarjeta Stock se ve en hueveras, separado por origen: una por docena, las más antiguas arriba, y los sueltos en un cartón de 6 × 2 que se llena por filas. Los recibidos van en hueveras azules más pequeñas, de dos en dos, agrupadas por día de recepción; lo que no completa una docena de ese día va suelto al cartón.
 - **Frescura** de los huevos en stock: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), para consumir pronto (22-28) y pasados (más de 28). Cada huevera lleva el color de su huevo más antiguo, en el cartón cada huevo tiene el suyo, Inicio avisa de los que hay que gastar pronto y, al apuntar una salida con los más recientes, la app sugiere sacar antes los viejos.
 - **Descartes**: huevos que se tiran (pasados, rotos, sucios, para los animales…). Restan stock pero no cuentan como venta ni consumo, y quedan en el diario. Desde las hueveras, un botón propone descartar los pasados, con la cantidad para confirmar.
+- **Revisar stock** (administradores, en la ventana del stock): se cuentan los huevos de casa, propios y recibidos. Si faltan, se elige si se comieron o se perdieron; si sobran, se apuntan como recogida sin autor o como recibidos. La app recuerda cuándo fue la última revisión.
 - **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta. Con el ritmo de puestas de las dos últimas semanas prevé cuándo habrá huevos para cada encargo (solo él y contando los anteriores, y también descontando el autoconsumo), también al crearlo.
 
 ### 🧾 Gastos y sacos
 - Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
 - **Almacén**: el pienso y la paja no se gastan el día que se compran. La pantalla Almacén lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
+- **Aviso de pienso**: cuando lo que queda, con los sacos sin abrir, da para 7 días o menos, Inicio avisa a los administradores de que toca comprar.
 - **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. En Almacén → Inmovilizado se ve cada elemento con lo ya amortizado y lo que queda. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
 
 - **Índice de conversión** (Informes): kg de pienso por docena recogida y gramos por gallina y día, con los rangos de referencia del sector. Cada gasto de sacos lleva su **peso (kg)** y cualquier gasto su **lugar de compra**; cuentan los sacos de la categoría «Pienso». En Almacén, cada saco muestra sus kg, el precio por kg y los kg por docena.
+
+### 🔔 Tareas del gallinero
+- Inicio avisa a toda la familia cuando toca **limpiar el gallinero** (cada 2 meses), **revisar el agua** (cada 2 días) o **revisar la comida** (cada 5 días). Se marcan con «✓ Hecho» y se pueden deshacer. La periodicidad se cambia en Ajustes → Gallinero; con 0 no hay recordatorio.
+- Las limpiezas, con su fecha y una nota, quedan en el diario. Las otras son solo recordatorios.
 
 ### 📓 Diario del gallinero (administradores)
 - Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
@@ -125,7 +131,7 @@ Todo está en la pestaña **Juegos**, con tres apartados: Apuestas, Arcade y Ran
 ### ⚙️ Ajustes
 Organizados en secciones, cada una en su ventana:
 - **Perfil** (todos): avatar, contraseña, elementos por página de las listas y cerrar sesión.
-- **Gallinero**: categorías de gasto, duración prevista de los sacos, vida útil por defecto del inmovilizado y ubicación.
+- **Gallinero**: periodicidad de las tareas, categorías de gasto, duración prevista de los sacos, vida útil por defecto del inmovilizado y ubicación.
 - **Gamificación**: horario y puntos de las apuestas, probabilidad del huevo de oro, velocidad de Arcade y bot de las apuestas.
 - **Ventas**: rango de precios por docena, compradores y encargos.
 - **Administración**: alta de usuarios, cambio de nombre, avatar y rol, restablecer contraseñas, desactivar o borrar. Los administradores pueden **«entrar como»** otra persona o usar el **modo usuario** para ver la app sin los menús de administración.
@@ -292,6 +298,9 @@ app/
 │   ├── puestas.php       Recogidas
 │   ├── ventas.php  entradas.php  pedidos.php  autoconsumo.php  compradores.php
 │   ├── stock_lib.php  prevision_lib.php   Reglas de stock y previsiones
+│   ├── revision.php  revision_lib.php   Revisión de stock
+│   ├── tareas.php  tareas_lib.php   Tareas periódicas del gallinero
+│   ├── compradores_lib.php   Compradores internos (autoconsumo y descartes)
 │   ├── gastos.php  categorias.php  sacos.php  sacos_lib.php
 │   ├── informes.php      Resumen, calendario, balance, gastos y compradores
 │   ├── juego.php  juego_lib.php   Ranking, medallas, trofeos, rachas, apuestas y huevo de oro

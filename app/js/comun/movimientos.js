@@ -25,6 +25,7 @@ export function lineasCierre(e) {
 export function textoDiario(e) {
   if (e.tipo === 'nota') return e.texto;
   if (e.tipo === 'mes') return lineasCierre(e)[0];
+  if (e.tipo === 'limpieza') return `🧹 Limpieza del gallinero${e.limpieza.nota ? `: ${e.limpieza.nota}` : ''}`;
   if (e.tipo === 'gallinas') {
     const m = e.mov;
     const n = Math.abs(m.cantidad);

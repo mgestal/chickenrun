@@ -12,18 +12,8 @@
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/stock_lib.php';
+require __DIR__ . '/compradores_lib.php';
 $yo = requerir_sesion();
-
-function comprador_autoconsumo(bool $crear): ?int
-{
-    $id = db()->query('SELECT id FROM compradores WHERE autoconsumo = 1 ORDER BY id LIMIT 1')->fetchColumn();
-    if ($id !== false) return (int) $id;
-    if (!$crear) return null;
-    $usado = db()->query("SELECT 1 FROM compradores WHERE nombre = 'Autoconsumo' COLLATE NOCASE")->fetchColumn();
-    db()->prepare('INSERT INTO compradores(nombre, precio_docena_cent, autoconsumo) VALUES (?, 0, 1)')
-        ->execute([$usado ? 'Casa' : 'Autoconsumo']);
-    return (int) db()->lastInsertId();
-}
 
 /** Autoconsumo que $yo puede corregir o borrar; si no, termina con error. */
 function autoconsumo_editable(int $id, array $yo): array

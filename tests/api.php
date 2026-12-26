@@ -326,11 +326,112 @@ test('El dinero es solo para administradores', function () {
     }
 });
 
+// ---------------------------------------------------------------- F02 Aviso de pienso
+
+function saco_pienso_6_dias(): void   // uno terminado de 10 días y otro igual que lleva 4: quedan 6 después de hoy
+{
+    global $P;
+    gasto($P, D(-13), 'Pienso', 1000, ['apertura' => D(-13)]);
+    gasto($P, D(-3), 'Pienso', 1000, ['apertura' => D(-3)]);
+}
+test('F02-S15 Queda pienso para 6 días y avisa', function () {
+    saco_pienso_6_dias();
+    $p = bien(200, 'GET', 'informes.php?tipo=resumen')['pienso'];
+    igual([6, D(6), 0, true], [$p['dias'], $p['hasta'], $p['sin_abrir'], $p['avisar']]);
+    igual(null, bien(200, 'GET', 'informes.php?tipo=resumen', null, 'Leo')['pienso']);
+});
+test('F02-S16 Con un saco sin abrir no avisa', function () {
+    global $P;
+    saco_pienso_6_dias();
+    gasto($P, HOY, 'Pienso', 1000);
+    $p = bien(200, 'GET', 'informes.php?tipo=resumen')['pienso'];
+    igual([16, 1, false], [$p['dias'], $p['sin_abrir'], $p['avisar']]);
+});
+
+// ---------------------------------------------------------------- F06 Tareas
+
+function tareas(): array { return array_column(bien(200, 'GET', 'informes.php?tipo=resumen', null, 'Leo')['tareas'], null, 'tarea'); }
+
+test('F06-S1 El agua toca a los 2 días', function () {
+    igual([null, null, null], array_column(tareas(), 'faltan'));
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'agua', 'fecha' => D(-2)], 'Leo');
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'comida', 'fecha' => D(-2)], 'Leo');
+    igual([0, 3, 'Leo'], [tareas()['agua']['faltan'], tareas()['comida']['faltan'], tareas()['agua']['ultima']['autor']]);
+    bien(400, 'POST', 'tareas.php', ['tarea' => 'agua', 'fecha' => D(1)], 'Leo');
+    bien(400, 'POST', 'tareas.php', ['tarea' => 'otra'], 'Leo');
+});
+test('F06-S2 Un periodo a cero quita la tarea', function () {
+    bien(200, 'PUT', 'ajustes.php', ['tarea_comida_dias' => 0]);
+    igual(['limpieza', 'agua'], array_keys(tareas()));
+});
+test('F06-S3 La limpieza sale en el diario y el agua no', function () {
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'limpieza', 'nota' => 'paja nueva'], 'Leo');
+    bien(409, 'POST', 'tareas.php', ['tarea' => 'limpieza'], 'Leo');
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'agua'], 'Leo');
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'agua'], 'Ana');   // ya estaba: no la duplica ni cambia de autor
+    igual('Leo', tareas()['agua']['ultima']['autor']);
+    $d = bien(200, 'GET', 'diario.php?desde=' . HOY . '&hasta=' . HOY);
+    igual([['limpieza'], 'paja nueva', HOY], [array_column($d['entradas'], 'tipo'), $d['entradas'][0]['limpieza']['nota'], $d['primera']]);
+});
+test('F06-S4 Leo no puede deshacer lo que apuntó Ana', function () {
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'agua'], 'Ana');
+    $id = tareas()['agua']['ultima']['id'];
+    bien(403, 'DELETE', "tareas.php?id=$id", null, 'Leo');
+    bien(200, 'DELETE', "tareas.php?id=$id", null, 'Ana');
+    igual(null, tareas()['agua']['ultima']);
+});
+
+// ---------------------------------------------------------------- F07 Revisión de stock
+
+function revisa(int $codigo, array $contado, array $visto, ?string $faltan = null, string $quien = 'Ana'): array
+{
+    $o = fn(array $x) => ['propios' => $x[0], 'recibidos' => $x[1]];
+    return bien($codigo, 'POST', 'revision.php', $o($contado) + ['visto' => $o($visto), 'faltan' => $faltan], $quien);
+}
+test('F07-S1 Los que faltan salen como autoconsumo o descarte', function () {
+    global $P;
+    puestas($P, HOY, 12); recibidos(HOY, 6);
+    revisa(403, [10, 6], [12, 6], 'autoconsumo', 'Leo');
+    revisa(201, [10, 6], [12, 6], 'autoconsumo');
+    igual([1, 2, 2, 0], [ultima_venta()['autoconsumo'], ultima_venta()['huevos'], ultima_venta()['huevos_propios'], ultima_venta()['total_cent']]);
+    igual(['propios' => 10, 'recibidos' => 6], stock()['por_origen']);
+    igual(['propios' => 10, 'recibidos' => 5], revisa(201, [10, 5], [10, 6], 'descarte')['por_origen']);
+    igual([1, 1], [ultima_venta()['descarte'], ultima_venta()['huevos_recibidos']]);
+});
+test('F07-S2 Los propios que sobran entran como recogida sin autor', function () {
+    global $P;
+    puestas($P, D(-1), 4);
+    igual(['propios' => 7, 'recibidos' => 2], revisa(201, [7, 2], [4, 0])['por_origen']);
+    igual([[3, null]], $P->query("SELECT huevos, usuario_id FROM puestas WHERE nota = 'Revisión de stock'")->fetchAll(PDO::FETCH_NUM));
+    igual([], bien(200, 'GET', 'entradas.php?accion=origenes'));
+});
+test('F07-S3 Si cuadra, solo se guarda la revisión', function () {
+    global $P;
+    puestas($P, HOY, 4);
+    igual(null, stock()['revision']);
+    revisa(201, [4, 0], [4, 0]);
+    igual([1, 0], [(int) $P->query('SELECT COUNT(*) FROM puestas')->fetchColumn(), n_ventas()]);
+    igual([HOY, 4, 4], [stock()['revision']['fecha'], stock()['revision']['propios'], stock()['revision']['propios_app']]);
+});
+test('F07-S4 El stock cambia mientras se cuenta', function () {
+    global $P;
+    puestas($P, HOY, 6);
+    revisa(409, [4, 0], [4, 0]);
+    igual(null, stock()['revision']);
+});
+test('F07-S5 Faltan huevos y no se dice por qué', function () {
+    global $P;
+    puestas($P, HOY, 4);
+    revisa(400, [3, 0], [4, 0]);
+    igual([null, 0], [stock()['revision'], n_ventas()]);
+});
+
 ejecutar('API', function () {
     global $P, $VECINA;
     foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'predicciones', 'predicciones_bot',
-              'predicciones_semana', 'arcade_partidas', 'oro_tiradas'] as $t) $P->exec("DELETE FROM $t");
+              'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'diario'] as $t) $P->exec("DELETE FROM $t");
     $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
+    $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'tarea_comida_dias'");
     $VECINA = alta($P, 'compradores', ['nombre' => 'Vecina', 'precio_docena_cent' => 300]);
 }, function () {
     global $DIR;

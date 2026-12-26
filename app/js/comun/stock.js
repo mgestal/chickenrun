@@ -3,6 +3,7 @@ import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
 import { aviso, deIso, esc, fmtDias, fmtNum, huevosTxt } from '../nucleo/util.js';
 import { edadHuevo, edadTxt, FRESCURA, gradoFrescura } from './frescura.js';
+import { dialogoRevision, textoRevision } from './revision.js';
 import { dialogoVenta } from './salidas.js';
 
 /** Huevos reservados por los encargos pendientes y lo que queda libre (o lo que falta) del stock. */
@@ -113,6 +114,7 @@ export async function abrirStock() {
         <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
           : `${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
         ${r.stock >= 0 && r.reservados?.huevos ? `<p class="pequeno">${textoReservados(r.stock, r.reservados)}</p>` : ''}
+        ${estado.admin && r.stock >= 0 ? `<p class="pequeno"><button type="button" class="btn btn-peq" data-s="revisar">🔎 Revisar stock</button> <span class="suave">${textoRevision(r.revision)}</span></p>` : ''}
       </div>
       <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button>
     </div>
@@ -130,6 +132,7 @@ export async function abrirStock() {
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('click', (ev) => {
     if (ev.target === dlg || ev.target.closest('[data-s="cerrar"]')) dlg.close();
+    if (ev.target.closest('[data-s="revisar"]')) { dlg.close(); dialogoRevision(r.por_origen); }
     // «Descartar los pasados»: abre el descarte ya rellenado para confirmar (o cambiar) cuántos.
     const b = ev.target.closest('[data-s="descartar"]');
     if (b) {

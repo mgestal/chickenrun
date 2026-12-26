@@ -37,6 +37,10 @@ Ejemplo: «Descarte de 3 pasados».
 Recogidas + recibidos − salidas, hasta hoy.
 Ejemplo: «Stock: 27 huevos (21 propios, 6 recibidos)».
 
+### Revisión de stock
+Contar los huevos de casa y compararlos con el stock de la app. La diferencia se apunta como movimientos de hoy: los que faltan, como autoconsumo o descarte; los que sobran, como recogida sin autor o como recibidos. En el código: tabla `revisiones`.
+Ejemplo: «La app dice 20 y hay 18: faltan 2».
+
 ### Frescura
 Edad del huevo desde la puesta (o desde que se recibió). Grados: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), consumir pronto (22-28) y pasados (más de 28).
 Ejemplo: «Huevera de 12 días: frescos».
@@ -44,6 +48,12 @@ Ejemplo: «Huevera de 12 días: frescos».
 ### Encargo
 Petición de huevos de un comprador. Al entregarla se crea la venta.
 Ejemplo: «Encargo de 2 docenas; habrá huevos hacia el jueves».
+
+## Gallinero
+
+### Tarea periódica
+Trabajo que toca cada cierto tiempo: limpiar el gallinero, revisar el agua o revisar la comida. El plazo cuenta desde la última vez que se hizo. Solo la limpieza sale en el diario. Abrir un saco de saneamiento no cuenta como limpieza. En el código: tabla `tareas_hechas`.
+Ejemplo: «Revisar el agua: toca en 2 días».
 
 ## Dinero
 

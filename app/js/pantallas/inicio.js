@@ -2,12 +2,13 @@
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
 import {
-  $, deIso, docenas, esc, euros, eurosPlano, fmtDias, fmtNum, hoy, huevosTxt, inicioMes, lunesDe, nombreMes,
+  $, deIso, docenas, esc, euros, eurosPlano, fmtDias, fmtFechaCorta, fmtNum, hoy, huevosTxt, inicioMes, lunesDe, nombreMes,
   sumarDias, sumarMeses,
 } from '../nucleo/util.js';
 import { htmlCuriosidad, htmlRecordatorioApuestas } from '../comun/apuestas.js';
 import { htmlEncargos } from '../comun/encargos.js';
 import { textoReservados } from '../comun/stock.js';
+import { htmlTareas } from '../comun/tareas.js';
 import { cargarPrevision, fmtTemp, ITH_ALERTA, nivelIth } from '../comun/tiempo.js';
 
 export async function vistaInicio(el) {
@@ -75,7 +76,9 @@ export async function vistaInicio(el) {
       </ul>
     </section>
     ${htmlRecordatorioApuestas(juego)}
-    ${htmlMiniRanking(juego)}`;
+    ${htmlMiniRanking(juego)}
+    ${htmlTareas(r.tareas)}
+    ${htmlAvisoPienso(r.pienso)}`;
   // La previsión llega aparte (Open-Meteo) y no retrasa Inicio. El nodo se guarda antes de esperar (refrescar() lo mueve).
   if (r.ubicacion) {
     estado.ubicacion = r.ubicacion;
@@ -98,6 +101,19 @@ function htmlAvisoCalor(dias) {
       <h2>${peor[2]} Calor en el gallinero</h2>
       ${filas.map(([f, t]) => `<p><b>${f === h ? 'Hoy' : 'Mañana'}</b>: ${esc(nivelIth(t.ith)[1])}, ITH máx. ${Math.round(t.ith)} (${horas(t)}) · máx. ${esc(fmtTemp(t.max))}</p>`).join('')}
       <p class="pequeno">${esc(peor[3])}</p>
+    </section>`;
+}
+
+/** Inicio: aviso si, con el saco abierto y los que hay sin abrir, queda pienso para pocos días. p: prevision_pienso() (solo administradores). */
+function htmlAvisoPienso(p) {
+  if (!p?.avisar) return '';
+  const queda = p.dias > 0 ? `Queda pienso para unos <b>${fmtDias(p.dias)}</b>, hasta el ${fmtFechaCorta(p.hasta)}.`
+    : p.pasado ? `El saco de pienso tendría que haberse acabado hacia el ${fmtFechaCorta(p.fin_previsto)}.` : 'El pienso se acaba <b>hoy</b>, según lo previsto.';
+  return `<section class="tarjeta bloque aviso-pienso">
+      <h2>🌾 Toca comprar pienso</h2>
+      <p>${queda} ${p.sin_abrir ? 'Ya cuenta lo que hay sin abrir.' : 'No hay ningún saco sin abrir.'}</p>
+      <div class="botonera"><a class="btn btn-peq" href="#almacen">Ver almacén</a>
+        <button class="btn btn-peq btn-gasto" data-accion="nuevo-saco" data-id="${p.categoria_id}">+ Pienso comprado</button></div>
     </section>`;
 }
 

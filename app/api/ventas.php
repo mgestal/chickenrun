@@ -12,23 +12,11 @@
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/stock_lib.php';
+require __DIR__ . '/compradores_lib.php';
 $yo = requerir_admin();
 
 const SQL_VENTA = 'SELECT v.*, c.nombre AS comprador, c.autoconsumo, c.descarte, u.nombre AS autor, u.emoji AS autor_emoji
                    FROM ventas v JOIN compradores c ON c.id = v.comprador_id LEFT JOIN usuarios u ON u.id = v.usuario_id';
-
-/** Id del comprador interno de los descartes (lo crea si no existe). */
-function comprador_descarte(): int
-{
-    $id = db()->query('SELECT id FROM compradores WHERE descarte = 1 ORDER BY id LIMIT 1')->fetchColumn();
-    if ($id) return (int) $id;
-    $nombre = COMPRADOR_DESCARTE;
-    $st = db()->prepare('SELECT 1 FROM compradores WHERE nombre = ? COLLATE NOCASE');
-    $st->execute([$nombre]);
-    if ($st->fetchColumn()) $nombre = 'Huevos descartados';
-    db()->prepare('INSERT INTO compradores(nombre, precio_docena_cent, descarte) VALUES (?, 0, 1)')->execute([$nombre]);
-    return (int) db()->lastInsertId();
-}
 
 function leer_venta(array $d): array
 {

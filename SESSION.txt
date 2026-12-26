@@ -7,12 +7,13 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
+- Subir la v159 (incluye la v158) al hosting: api/ (primero comun.php y los *_lib.php), js/, css/styles.css, index.html y sw.js.
 - Confirmar con el propietario si están en el hosting los ficheros de api/ anteriores a la v157. Si faltan, subir los de la v156 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v148 y v149.
 
 LAST
 ----
-- v157: app.js dividido en 35 módulos ES por capas, sin cambios de comportamiento. En main y subida al hosting por el propietario (26 dic 2026). En la copia aislada, el HTML de todas las pantallas y los datos guardados son iguales que en la v156.
-- tests/modulos.js comprueba imports, capas, ciclos y las listas de index.html y sw.js (lo lanza php tests/ejecutar.php).
+- v158 y v159: tareas del gallinero, revisión de stock y aviso de pienso, en main. Probadas con tests y en Chromium a 400 px con datos ficticios, con una base de datos del esquema 15. Falta un móvil real y el hosting.
+- v157: app.js dividido en módulos ES por capas. En main y en el hosting (26 dic 2026).
 - v149: falta probar el giro de Tirachinas en un Android real.
 
 BLOCK

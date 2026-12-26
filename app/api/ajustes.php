@@ -9,7 +9,8 @@ requerir_admin();
 const EDITABLES = ['precio_min_cent', 'precio_max_cent', 'precio_paso_cent',
                    'lat', 'lon', 'copias_diarias', 'encargos_entregados',
                    'adivina_cierre', 'adivina_apertura', 'adivina_resultado', 'adivina_exacto', 'adivina_a_uno',
-                   'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre', 'arcade_velocidad'];
+                   'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre', 'arcade_velocidad',
+                   'tarea_limpieza_meses', 'tarea_agua_dias', 'tarea_comida_dias'];
 const EDITABLES_SUPER = ['super_campero_cent', 'super_desde', 'super_m_pct'];
 
 function validar_hora(mixed $v, string $campo): string
@@ -59,6 +60,9 @@ switch (metodo()) {
             'adivina_a_dos' => validar_entero($n['adivina_a_dos'], 'adivina_a_dos', 0, 100),
             'oro_prob' => validar_entero($n['oro_prob'], 'oro_prob', 0, 1000),
             'arcade_velocidad' => validar_entero($n['arcade_velocidad'], 'arcade_velocidad', 50, 200),
+            'tarea_limpieza_meses' => validar_entero($n['tarea_limpieza_meses'], 'tarea_limpieza_meses', 0, 24),
+            'tarea_agua_dias' => validar_entero($n['tarea_agua_dias'], 'tarea_agua_dias', 0, 365),
+            'tarea_comida_dias' => validar_entero($n['tarea_comida_dias'], 'tarea_comida_dias', 0, 365),
         ];
         if ($enteros['oro_prob'] === 1) error_json('Huevo de oro: con 1 saldría siempre; pon 2 o más (0 = sin huevos de oro)');
         $cierre = validar_hora($n['adivina_cierre'], 'adivina_cierre');
