@@ -102,7 +102,7 @@ export async function vistaPuestas(el) {
       </div>`;
     const hitos = gallinas.hitos.filter((x) => x.fecha >= desde && x.fecha <= hasta);
     const tipos = Object.entries(HITOS).filter(([k]) => hitos.some((x) => x.tipo === k));
-    // Huevos por gallina: mismos días que la primera gráfica; sin dato (null) si no hay censo o aún no se ha recogido.
+    // Huevos por gallina, un punto por día; sin dato (null) si no hay censo o aún no se ha recogido.
     const tasas = new Map(gallinas.dias.map((d) => [d.fecha, d]));
     const dec = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 2 });
     const porGallina = porDia.map((p) => {
@@ -114,21 +114,17 @@ export async function vistaPuestas(el) {
     const comun = { fmt: (v) => huevosTxt(v), fmtEje: (v) => fmtNum(v), pasoMin: 1, colValor: 'Huevos' };
     cuerpo = `
       ${tipos.length ? `<p class="g-sub hitos-ley">Líneas verticales: ${tipos.map(([k, t]) => `<span><i class="${k}"></i>${t.emoji} ${t.nombre}</span>`).join(' ')}</p>` : ''}
-      <div class="grafico-bloque">
-        <h2>Huevos por día</h2>
-        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por día', puntos: porDia, hitos: hitosEnPuntos(hitos, porDia, 1), colEtq: 'Día' })}
-      </div>
-      <div class="grafico-bloque">
-        <h2>Huevos por semana</h2>
-        <p class="g-sub">Semanas de lunes a domingo${porSemana.length && (porSemana[0].clave < desde || sumarDias(porSemana.at(-1).clave, 6) > hasta) ? '; la primera o la última pueden estar incompletas' : ''}.</p>
-        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, hitos: hitosEnPuntos(hitos, porSemana, 7), colEtq: 'Semana' })}
-      </div>
       ${tasas.size ? `<div class="grafico-bloque">
         <h2>Huevos por gallina y día</h2>
         <p class="g-sub">Huevos del día entre las gallinas que había: se puede comparar aunque cambie el número de gallinas.${conMedia ? ' La línea oscura es la media de los últimos 7 días.' : ''}</p>
         ${htmlGrafico({ titulo: 'Huevos por gallina y día', puntos: porGallina, hitos: hitosEnPuntos(hitos, porGallina, 1), media: conMedia, pasoMin: 0.1,
           fmt: (v) => (v === null ? 'Sin dato' : `${dec(v)} por gallina`), fmtEje: dec, colEtq: 'Día', colValor: 'Huevos por gallina' })}
-      </div>` : ''}`;
+      </div>` : ''}
+      <div class="grafico-bloque">
+        <h2>Huevos por semana</h2>
+        <p class="g-sub">Semanas de lunes a domingo${porSemana.length && (porSemana[0].clave < desde || sumarDias(porSemana.at(-1).clave, 6) > hasta) ? '; la primera o la última pueden estar incompletas' : ''}.</p>
+        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, hitos: hitosEnPuntos(hitos, porSemana, 7), colEtq: 'Semana' })}
+      </div>`;
   }
 
   el.innerHTML = `

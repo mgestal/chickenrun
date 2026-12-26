@@ -4,7 +4,8 @@ import { estado } from '../nucleo/estado.js';
 import {
   $$, deIso, docenas, esc, finMes, fmtFecha, hoy, huevosTxt, inicioMes, lunesDe, sumarDias,
 } from '../nucleo/util.js';
-import { cargarTiempo, fmtLuz, fmtTemp, fuenteTiempo, ITH_ALERTA, textoIth, textoTiempo } from '../comun/tiempo.js';
+import { textoDiario } from '../comun/movimientos.js';
+import { cargarTiempo, fmtLuz, fmtTemp, ITH_ALERTA, textoIth, textoTiempo } from '../comun/tiempo.js';
 
 /**
  * Color de mapa de calor para una temperatura máxima: blanco hacia los 15°, azul cada vez más intenso hacia 0° y
@@ -34,7 +35,7 @@ function colorFranja(t) {
 
 const escalaCalor = (f = colorCalor) => `linear-gradient(to right, ${[-1, -0.75, -0.5, -0.25, -0.05, 0, 0.05, 0.25, 0.5, 0.75, 1].map((x) => f(CALOR_CENTRO + x * CALOR_RANGO)).join(', ')})`;
 
-/** Calendario: cada día con tiempo se tiñe según su máxima, con una franja abajo según su mínima; los datos, en una ventanita al mantener el dedo o el ratón. */
+/** Calendario: cada día con tiempo se tiñe según su máxima, con una franja abajo según su mínima; los datos, en la ventanita del día. */
 async function pintarTiempo(el, desde, hasta) {
   const celdas = $$('[data-t]', el);       // antes de esperar: la vista se pinta aparte y luego se mueve a la página
   await cargarTiempo(estado.ubicacion, desde, hasta);
@@ -44,22 +45,23 @@ async function pintarTiempo(el, desde, hasta) {
     b.classList.add('calor');
     b.style.setProperty('--calor', colorCalor(t.max));
     b.style.setProperty('--franja', colorFranja(t.min));
-    b.dataset.tiempo = `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)}\n☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? `\n${textoIth(t)}` : ''}\n${fuenteTiempo(t)}`;
+    b.dataset.tiempo = `🌡️ máx. ${fmtTemp(t.max)} · mín. ${fmtTemp(t.min)}\n☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? `\n${textoIth(t)}` : ''}`;
     if (t.ith != null && t.ith >= ITH_ALERTA) b.classList.add('estres-calor');
     b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${textoTiempo(t)}`);
-    activarTipTiempo(b);
+    if (!notasDia.has(b)) activarTipTiempo(b);   // con notas, ya la tiene
   });
 }
 
-// Ventanita del tiempo de un día: con ratón, al dejarlo encima un momento; con el dedo, al mantenerlo pulsado
+// Ventanita de un día, con su tiempo y sus notas del diario (estas, solo para administradores): con ratón, al dejarlo encima un momento; con el dedo, al mantenerlo pulsado
 // (y entonces no se abre el día al soltar).
 let tipTiempo = null;
+const notasDia = new WeakMap();   // casilla del día → textos de sus notas
 
 function mostrarTipTiempo(b) {
   tipTiempo ??= Object.assign(document.createElement('div'), { className: 'tip-tiempo', role: 'tooltip' });
   if (!tipTiempo.isConnected) document.body.append(tipTiempo);
   const fecha = deIso(b.dataset.fecha).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  tipTiempo.innerHTML = `<b>${esc(fecha.charAt(0).toUpperCase() + fecha.slice(1))}</b>${b.dataset.tiempo.split('\n').map((l) => `<span>${esc(l)}</span>`).join('')}`;
+  tipTiempo.innerHTML = `<b>${esc(fecha.charAt(0).toUpperCase() + fecha.slice(1))}</b>${(b.dataset.tiempo?.split('\n') ?? []).map((l) => `<span>${esc(l)}</span>`).join('')}${(notasDia.get(b) ?? []).map((n) => `<span class="nota">${esc(n)}</span>`).join('')}`;
   tipTiempo.hidden = false;
   const r = b.getBoundingClientRect();
   const w = tipTiempo.offsetWidth, h = tipTiempo.offsetHeight;
@@ -92,7 +94,7 @@ function activarTipTiempo(b) {
   const soltar = (ev) => {
     if (ev.pointerType === 'mouse') return;
     cancelar();
-    if (largo) setTimeout(ocultarTipTiempo, 1800);
+    if (largo) setTimeout(ocultarTipTiempo, notasDia.has(b) ? 4000 : 1800);   // las notas llevan más rato de lectura
   };
   b.addEventListener('pointerup', soltar);
   b.addEventListener('pointercancel', soltar);
@@ -120,19 +122,21 @@ export async function vistaCalendario(el) {
   const inicio = lunesDe(desde);
   const fin = sumarDias(lunesDe(hasta), 6);
   const celdas = [];
+  const conNotas = new Map();   // fecha → textos del diario
   for (let d = inicio; d <= fin; d = sumarDias(d, 1)) {
     if (d < desde || d > hasta) { celdas.push('<span class="dia relleno"></span>'); continue; }
     const h = datos.dias[d] ?? 0;
     const v = datos.ventas[d] ?? 0;
     const e = datos.entradas[d] ?? 0;
     const cls = ['dia', h ? 'con' : '', d === hoyS ? 'hoy' : ''].join(' ');
-    const nd = datos.diario?.[d] ?? 0;
-    const det = [h && `${h} puestos`, e && `${e} recibidos`, v && `${v} salidas`, nd && 'con notas en el diario'].filter(Boolean).join(', ') || 'sin datos';
-    celdas.push(`<button class="${cls}" data-accion="dia" data-fecha="${d}" data-t="${d}" ${d > hoyS ? 'disabled' : ''} aria-label="${fmtFecha(d)}: ${det}">
+    const notas = (datos.diario[d] ?? []).map((n) => (n.tipo === 'nota' ? `📓 ${textoDiario(n)}` : textoDiario(n)));
+    const det = [h && `${h} puestos`, e && `${e} recibidos`, v && `${v} salidas`, notas.length && `diario: ${notas.join('; ')}`].filter(Boolean).join(', ') || 'sin datos';
+    celdas.push(`<button class="${cls}" data-accion="dia" data-fecha="${d}" data-t="${d}" ${d > hoyS ? 'disabled' : ''} aria-label="${esc(`${fmtFecha(d)}: ${det}`)}">
       <span class="n">${deIso(d).getDate()}</span>
       <span class="h">${h ? `<i>↑</i>${h}` : ''}</span>
       <span class="e">${e ? `<i>→</i>${e}` : ''}</span>
-      <span class="v">${v ? `<i>←</i>${v}` : ''}</span>${nd ? '<span class="nd" aria-hidden="true">📓</span>' : ''}</button>`);
+      <span class="v">${v ? `<i>←</i>${v}` : ''}</span>${notas.length ? '<span class="nd" aria-hidden="true">📓</span>' : ''}</button>`);
+    if (notas.length) conNotas.set(d, notas);
   }
   const diasTranscurridos = Math.max(1, Math.min(Math.round((deIso(hasta < hoyS ? hasta : hoyS) - deIso(desde)) / 864e5) + 1,
     Math.round((deIso(hasta) - deIso(desde)) / 864e5) + 1));
@@ -163,7 +167,7 @@ export async function vistaCalendario(el) {
         <span>Media: <b>${media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b> huevos/día</span>
       </div>
     </div>
-    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados, autoconsumo y descartes)${estado.admin ? ' · 📓 notas del <a href="#diario">diario</a>' : ''}. Pulsa un día para ver, anotar o corregir sus movimientos.</p>
+    <p class="pequeno suave">↑ puestos · → recibidos · ← salidas (vendidos, regalados, autoconsumo y descartes)${estado.admin ? ' · 📓 notas del <a href="#diario">diario</a> (deja el ratón o mantén el dedo sobre el día para leerlas)' : ''}. Pulsa un día para ver, anotar o corregir sus movimientos.</p>
     ${datos.ubicacion ? `<div class="pequeno suave ley-calor">
         <span class="ley-calor-fila">Fondo: temperatura <b>máxima</b>
           <span class="escala-calor"><span class="barra" style="background:${escalaCalor()}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
@@ -171,6 +175,11 @@ export async function vistaCalendario(el) {
           <span class="escala-calor"><span class="barra franja" style="background:${escalaCalor(colorFranja)}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
         <p>Mantén el dedo (o deja el ratón) sobre un día para ver la máxima, la mínima, las horas de luz y el ITH (índice de temperatura y humedad). Los datos son de la estación meteorológica del gallinero y, los días sin ella, de Open-Meteo. 🥵 = día con estrés por calor (ITH de ${ITH_ALERTA} o más).</p></div>`
       : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
+  $$('[data-t]', el).forEach((b) => {
+    if (!conNotas.has(b.dataset.t)) return;
+    notasDia.set(b, conNotas.get(b.dataset.t));
+    activarTipTiempo(b);
+  });
   estado.ubicacion = datos.ubicacion;
   if (datos.ubicacion) pintarTiempo(el, desde, hasta);
 }

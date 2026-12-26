@@ -99,12 +99,12 @@ function diario_entradas(string $desde, string $hasta): array
     return $out;
 }
 
-/** Días con alguna entrada del diario en [desde, hasta]: {fecha: n}. */
+/** Entradas del diario en [desde, hasta], por día: {fecha: [entrada, …]}. Para el calendario. */
 function diario_dias(string $desde, string $hasta): array
 {
     $dias = [];
     foreach (diario_entradas($desde, $hasta) as $e) {
-        $dias[$e['fecha']] = ($dias[$e['fecha']] ?? 0) + 1;
+        $dias[$e['fecha']][] = $e;
     }
     return $dias;
 }

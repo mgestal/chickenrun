@@ -360,6 +360,21 @@ test('F05-S8 Una pantalla antigua no cambia la apuesta de otro día', function (
     igual([[D(1), 4]], apuestas_leo());
 });
 
+// ---------------------------------------------------------------- F10 Notas en el calendario
+
+function calendario(string $quien): array { return bien(200, 'GET', 'informes.php?tipo=calendario&desde=' . D(-1) . '&hasta=' . HOY, null, $quien)['diario']; }
+test('F10-S1 Un día con dos notas y una limpieza', function () {
+    foreach (['Una gallina clueca', 'Empieza la muda'] as $t) alta($GLOBALS['P'], 'diario', ['fecha' => HOY, 'texto' => $t, 'usuario_id' => ANA]);
+    alta($GLOBALS['P'], 'tareas_hechas', ['tarea' => 'limpieza', 'fecha' => HOY, 'usuario_id' => LEO]);
+    $d = calendario('Ana');
+    igual([HOY], array_keys($d));
+    igual([['limpieza', null], ['nota', 'Una gallina clueca'], ['nota', 'Empieza la muda']], array_map(fn($e) => [$e['tipo'], $e['texto'] ?? null], $d[HOY]));
+});
+test('F10-S2 Quien no es administrador no recibe las notas', function () {
+    alta($GLOBALS['P'], 'diario', ['fecha' => HOY, 'texto' => 'Una gallina clueca', 'usuario_id' => ANA]);
+    igual([], calendario('Leo'));
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {

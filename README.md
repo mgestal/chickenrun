@@ -61,7 +61,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - Accesos directos al mantener pulsado el icono de la app en Android: **«Apuntar huevos»** abre directamente el contador de la recogida y **«Añadir autoconsumo»** apunta los huevos que se quedan en casa (lo puede hacer cualquier usuario).
 - Gráficas de evolución por día, semana o mes según el rango elegido.
 - En Puestas, la tarjeta **Mejor día** abre los récords de siempre: mejor día, semana, mes y año, los mejores 7 días por gallina y la racha más larga de días con huevos.
-- En Puestas, las gráficas de huevos por día, por semana y **por gallina y día** (con su media de 7 días) marcan con líneas verticales los sacos de pienso abiertos, las limpiezas y las altas y bajas de gallinas, para ver si cambian la puesta.
+- En Puestas, las gráficas de huevos **por gallina y día** (con su media de 7 días) y por semana marcan con líneas verticales los sacos de pienso abiertos, las limpiezas y las altas y bajas de gallinas, para ver si cambian la puesta.
 - **Huevos por día de la semana** (en Puestas): diagrama de bigotes con el último año de datos, sin depender de las fechas elegidas.
 - **Puestas, temperatura y luz** (en Puestas, para todos los usuarios): si se indica la ubicación del gallinero, una gráfica con los huevos por gallina (comparable aunque cambie el número de gallinas), las horas de luz y las temperaturas máxima y mínima superpuestas, cada una con su escala (por día, o medias por semana o mes en periodos largos; datos de la estación o de Open-Meteo), y unas barras con cuánto se relacionan las puestas día a día con la luz, la temperatura (máxima, media y mínima) y el ITH, en el periodo elegido o en los últimos 12 meses, con su intervalo de confianza del 95 % (en gris si no es concluyente). Debajo, **🥵 Estrés por calor**: los días con ITH de 75 o más y los huevos por gallina esos días, el día siguiente y el resto.
 - **Gallinas**: censo con altas (compra, nacimiento, regalo…) y bajas con motivo (muerte, depredador, venta…) y una descripción. Con él, la app calcula la **tasa de puesta** (huevos por gallina y día), los huevos por gallina y cada cuánto se junta una docena en el periodo. Una compra puede llevar su importe, que se apunta como gasto en la categoría «Gallinas».
@@ -101,7 +101,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - Las limpiezas, con su fecha y una nota, quedan en el diario. Las otras son solo recordatorios.
 
 ### 📓 Diario del gallinero (administradores)
-- Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas.
+- Una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas y las muestra al dejar el ratón encima o mantener el dedo.
 - Se apuntan solas las altas y bajas de gallinas, los descartes de huevos, la apertura de sacos (pienso, saneamiento del gallinero) y, al terminar cada mes, su cierre: huevos recogidos (en total y por persona), docenas vendidas y dinero ingresado (propios + recibidos) y gastos (según consumo y totales).
 
 ### 📊 Informes (administradores)

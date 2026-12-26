@@ -6,6 +6,18 @@
 
 - Nada todavía.
 
+## v165 - 2026-12-27
+
+### Cambiado
+
+- Calendario: al dejar el ratón (o mantener el dedo) sobre un día salen también sus notas del diario, para los administradores. Ya no se indica si el tiempo viene de la estación o de Open-Meteo.
+
+## v164 - 2026-12-26
+
+### Cambiado
+
+- Puestas: «Huevos por gallina y día», con su línea de media, pasa a ser la primera gráfica. Se quita la gráfica «Huevos por día»; los huevos de cada día se ven al tocar una barra.
+
 ## v163 - 2026-12-26
 
 ### Cambiado

@@ -117,7 +117,7 @@ switch ($_GET['tipo'] ?? '') {
             // Primera y última puesta registradas: el calendario solo deja moverse entre ellas.
             'primera_puesta' => db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn() ?: null,
             'ultima_puesta' => db()->query('SELECT MAX(fecha) FROM puestas')->fetchColumn() ?: null,
-            'diario' => $yo['admin'] ? (object) diario_dias($desde, $hasta) : new stdClass(),   // días con notas (📓)
+            'diario' => $yo['admin'] ? (object) diario_dias($desde, $hasta) : new stdClass(),   // {fecha: entradas} (📓 y sus textos)
         ]);
 
     case 'rotacion':

@@ -7,14 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v162 y la v163 al hosting: api/gallinas_lib.php, api/gallinas.php, api/juego.php y api/juego_lib.php; js/comun/diasemana.js, js/comun/apuestas.js, js/pantallas/puestas.js y js/pantallas/ajustes.js; css/styles.css, index.html y sw.js.
+- Subir las v162 a v165 al hosting: api/diario_lib.php, api/gallinas_lib.php, api/gallinas.php, api/informes.php, api/juego.php y api/juego_lib.php; js/comun/diasemana.js, js/comun/apuestas.js, js/pantallas/ajustes.js, js/pantallas/calendario.js y js/pantallas/puestas.js; css/styles.css, index.html y sw.js.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v165: las notas del diario salen en la ventanita de cada día del calendario, sin la fuente del tiempo. Probada con tests y en Chromium (ratón y táctil) con datos ficticios.
+- v164: en Puestas, la gráfica por gallina y día va la primera y se quita la de huevos por día. Probada con tests y en Chromium a 400 px con datos ficticios.
 - v163: las apuestas se pueden cambiar hasta las 23:59 del día anterior. Probada con tests y en Chromium a 400 px con datos ficticios.
-- v162: diagrama de bigotes por día de la semana. Probada con tests y en Chromium a 400 px con datos ficticios.
-- v161 (con la v160): hitos en las gráficas de Puestas, huevos por gallina y día, récords y todos los participantes. En main y subida al hosting por el propietario (26 dic 2026).
 
 BLOCK
 -----
