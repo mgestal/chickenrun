@@ -114,7 +114,7 @@ export function preguntarApuesta(j) {
       <label>Tu apuesta <input type="number" name="huevos" min="0" max="1000" inputmode="numeric" required placeholder="¿?"></label>
       ${a.apostado.length ? `<p class="pequeno suave">Ya han apostado: <span class="caras">${a.apostado.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ')}</span></p>` : ''}
       ${htmlCuriosidad()}
-      <p class="pequeno suave">Solo puedes apostar una vez y no se puede cambiar. Ganadores a las ${a.reglas.resultado} de ese día. ${textoPuntos(a.reglas)}. Los puntos se ven en Ranking → Adivinos.</p>`,
+      <p class="pequeno suave">${a.cambiable ? 'Podrás cambiarla hasta las 23:59 de hoy, en Juegos → Apuestas.' : 'Hoy ya no se podrá cambiar.'} Ganadores a las ${a.reglas.resultado} de ese día. ${textoPuntos(a.reglas)}. Los puntos se ven en Ranking → Adivinos.</p>`,
     alAbrir(form, dlg) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -125,7 +125,7 @@ export function preguntarApuesta(j) {
       form.huevos.focus();
     },
     async guardar(form) {
-      await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
+      await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value), para: h } });
       aviso('🔮 ¡Apuesta guardada!');
       refrescar();
     },
@@ -152,6 +152,16 @@ export function htmlRecordatorioApuestas(j) {
 const textoPuntos = (r) => [['Exacto', r.exacto], ['Fallar por 1', r.a_uno], ['Fallar por 2', r.a_dos]]
   .filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n} ${n === 1 ? 'punto' : 'puntos'}`).join(' · ');
 
+/** Formulario plegado para cambiar una apuesta ya hecha (tipo: 'adivina' o 'semana'; para: el día o el lunes). */
+const htmlCambiar = (tipo, para, mia, max, limite) => `
+      <details class="cambiar-apuesta"><summary>✏️ Cambiar mi apuesta</summary>
+        <form class="filtro" data-form="${tipo}" data-para="${esc(para)}">
+          <label>Nueva apuesta <input type="number" name="huevos" min="0" max="${max}" inputmode="numeric" required value="${esc(mia)}"></label>
+          <button class="btn btn-puesta" type="submit">Cambiar</button>
+        </form>
+      </details>
+      <p class="pequeno suave">Puedes cambiarla hasta ${limite}.</p>`;
+
 export function htmlAdivina(a) {
   const fd = (f) => deIso(f).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
   const caras = (ps) => ps.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join(' ');
@@ -164,13 +174,13 @@ export function htmlAdivina(a) {
     cuerpo = `<p>Apuestas cerradas${a.cerrada_recogida ? ': ya se ha apuntado la primera recogida de hoy' : ''}. 🏆 Ganadores a las <b>${r.resultado}</b>; a las <b>${r.apertura}</b> se abren las de mañana.</p>`;
   } else if (a.mia === null) {
     cuerpo = `
-      <form class="filtro" data-form="adivina">
+      <form class="filtro" data-form="adivina" data-para="${esc(a.objetivo)}">
         <label>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))} <input type="number" name="huevos" min="0" max="1000" inputmode="numeric" required placeholder="¿?"></label>
         <button class="btn btn-puesta" type="submit">Apostar</button>
       </form>
-      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta las ${r.cierre} del ${esc(fd(a.objetivo))} o hasta que se apunte la primera recogida de ese día.</p>`;
+      <p class="pequeno suave">${a.cambiable ? 'Podrás cambiarla hasta las 23:59 de hoy.' : 'Hoy ya no se podrá cambiar.'} Se puede apostar hasta las ${r.cierre} del ${esc(fd(a.objetivo))} o hasta que se apunte la primera recogida de ese día.</p>`;
   } else {
-    cuerpo = `<p>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))}: <b>${huevosTxt(a.mia)}</b>. ¡Suerte! 🍀</p>`;
+    cuerpo = `<p>Tu apuesta para ${esHoy ? 'hoy' : 'mañana'}, ${esc(fd(a.objetivo))}: <b>${huevosTxt(a.mia)}</b>. ¡Suerte! 🍀</p>${a.cambiable ? htmlCambiar('adivina', a.objetivo, a.mia, 1000, 'las 23:59 de hoy') : ''}`;
   }
   return `
     <section class="tarjeta bloque adivina">
@@ -195,7 +205,7 @@ export function htmlAdivinos(a) {
           <span class="sub">${p.exactos} ${p.exactos === 1 ? 'acierto exacto' : 'aciertos exactos'} · ${p.total} ${p.total === 1 ? 'punto' : 'puntos'} en total</span></div>
           <div class="der"><span class="importe">${p.mes} pts</span><span class="sub">este mes</span></div></li>`).join('')}</ul>`
         : '<p class="vacio">Todavía nadie ha ganado puntos. ¡Apuesta en Juegos → Apuestas cuántos huevos habrá mañana!</p>'}
-      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día (o hasta que se apunte su primera recogida). Una sola apuesta, sin cambios. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
+      <p class="pequeno suave">Cada día puedes apostar cuántos huevos habrá, desde las ${a.reglas.apertura} del día anterior hasta las ${a.reglas.cierre} de ese día (o hasta que se apunte su primera recogida). Una sola apuesta, que se puede cambiar hasta las 23:59 del día anterior. Los ganadores se anuncian a las ${a.reglas.resultado}. ${textoPuntos(a.reglas)}.${a.bot ? ` ${esc(a.bot.emoji)} ${esc(a.bot.nombre)} es la gallina-bot: apuesta cada día con la puesta por gallina de las dos últimas semanas, las gallinas que hay y la luz.` : ''}</p>
     </section>`;
 }
 
@@ -218,13 +228,13 @@ export function htmlApuestaSemana(s) {
   let cuerpo = '';
   if (s.objetivo && s.mia === null) {
     cuerpo = `
-      <form class="filtro" data-form="semana">
+      <form class="filtro" data-form="semana" data-para="${esc(s.objetivo)}">
         <label>¿Cuántos huevos recogeremos entre todos ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}? <input type="number" name="huevos" min="0" max="10000" inputmode="numeric" required placeholder="¿?"></label>
         <button class="btn btn-puesta" type="submit">Apostar</button>
       </form>
-      <p class="pequeno suave">Una sola apuesta, sin cambios. Se puede apostar hasta el domingo a las ${r.cierre}.</p>`;
+      <p class="pequeno suave">Se puede apostar, y cambiar la apuesta, hasta el domingo a las ${r.cierre}.</p>`;
   } else if (s.objetivo) {
-    cuerpo = `<p>Tu apuesta para la semana ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}: <b>${huevosTxt(s.mia)}</b>. ¡Suerte! 🍀</p>`;
+    cuerpo = `<p>Tu apuesta para la semana ${esc(fdSemana(s.objetivo, s.objetivo_domingo))}: <b>${huevosTxt(s.mia)}</b>. ¡Suerte! 🍀</p>${htmlCambiar('semana', s.objetivo, s.mia, 10000, `el domingo a las ${r.cierre}`)}`;
   }
   const a = s.actual;
   const ritmo = a && a.dia ? Math.round(a.llevamos / a.dia * 7) : null;

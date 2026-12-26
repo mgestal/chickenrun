@@ -2,8 +2,10 @@
 // GET                         → ranking, campeones, rachas, medallas, trofeos y «adivina»
 // GET ?accion=periodo&desde&hasta → clasificación de un periodo, para ver semanas, meses y años anteriores
 // GET ?accion=resumen&mes=AAAA-MM → resumen de un mes (por defecto, el anterior)
-// POST ?accion=adivina {huevos} → apuesta de cuántos huevos habrá el día abierto (adivina_objetivo); una sola, sin cambios
-// POST ?accion=semana {huevos}  → apuesta del total de la semana abierta (semana_objetivo); una sola, sin cambios
+// POST ?accion=adivina {huevos} → apuesta de cuántos huevos habrá el día abierto (adivina_objetivo)
+// POST ?accion=semana {huevos}  → apuesta del total de la semana abierta (semana_objetivo)
+//   Una por persona; repetir el POST la cambia hasta las 23:59 del día anterior (guardar_apuesta). Con {para}, el día o
+//   el lunes que se ve en pantalla, se rechaza si ya no es el que está abierto.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/juego_lib.php';
@@ -25,21 +27,21 @@ if (metodo() === 'GET') {
     responder(juego_estado($yo['id']));
 }
 if (metodo() === 'POST' && $accion === 'adivina') {
-    $huevos = validar_entero(cuerpo_json()['huevos'] ?? null, 'huevos', 0, 1000);
+    $d = cuerpo_json();
+    $huevos = validar_entero($d['huevos'] ?? null, 'huevos', 0, 1000);
     $dia = adivina_objetivo();
     if ($dia === null) error_json('Las apuestas están cerradas hasta las ' . reglas_juego()['apertura'], 409);
-    $st = db()->prepare('INSERT OR IGNORE INTO predicciones(usuario_id, fecha, huevos, creado) VALUES (?, ?, ?, ?)');
-    $st->execute([$yo['id'], $dia, $huevos, date('Y-m-d H:i:s')]);
-    if ($st->rowCount() === 0) error_json('Ya has apostado por ese día y no se puede cambiar', 409);
+    if (($d['para'] ?? $dia) !== $dia) error_json('Esa apuesta ya está cerrada. Actualiza la pantalla', 409);
+    if (!guardar_apuesta($yo['id'], $dia, $huevos)) error_json('Ya has apostado por hoy: solo se podía cambiar hasta las 23:59 de ayer', 409);
     responder(adivina_estado($yo['id'], juego_usuarios()));
 }
 if (metodo() === 'POST' && $accion === 'semana') {
-    $huevos = validar_entero(cuerpo_json()['huevos'] ?? null, 'huevos', 0, 10000);
+    $d = cuerpo_json();
+    $huevos = validar_entero($d['huevos'] ?? null, 'huevos', 0, 10000);
     $lunes = semana_objetivo();
     if ($lunes === null) error_json('La apuesta semanal se abre el sábado y se cierra el domingo a las ' . SEMANA_CIERRE, 409);
-    $st = db()->prepare('INSERT OR IGNORE INTO predicciones_semana(usuario_id, lunes, huevos, creado) VALUES (?, ?, ?, ?)');
-    $st->execute([$yo['id'], $lunes, $huevos, date('Y-m-d H:i:s')]);
-    if ($st->rowCount() === 0) error_json('Ya has apostado por esa semana y no se puede cambiar', 409);
+    if (($d['para'] ?? $lunes) !== $lunes) error_json('Esa apuesta ya está cerrada. Actualiza la pantalla', 409);
+    if (!guardar_apuesta($yo['id'], $lunes, $huevos, true)) error_json('Esa semana ya ha empezado: la apuesta no se puede cambiar', 409);
     responder(semana_estado($yo['id'], juego_usuarios()));
 }
 metodo_no_permitido();

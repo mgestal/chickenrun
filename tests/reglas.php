@@ -251,4 +251,14 @@ test('Juego: las recogidas sin autor no dan medallas', function () {
     igual([], titulos(juego_diario()));
 });
 
+test('F05-S7 La apuesta de la semana se cambia hasta el domingo a las 23:59', function () {
+    $abierta = fn(string $t) => semana_objetivo(strtotime($t));
+    igual([null, '2025-03-10', '2025-03-10', null],
+          array_map($abierta, ['2025-03-07 23:59:59', '2025-03-08 00:00:00', '2025-03-09 23:59:59', '2025-03-10 00:00:00']));
+    igual(true, guardar_apuesta(2, '2025-03-10', 4, true, '2025-03-08'));
+    igual(true, guardar_apuesta(2, '2025-03-10', 24, true, '2025-03-09'));
+    igual(false, guardar_apuesta(2, '2025-03-10', 30, true, '2025-03-10'));
+    igual([[2, 24]], db()->query("SELECT usuario_id, huevos FROM predicciones_semana WHERE lunes = '2025-03-10'")->fetchAll(PDO::FETCH_NUM));
+});
+
 ejecutar('Reglas', fn() => db()->beginTransaction(), fn() => db()->inTransaction() && db()->rollBack());

@@ -7,14 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v162 al hosting: api/gallinas_lib.php y api/gallinas.php; js/comun/diasemana.js y js/pantallas/puestas.js; css/styles.css, index.html y sw.js.
-- Probar en un móvil real las gráficas de Puestas, los récords y los participantes del podio.
+- Subir la v162 y la v163 al hosting: api/gallinas_lib.php, api/gallinas.php, api/juego.php y api/juego_lib.php; js/comun/diasemana.js, js/comun/apuestas.js, js/pantallas/puestas.js y js/pantallas/ajustes.js; css/styles.css, index.html y sw.js.
+- Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v163: las apuestas se pueden cambiar hasta las 23:59 del día anterior. Probada con tests y en Chromium a 400 px con datos ficticios.
 - v162: diagrama de bigotes por día de la semana. Probada con tests y en Chromium a 400 px con datos ficticios.
 - v161 (con la v160): hitos en las gráficas de Puestas, huevos por gallina y día, récords y todos los participantes. En main y subida al hosting por el propietario (26 dic 2026).
-- v149: falta probar el giro de Tirachinas en un Android real.
 
 BLOCK
 -----

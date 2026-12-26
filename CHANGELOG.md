@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v163 - 2026-12-26
+
+### Cambiado
+
+- Juegos → Apuestas: una apuesta ya hecha se puede cambiar hasta las 23:59 del día anterior (la de la semana, hasta el domingo a las 23:59).
+- La apuesta de la semana se cierra el domingo a las 23:59, en vez de a las 22:00.
+
 ## v162 - 2026-12-26
 
 ### Añadido

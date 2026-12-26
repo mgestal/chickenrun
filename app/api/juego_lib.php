@@ -49,7 +49,7 @@ const MADRUGADOR_DESDE = '05:00:00';   // antes de esa hora es trasnochar, no ma
 // Reglas configurables en Ajustes → Gamificación (valores por defecto en AJUSTES_DEFECTO):
 //   «adivina»: por los huevos de un día se apuesta desde adivina_apertura (20:30) del anterior hasta
 //   adivina_cierre (18:00) de ese día o hasta que se apunta la primera recogida de ese día, lo que llegue antes;
-//   entre medias no se puede. Una apuesta por persona y día, sin cambios.
+//   entre medias no se puede. Una apuesta por persona y día; se puede cambiar hasta las 23:59 del día anterior.
 //   Se resuelven a adivina_resultado (20:00). Puntos según la diferencia: exacto, a uno y a dos.
 //   oro_prob: huevo de oro, 1 de cada N tiradas (una por persona y día, solo hoy); 0 = desactivado.
 /** Reglas del juego leídas de los ajustes: cierre, apertura, resultado, puntos [dif => puntos] y oro. */
@@ -89,6 +89,21 @@ function adivina_objetivo(): ?string
     if ($h < reglas_juego()['cierre']) return hay_recogida_hoy() ? null : date('Y-m-d');
     if ($h >= reglas_juego()['apertura']) return date('Y-m-d', strtotime('+1 day'));
     return null;
+}
+
+/**
+ * Guarda la apuesta de una persona para el día $inicio o para la semana que empieza en $inicio ($semanal).
+ * Si ya había apostado, la cambia solo si $inicio aún no ha llegado ($hoy); si no, no toca nada y devuelve false.
+ */
+function guardar_apuesta(int $uid, string $inicio, int $huevos, bool $semanal = false, ?string $hoy = null): bool
+{
+    [$tabla, $col] = $semanal ? ['predicciones_semana', 'lunes'] : ['predicciones', 'fecha'];
+    $st = db()->prepare("INSERT OR IGNORE INTO $tabla(usuario_id, $col, huevos, creado) VALUES (?, ?, ?, ?)");
+    $st->execute([$uid, $inicio, $huevos, date('Y-m-d H:i:s')]);
+    if ($st->rowCount()) return true;
+    if (($hoy ?? date('Y-m-d')) >= $inicio) return false;
+    db()->prepare("UPDATE $tabla SET huevos = ? WHERE usuario_id = ? AND $col = ?")->execute([$huevos, $uid, $inicio]);
+    return true;
 }
 
 /** Tira el dado del huevo de oro tras guardar una recogida de hoy. Una sola tirada por persona y día. */
@@ -260,6 +275,7 @@ function adivina_estado(int $uid, array $usuarios): array
         // Cerrada antes de la hora porque ya hay recogidas de hoy (para explicarlo en la tarjeta).
         'cerrada_recogida' => $objetivo === null && date('H:i') < reglas_juego()['cierre'],
         'mia' => $paraObjetivo[$uid] ?? null,
+        'cambiable' => $objetivo !== null && $objetivo > $hoy,                 // la apuesta hecha aún se puede cambiar
         'apostado' => array_map($persona, array_keys($paraObjetivo)),        // quién ha apostado (sin cifras)
         'hoy' => ['fecha' => $hoy, 'llevamos' => $llevamos,
                   'apuestas' => array_map(fn($id, $h) => $persona($id) + ['huevos' => $h], array_keys($paraHoy), $paraHoy),
@@ -275,19 +291,18 @@ function adivina_estado(int $uid, array $usuarios): array
 
 // ---------------------------------------------------------------- Apuesta semanal
 // Cuántos huevos recogeremos entre todos de lunes a domingo. Se apuesta el sábado y el domingo anteriores, hasta
-// las SEMANA_CIERRE del domingo; una apuesta por persona y semana, sin cambios. Se resuelve el domingo a la hora del
+// las SEMANA_CIERRE del domingo; una apuesta por persona y semana, que se puede cambiar hasta entonces. Se resuelve el domingo a la hora del
 // resultado. Puntos según la diferencia (SEMANA_PUNTOS); quien queda más cerca (bot incluido) gana la semana y
 // la medalla 🗓️ (si el más cercano es el bot, nadie de la familia la gana esa semana). La gallina-bot apuesta su
 // estimación diaria (bot_prediccion) × 7.
 const SEMANA_PUNTOS = [0 => 10, 2 => 5, 5 => 2];   // diferencia máxima => puntos (el primer tramo que encaje)
-const SEMANA_CIERRE = '22:00';                     // el domingo, a esta hora, se cierra la apuesta de la semana siguiente
+const SEMANA_CIERRE = '23:59';                     // para los textos: se cierra al acabar el domingo (semana_objetivo)
 
-/** Lunes de la semana por la que se puede apostar ahora (null si está cerrado: del domingo a las 22:00 al viernes). */
-function semana_objetivo(): ?string
+/** Lunes de la semana por la que se puede apostar ahora (null si está cerrado: de lunes a viernes). */
+function semana_objetivo(?int $ahora = null): ?string
 {
-    $n = (int) date('N');
-    if ($n === 6 || ($n === 7 && date('H:i') < SEMANA_CIERRE)) return date('Y-m-d', strtotime('next monday'));
-    return null;
+    $ahora ??= time();
+    return (int) date('N', $ahora) >= 6 ? date('Y-m-d', strtotime('next monday', $ahora)) : null;
 }
 
 /** ¿Está resuelta la semana que empieza en $lunes? (desde la hora del resultado de su domingo) */

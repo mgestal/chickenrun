@@ -325,6 +325,41 @@ test('F05-S2 Un cambio de puntos afecta a las apuestas ya resueltas', function (
     igual(5, $puntos());
 });
 
+/** Deja abiertas las apuestas de mañana (o las de hoy) a cualquier hora. */
+function apuestas_abiertas(bool $manana): void
+{
+    $GLOBALS['P']->exec("UPDATE ajustes SET valor = '" . ($manana ? '00:00' : '24:00') . "' WHERE clave IN ('adivina_cierre', 'adivina_apertura')");
+}
+function apuestas_leo(): array
+{
+    return $GLOBALS['P']->query('SELECT fecha, huevos FROM predicciones WHERE usuario_id = ' . LEO)->fetchAll(PDO::FETCH_NUM);
+}
+test('F05-S4 Cambiar la apuesta de mañana', function () {
+    apuestas_abiertas(true);
+    bien(200, 'POST', 'juego.php?accion=adivina', ['huevos' => 4], 'Leo');
+    $a = bien(200, 'POST', 'juego.php?accion=adivina', ['huevos' => 24, 'para' => D(1)], 'Leo');
+    igual([24, true], [$a['mia'], $a['cambiable']]);
+    igual([[D(1), 24]], apuestas_leo());
+});
+test('F05-S5 El mismo día ya no se cambia', function () {
+    apuestas_abiertas(false);
+    alta($GLOBALS['P'], 'predicciones', ['usuario_id' => LEO, 'fecha' => HOY, 'huevos' => 4]);
+    bien(409, 'POST', 'juego.php?accion=adivina', ['huevos' => 24], 'Leo');
+    igual(false, bien(200, 'GET', 'juego.php', null, 'Leo')['adivina']['cambiable']);
+    igual([[HOY, 4]], apuestas_leo());
+});
+test('F05-S6 El mismo día se puede apostar por primera vez', function () {
+    apuestas_abiertas(false);
+    bien(200, 'POST', 'juego.php?accion=adivina', ['huevos' => 5], 'Leo');
+    igual([[HOY, 5]], apuestas_leo());
+});
+test('F05-S8 Una pantalla antigua no cambia la apuesta de otro día', function () {
+    apuestas_abiertas(true);
+    bien(200, 'POST', 'juego.php?accion=adivina', ['huevos' => 4], 'Leo');
+    bien(409, 'POST', 'juego.php?accion=adivina', ['huevos' => 24, 'para' => HOY], 'Leo');
+    igual([[D(1), 4]], apuestas_leo());
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {
@@ -522,6 +557,7 @@ ejecutar('API', function () {
               'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'diario'] as $t) $P->exec("DELETE FROM $t");
     $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
     $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'tarea_comida_dias'");
+    foreach (['cierre' => '18:00', 'apertura' => '20:30'] as $k => $h) $P->exec("UPDATE ajustes SET valor = '$h' WHERE clave = 'adivina_$k'");
     $VECINA = alta($P, 'compradores', ['nombre' => 'Vecina', 'precio_docena_cent' => 300]);
 }, function () {
     global $DIR;

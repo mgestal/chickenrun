@@ -488,11 +488,11 @@ export async function enviarAjustes(form) {
     aviso('Ubicación guardada');
   } else if (tipo === 'adivina') {
     if (!form.reportValidity()) return;
-    await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
+    await api('juego.php?accion=adivina', { method: 'POST', body: { huevos: Number(form.huevos.value), para: form.dataset.para } });
     aviso('🔮 ¡Apuesta guardada!');
   } else if (tipo === 'semana') {
     if (!form.reportValidity()) return;
-    await api('juego.php?accion=semana', { method: 'POST', body: { huevos: Number(form.huevos.value) } });
+    await api('juego.php?accion=semana', { method: 'POST', body: { huevos: Number(form.huevos.value), para: form.dataset.para } });
     aviso('🗓️ ¡Apuesta de la semana guardada!');
   } else if (tipo === 'categoria') {
     await api('categorias.php', { method: 'POST', body: { nombre: form.nombre.value } });
