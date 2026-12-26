@@ -22,13 +22,7 @@
 > [!NOTE]
 > Planeamos estos objetivos, por orden de prioridad, pero antes hay que responder una pregunta.
 
-### 1. El propietario sabe que las cuentas están bien antes de publicar
-
-Tests automáticos de las reglas de negocio: stock por origen, sacos, amortización, coste por docena y previsiones.
-
-- **Incógnita:** ¿basta un script PHP propio con una base de datos temporal, para no añadir dependencias?
-
-### 2. Quien cambia una pantalla no rompe las demás
+### 1. Quien cambia una pantalla no rompe las demás
 
 Dividir `app/js/app.js` poco a poco en ficheros por funcionalidad, sin frameworks ni compilación. Primero, utilidades y gráficas; después, Informes.
 

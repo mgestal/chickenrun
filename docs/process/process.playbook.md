@@ -56,7 +56,13 @@ El tipo es `feat`, `fix`, `refactor`, `test`, `docs` o `chore`. `main` siempre s
 
 ## 3. Verificar
 
-Cumple la [lista de «Hecho»](../../AGENTS.md#hecho). Comprueba cada Escenario que cambió. Prueba en una copia aislada:
+Cumple la [lista de «Hecho»](../../AGENTS.md#hecho). Comprueba cada Escenario que cambió.
+
+- Una regla de negocio nueva o cambiada lleva un test en `tests/`: las funciones, en `reglas.php`; los Escenarios, en `api.php`, con el ID al principio del nombre.
+- Calcula a mano el resultado esperado. Haz fallar el test una vez para ver que detecta el error.
+- Los tests usan datos y carpetas temporales. No necesitan una copia de la base de datos.
+
+Si cambia la interfaz, pruébala también en una copia aislada:
 
 1. Copia `app/` a una carpeta de pruebas, con una base de datos de prueba en `datos/ponedero.db`.
 2. Crea un administrador con `php tools/crear_usuario.php [nombre]`, desde la carpeta `app/` de esa copia.

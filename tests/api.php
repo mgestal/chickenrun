@@ -1,0 +1,241 @@
+<?php
+// Escenarios de docs/product/features/, por HTTP: permisos, validación, reglas y guardado juntos. El nombre empieza por su ID.
+// Las fechas son relativas a hoy («1 de diciembre» = D(-9), «10 de diciembre» = D(0)).
+declare(strict_types=1);
+require __DIR__ . '/base.php';
+
+$s = stream_socket_server('tcp://127.0.0.1:0');
+$BASE = 'http://' . stream_socket_get_name($s, false);
+fclose($s);
+$servidor = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', "error_log=$DIR/errores", '-S', substr($BASE, 7), '-t', $DIR],
+    [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $tubos);
+register_shutdown_function(function () use ($servidor) { proc_terminate($servidor); proc_close($servidor); });
+
+$COOKIE = [];
+/** Petición a la API como $quien. Devuelve [código, datos]. */
+function pide(string $metodo, string $ruta, ?array $datos = null, string $quien = 'Ana'): array
+{
+    global $BASE, $COOKIE;
+    $cab = ['X-Ponedero: 1', 'Content-Type: application/json'];
+    if (isset($COOKIE[$quien])) $cab[] = 'Cookie: ' . $COOKIE[$quien];
+    $r = file_get_contents("$BASE/api/$ruta", false, stream_context_create(['http' => ['method' => $metodo, 'header' => $cab,
+        'content' => $datos === null ? '' : json_encode($datos), 'ignore_errors' => true, 'timeout' => 10]]));
+    foreach ($http_response_header as $h) if (preg_match('/^Set-Cookie: (PONEDERO=[^;]+)/i', $h, $m)) $COOKIE[$quien] = $m[1];
+    return [(int) explode(' ', $http_response_header[0])[1], json_decode($r, true)];
+}
+/** Como pide(), pero falla si el código no es el esperado; devuelve solo los datos. */
+function bien(int $codigo, string $metodo, string $ruta, ?array $datos = null, string $quien = 'Ana'): array
+{
+    [$c, $d] = pide($metodo, $ruta, $datos, $quien);
+    igual($codigo, $c, "$metodo $ruta " . ($d['error'] ?? ''));
+    return $d;
+}
+
+for ($i = 0; $i < 200 && !($c = @stream_socket_client('tcp://' . substr($BASE, 7), $en, $es, 1)); $i++) usleep(25000);
+if (!$c) exit("No arranca el servidor de pruebas\n");
+fclose($c);
+pide('GET', 'auth.php?accion=usuarios');   // crea la base de datos
+$P = new PDO("sqlite:$DIR/datos/ponedero.db", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+foreach (['Ana' => 1, 'Leo' => 0] as $nombre => $admin) {
+    alta($P, 'usuarios', ['nombre' => $nombre, 'hash' => password_hash('prueba', PASSWORD_BCRYPT, ['cost' => 4]), 'admin' => $admin]);
+    if (pide('POST', 'auth.php?accion=login', ['usuario' => $nombre, 'password' => 'prueba'], $nombre)[0] !== 200) exit("No entra $nombre\n");
+}
+const ANA = 1;
+const LEO = 2;
+$VECINA = 0;
+
+function recibidos(string $fecha, int $huevos): void
+{
+    alta($GLOBALS['P'], 'entradas', ['fecha' => $fecha, 'huevos' => $huevos]);
+}
+function vende(int $codigo, int $huevos, array $mas = []): array
+{
+    return bien($codigo, 'POST', 'ventas.php', $mas + ['fecha' => HOY, 'comprador_id' => $GLOBALS['VECINA'], 'huevos' => $huevos]);
+}
+function n_ventas(): int
+{
+    return (int) $GLOBALS['P']->query('SELECT COUNT(*) FROM ventas')->fetchColumn();
+}
+/** La venta guardada, como sale en el listado (con el origen real de sus huevos). */
+function ultima_venta(): array
+{
+    return bien(200, 'GET', 'ventas.php')[0];
+}
+function balance(): array
+{
+    return bien(200, 'GET', 'informes.php?tipo=balance&desde=' . D(-9) . '&hasta=' . HOY);
+}
+function stock(): array
+{
+    return bien(200, 'GET', 'informes.php?tipo=stock');
+}
+
+// ---------------------------------------------------------------- F01 Stock por origen
+
+function dos_lotes(): void { global $P; puestas($P, D(-9), 6); puestas($P, HOY, 6); }
+
+test('F01-S1 Una venta se lleva los propios más antiguos', function () {
+    dos_lotes();
+    vende(201, 6);
+    igual(['propios' => [D(-9), D(-9)]], ultima_venta()['lotes']);
+    igual([['fecha' => HOY, 'huevos' => 6, 'origen' => 'propios']], stock()['lotes']);
+});
+test('F01-S2 El autoconsumo se lleva los más recientes', function () {
+    dos_lotes();
+    bien(201, 'POST', 'autoconsumo.php', ['fecha' => HOY, 'huevos' => 6], 'Leo');
+    igual(['propios' => [HOY, HOY]], ultima_venta()['lotes']);
+});
+test('F01-S3 Sin huevos bastantes y sin completar, no se guarda', function () {
+    global $P;
+    puestas($P, HOY, 4); recibidos(HOY, 12);
+    igual(true, str_starts_with(vende(409, 6)['error'], 'Solo hay 4 huevos propios'));
+    igual(0, n_ventas());
+});
+test('F01-S4 Con «Completar», toma lo que falta del otro origen', function () {
+    global $P;
+    puestas($P, HOY, 4); recibidos(HOY, 12);
+    vende(201, 6, ['completar' => 1]);
+    igual([4, 2], [ultima_venta()['huevos_propios'], ultima_venta()['huevos_recibidos']]);
+});
+test('F01-S5 Los descartes restan stock pero no son ventas', function () {
+    global $P;
+    puestas($P, HOY, 12);
+    vende(201, 3, ['descarte' => 1, 'motivo' => 'pasado']);
+    igual(9, stock()['stock']);
+    igual([3, 0], [balance()['descartados'], balance()['vendidos']]);
+});
+test('F01-S6 Una salida mixta lleva el reparto que se elige', function () {
+    global $P;
+    puestas($P, HOY, 10); recibidos(HOY, 6);
+    vende(201, 12, ['origen' => 'mixto', 'propios' => 8]);
+    igual([8, 4], [ultima_venta()['huevos_propios'], ultima_venta()['huevos_recibidos']]);
+    igual(['propios' => 2, 'recibidos' => 2], stock()['por_origen']);
+});
+test('F01-S7 Una mixta no se guarda si falta una parte', function () {
+    global $P;
+    puestas($P, HOY, 10); recibidos(HOY, 2);
+    igual(true, str_contains(vende(409, 12, ['origen' => 'mixto', 'propios' => 8])['error'], 'solo hay 2 recibidos (pides 4)'));
+    igual(0, n_ventas());
+});
+
+// ---------------------------------------------------------------- F02 Coste por docena
+
+function saco_30_dias(): void
+{
+    global $P;
+    $P->exec("UPDATE categorias SET saco_dias = 30 WHERE nombre = 'Pienso'");
+    gasto($P, D(-9), 'Pienso', 3000, ['apertura' => D(-9)]);
+    puestas($P, D(-9), 60); puestas($P, HOY, 60);
+}
+
+test('F02-S1 Costes de producción con un saco repartido por días', function () {
+    saco_30_dias();
+    igual([1000, 100, 3000], [balance()['coste_cent'], balance()['coste_docena_cent'], balance()['gastos_cent']]);
+});
+test('F02-S2 Los recibidos no cuentan en el denominador', function () {
+    saco_30_dias();
+    recibidos(HOY, 60);
+    igual([1000, 100, 60], [balance()['coste_cent'], balance()['coste_docena_cent'], balance()['recibidos']]);
+});
+test('F02-S3 Sin puestas no hay coste por docena', function () {
+    global $P;
+    gasto($P, HOY, 'Medicamentos', 500);
+    igual([500, null], [balance()['coste_cent'], balance()['coste_docena_cent']]);
+});
+// El interruptor está en el navegador, que resta amortizacion_cent (y inmovilizado_compras_cent en caja): aquí, las cifras.
+test('F02-S4 Sin amortización, el coste por docena queda a cero', function () {
+    global $P;
+    comedero($P, D(-9)); puestas($P, HOY, 120);
+    igual([100, 0], [balance()['coste_docena_cent'], balance()['coste_cent'] - balance()['amortizacion_cent']]);
+});
+test('F02-S6 El balance sin amortización quita el inmovilizado', function () {
+    global $P;
+    $precio = comedero($P, D(-9));
+    $b = balance();
+    igual([-1000, -$precio], [$b['ingresos_cent'] - $b['coste_cent'], $b['balance_cent']]);
+    igual([0, 0], [$b['coste_cent'] - $b['amortizacion_cent'], $b['gastos_cent'] - $b['inmovilizado_compras_cent']]);
+});
+
+// ---------------------------------------------------------------- F03 Arcade
+
+function partida(int $codigo, int $puntos, string $quien, string $juego = 'vuela'): array
+{
+    return bien($codigo, 'POST', 'arcade.php', ['juego' => $juego, 'puntos' => $puntos, 'segundos' => 20], $quien);
+}
+/** Récord anterior, de ayer (así el orden de llegada no depende del segundo). */
+function record_de(int $usuario, int $puntos): void
+{
+    alta($GLOBALS['P'], 'arcade_partidas', ['usuario_id' => $usuario, 'juego' => 'vuela', 'puntos' => $puntos, 'segundos' => 60, 'creado' => D(-1) . ' 12:00:00']);
+}
+
+test('F03-S1 Un récord absoluto da la medalla del juego', function () {
+    $r = partida(201, 12, 'Leo');
+    igual(['puntos' => 12, 'record_personal' => true, 'record_absoluto' => true, 'medalla' => true], $r['partida']);
+    igual([[LEO], 'Pollito volador'], [$r['titular'], $r['medalla']['nombre']]);
+});
+test('F03-S2 Una puntuación imposible no se guarda', function () {
+    igual('Puntuación no válida', partida(400, 200, 'Leo')['error']);
+    igual(0, (int) $GLOBALS['P']->query('SELECT COUNT(*) FROM arcade_partidas')->fetchColumn());
+});
+test('F03-S3 Un juego que no existe no se guarda', function () {
+    igual('Juego desconocido', partida(400, 1, 'Leo', 'parchis')['error']);
+});
+test('F03-S4 Si otra persona supera el récord, la medalla cambia de dueño', function () {
+    record_de(LEO, 30);
+    igual([ANA], partida(201, 31, 'Ana')['titular']);
+});
+test('F03-S5 En empate, la medalla se queda con quien llegó antes', function () {
+    record_de(LEO, 30);
+    igual([LEO], partida(201, 30, 'Ana')['titular']);
+});
+
+// ---------------------------------------------------------------- F04 Importe y F05 Juego
+
+test('F04-S1 Una venta que no llega a la docena', function () {
+    puestas($GLOBALS['P'], HOY, 30);
+    igual(292, vende(201, 10, ['precio_docena_cent' => 350, 'total_cent' => 1])['total_cent']);
+});
+test('F04-S2 Un regalo no genera ingresos', function () {
+    puestas($GLOBALS['P'], HOY, 30);
+    igual(0, vende(201, 12, ['precio_docena_cent' => 350, 'gratis' => 1])['total_cent']);
+    igual([0, 12], [balance()['ingresos_cent'], balance()['regalados']]);
+});
+test('F05-S1 Una recogida sin autor suma al stock, pero no al ranking', function () {
+    global $P;
+    puestas($P, HOY, 5); puestas($P, HOY, 3, LEO);
+    $r = bien(200, 'GET', 'juego.php?accion=periodo&desde=' . HOY . '&hasta=' . HOY);
+    igual(3, array_sum(array_column($r['clasificacion'], 'huevos')));
+    igual(8, stock()['stock']);
+});
+test('F05-S2 Un cambio de puntos afecta a las apuestas ya resueltas', function () {
+    global $P;
+    puestas($P, D(-3), 4, LEO);
+    alta($P, 'predicciones', ['usuario_id' => LEO, 'fecha' => D(-3), 'huevos' => 4]);
+    $puntos = function (): int {
+        foreach (bien(200, 'GET', 'juego.php', null, 'Leo')['adivina']['puntos'] as $x) if ($x['id'] === LEO) return $x['total'];
+        throw new Fallo('Leo no sale en los puntos');
+    };
+    igual(3, $puntos());
+    $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'adivina_exacto'");
+    igual(5, $puntos());
+});
+
+// ---------------------------------------------------------------- Permisos
+
+test('El dinero es solo para administradores', function () {
+    foreach (['ventas.php', 'gastos.php', 'pedidos.php', 'informes.php?tipo=balance', 'informes.php?tipo=acumulado'] as $r) {
+        bien(403, 'GET', $r, null, 'Leo');
+        bien(401, 'GET', $r, null, 'nadie');
+    }
+});
+
+ejecutar('API', function () {
+    global $P, $VECINA;
+    foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'predicciones', 'predicciones_bot',
+              'predicciones_semana', 'arcade_partidas', 'oro_tiradas'] as $t) $P->exec("DELETE FROM $t");
+    $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
+    $VECINA = alta($P, 'compradores', ['nombre' => 'Vecina', 'precio_docena_cent' => 300]);
+}, function () {
+    global $DIR;
+    if (is_file("$DIR/errores")) { echo '      ' . file_get_contents("$DIR/errores"); unlink("$DIR/errores"); }
+});

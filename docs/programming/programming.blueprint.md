@@ -41,6 +41,11 @@ Las reglas de negocio están en las Features, en `docs/product/features/`. Los t
 - Stock: `stock_lib.php` (`stock_total()`, `stock_simular()`). Coste, sacos y amortización: `sacos_lib.php` (`coste_segun_consumo()` tiene la fórmula; la usan `costes_periodo()` y `coste_acumulado()`). Previsiones: `prevision_lib.php`. Censo: `gallinas_lib.php`. Diario: `diario_lib.php`. Juego: `juego_lib.php`.
 - Interfaz: `comprobar_origen()` y `apertura_valida()` lanzan `ErrorRegla(mensaje, código)` si la regla no se cumple. `comun.php` la convierte en la respuesta JSON.
 
+### Tests (`tests/`)
+- Responsabilidad: comprueban las reglas de negocio y los Escenarios de las Features. No se suben al hosting.
+- Interfaz: `php tests/ejecutar.php`. Copia `app/api` a una carpeta temporal con su propia base de datos y falla si un Escenario no tiene test.
+- Decisión: un script PHP propio, sin PHPUnit. Así el proyecto sigue sin Composer ni dependencias. A cambio, solo hay las aserciones básicas.
+
 ### Esquema (`app/api/comun.php`)
 - Responsabilidad: crea las tablas y aplica las migraciones cuando `PRAGMA user_version` es distinto de `ESQUEMA_VERSION`.
 - Interfaz: `db()` devuelve el PDO. Las migraciones son idempotentes.

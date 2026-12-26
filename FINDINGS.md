@@ -17,5 +17,5 @@
 > [!NOTE]
 > Funciona, pero cada cambio cuesta más.
 
-- No hay tests automáticos: las reglas de negocio se comprueban a mano. **Encontrado por:** revisión externa.
+- La interfaz no tiene tests automáticos: las pantallas se comprueban a mano. **Encontrado por:** revisión externa.
 - `app/js/app.js` tiene más de 5.000 líneas y concentra todas las pantallas. **Encontrado por:** revisión externa.

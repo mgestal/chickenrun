@@ -22,19 +22,20 @@ El propietario fija el objetivo, las prioridades y los límites. Tú eliges cóm
 - Pide aprobación antes de copiar una base de datos de una instalación a otra.
 - Nunca escribas datos de prueba en una base de datos real. Prueba siempre en una copia aislada.
 - Nunca subas al repositorio una base de datos, sesiones, copias, nombres reales de la familia, correos, la URL del hosting ni coordenadas. Este repositorio es público.
-- Haz los cambios solo en `app/`, `docs/` y los documentos de la raíz.
+- Haz los cambios solo en `app/`, `tests/`, `docs/` y los documentos de la raíz.
 - Usa siempre `esc()` al poner texto en plantillas HTML.
 - No escribas código para una Spec en `draft`. Solo una persona cambia su estado a `approved`.
 - Escribe los documentos en español sencillo, con frases cortas (estilo ASD-STE100), y la interfaz en español de España.
 
 ## Hecho
 
-- Este comando pasa, desde la raíz:
+- Estos comandos pasan, desde la raíz:
 
 ```sh
 for f in app/api/*.php app/tools/*.php; do php -l "$f" || exit 1; done && for f in app/js/*.js; do node --check "$f" || exit 1; done
+php tests/ejecutar.php
 ```
 
-- Cada Escenario que cambió está comprobado en la copia aislada, y la prueba nombra su ID.
+- Cada Escenario que cambió tiene un test con su ID. Los que solo dependen del navegador se comprueban en la copia aislada.
 - Los documentos coinciden con el código: la Feature, `CHANGELOG.md`, `SESSION.txt` y `FINDINGS.md`.
 - Tu informe dice qué cambió, las pruebas, qué no comprobaste y cada decisión que el propietario tiene que confirmar.

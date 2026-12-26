@@ -318,6 +318,7 @@ app/
 
 ## Desarrollo
 
+- Los tests de las reglas de negocio se ejecutan desde la raíz con `php tests/ejecutar.php`. No necesitan dependencias ni tocan tus datos.
 - No hay paso de compilación: se edita y se recarga.
 - Para que los móviles reciban una versión nueva de la interfaz, sube el número de versión `N` en tres sitios:
   - `index.html`: `css/styles.css?v=N` y `js/app.js?v=N`;
