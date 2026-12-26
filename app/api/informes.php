@@ -344,17 +344,19 @@ switch ($_GET['tipo'] ?? '') {
                 $fc['huevos'] += $q; $fc['edades'] += $e * $q; $fc['edad_max'] = max($fc['edad_max'], $e);
                 if ($e >= FRESCURA_PRONTO) $fc['viejos'] += $q;
             }
-            // Rango: edad del huevo más reciente y del más antiguo de cada salida, de media entre sus salidas.
+            // Rango: edad del huevo más reciente y del más antiguo de cada salida, de media según los huevos de cada una (como la edad
+            // media, que así queda siempre dentro).
+            $n = array_sum($edadesSalida);
             $fc['salidas']++;
             $fc['propios'] += (int) ($sim['salidas'][(int) $v['id']]['propios'] ?? $v['huevos']);   // de qué origen salió de verdad
-            $fc['suma_min'] += min(array_keys($edadesSalida));
-            $fc['suma_max'] += max(array_keys($edadesSalida));
+            $fc['suma_min'] += $n * min(array_keys($edadesSalida));
+            $fc['suma_max'] += $n * max(array_keys($edadesSalida));
             unset($fc);
         }
         $fresComp = array_values(array_map(fn($c) => ['comprador' => $c['comprador'], 'autoconsumo' => $c['autoconsumo'],
             'huevos' => $c['huevos'], 'edad_media' => round($c['edades'] / $c['huevos'], 1), 'edad_max' => $c['edad_max'],
             'viejos' => $c['viejos'], 'salidas' => $c['salidas'], 'propios' => $c['propios'],
-            'rango' => [round($c['suma_min'] / $c['salidas'], 1), round($c['suma_max'] / $c['salidas'], 1)]], $fresComp));
+            'rango' => [round($c['suma_min'] / $c['huevos'], 1), round($c['suma_max'] / $c['huevos'], 1)]], $fresComp));
         usort($fresComp, fn($a, $b) => [$b['edad_media'], $a['comprador']] <=> [$a['edad_media'], $b['comprador']]);
         foreach ($salidasPeriodo as $v) {
             $n = (int) $v['huevos'];

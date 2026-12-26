@@ -7,12 +7,13 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir al hosting los ficheros de la v155 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v149 y, si faltan, los de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
+- Subir al hosting los ficheros de la v156 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v149 y, si faltan, los de la v148 (en api/, primero prevision_lib.php, comun.php, stock_lib.php y sacos_lib.php).
 - Dividir app.js por funcionalidad (ROADMAP, Siguiente 1). Antes, decidir módulos ES o scripts clásicos.
 
 LAST
 ----
-- Tests de las reglas de negocio: php tests/ejecutar.php (57 tests, 29 de 30 Escenarios; F02-S5 es solo de interfaz).
+- Tests de las reglas de negocio: php tests/ejecutar.php (58 tests, 29 de 30 Escenarios; F02-S5 es solo de interfaz).
+- v156: el rango de la frescura por comprador también se pondera por huevos (informes.php).
 - v155: «Frente al supermercado» explica los recibidos, y el rango total de Autoconsumo se pondera por huevos.
 - v154: «Frente al supermercado» en tarjeta propia, con las dos cuentas (solo producción y todo el gallinero). Reglas F02-S11 y S14.
 - v153: el ahorro frente al supermercado compara con lo que costó producir los huevos comidos (sin ventas). Solo cambia la interfaz.

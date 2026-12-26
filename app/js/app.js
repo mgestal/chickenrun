@@ -3223,7 +3223,7 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
       <ul class="leyenda-frescura pequeno">${FRESCURA.map((g, i) => (fr.grados[i] ? `<li class="${g.clase}"><span class="punto"></span>${g.txt} <b>${pct(fr.grados[i])} %</b> <span class="suave">(${fmtNum(fr.grados[i])})</span></li>` : '')).join('')}</ul>
       ${viejos ? `<p class="pequeno aviso-linea">⚠️ ${huevosTxt(viejos)} salieron con 22 días o más.</p>` : ''}
       <div class="tabla-scroll"><table class="tabla-compacta">
-        <thead><tr><th>Para</th><th title="Salidas en el periodo (ventas y regalos)">${thCorto('Entregas', 'Entr.')}</th><th>Huevos</th><th title="Parte de sus huevos que son propios (el resto, recibidos)">Propios</th><th>${thCorto('Edad media', 'Edad')}</th><th class="col-ancho" title="Edad media del huevo más reciente y del más antiguo de cada entrega">Rango</th><th class="col-ancho">Más viejo</th></tr></thead>
+        <thead><tr><th>Para</th><th title="Salidas en el periodo (ventas y regalos)">${thCorto('Entregas', 'Entr.')}</th><th>Huevos</th><th title="Parte de sus huevos que son propios (el resto, recibidos)">Propios</th><th>${thCorto('Edad media', 'Edad')}</th><th class="col-ancho" title="De media, según los huevos de cada entrega: edad del más reciente y del más antiguo">Rango</th><th class="col-ancho">Más viejo</th></tr></thead>
         <tbody>${fr.compradores.map((c) => {
           const pPropios = Math.round(c.propios / c.huevos * 100);
           return `<tr><td>${esc(c.comprador)}</td><td>${fmtNum(c.salidas)}</td><td>${fmtNum(c.huevos)}</td>
@@ -3233,7 +3233,7 @@ function htmlFrescuraInforme(fr, frAnt, cmpMedia) {
             <td class="celda-chip col-ancho">${chipEdad(c.edad_max, edadTxt(c.edad_max))}</td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media en sus entregas, edad del huevo más reciente y del más antiguo. El autoconsumo está en Informes y los descartes no cuentan.</p>
+      <p class="pequeno suave">Edad de cada huevo el día que salió (desde la puesta o desde que se recibió), según los lotes que se llevó cada salida. Es una reconstrucción a partir del stock. <b>Propios</b>: parte de sus huevos que son vuestros (el resto, recibidos; su edad cuenta desde que llegaron). <b>Rango</b>: de media según los huevos de cada entrega, edad del huevo más reciente y del más antiguo. El autoconsumo está en Informes y los descartes no cuentan.</p>
     </section>`;
 }
 

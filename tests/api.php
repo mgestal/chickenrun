@@ -192,6 +192,14 @@ test('F02-S10 El acumulado sin amortización quita el inmovilizado', function ()
     igual([600, 500], [$u[3], $u[3] - $u[7]]);
 });
 
+test('Frescura por comprador: el rango cuenta los huevos de cada entrega, como la edad media', function () {
+    global $P;
+    puestas($P, D(-8), 10); puestas($P, HOY, 2);
+    vende(201, 10); vende(201, 2);   // 10 huevos de 8 días y 2 de hoy
+    $c = balance()['frescura']['compradores'][0];
+    igual([6.7, [6.7, 6.7], 2], [$c['edad_media'], $c['rango'], $c['salidas']]);
+});
+
 function precio_super(int $codigo, int $cent, string $desde, int $pct = 80, string $quien = 'Ana'): array
 {
     return bien($codigo, 'PUT', 'ajustes.php', ['super_campero_cent' => $cent, 'super_desde' => $desde, 'super_m_pct' => $pct], $quien);

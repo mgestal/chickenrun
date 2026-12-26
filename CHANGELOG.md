@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v156 - 2026-12-26
+
+### Arreglado
+
+- Salidas → Frescura de lo entregado: el rango de cada comprador tiene en cuenta los huevos de cada entrega, igual que la edad media. Antes la media podía quedar fuera de su propio rango.
+
 ## v155 - 2026-12-26
 
 ### Cambiado
