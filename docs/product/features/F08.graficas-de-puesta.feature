@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: gallinas_lib.php (tasa_por_dia), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js.
+# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F08
@@ -39,3 +39,20 @@ Feature: Gráficas de puesta con los hitos del gallinero
       Given 5 gallinas ponen 5 huevos el primer día y 4 cada uno de los 7 siguientes
       When una persona mira solo los dos últimos días
       Then la media de 7 días es 0,83 el primero y 0,8 el segundo
+
+  Rule: El reparto por día de la semana debe usar siempre el último año, no el periodo elegido, y solo días terminados
+
+    @F08-S5
+    Scenario: Cinco semanas con puestas distintas
+      Given las gallinas pusieron 3, 5, 6, 2 y 4 huevos el mismo día de cinco semanas seguidas
+      And hoy ya se han recogido 20 huevos
+      When una persona mira solo la última semana
+      Then ese día de la semana tiene mediana 4, mitad central de 3 a 5 y bigotes de 2 a 6
+      And los 20 huevos de hoy no cuentan
+
+    @F08-S6
+    Scenario: Un día fuera de lo normal
+      Given las gallinas pusieron 4, 4, 5, 4 y 20 huevos el mismo día de la semana
+      When una persona abre Puestas
+      Then los 20 huevos salen como un punto suelto
+      And el bigote llega solo hasta 5

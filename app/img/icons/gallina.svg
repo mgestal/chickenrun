@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">
+  <title>Chicken Run</title>
+  <defs>
+    <g id="silueta">
+      <ellipse cx="268" cy="305" rx="138" ry="108"/>
+      <circle cx="176" cy="196" r="60"/>
+      <path d="M128 222 L214 150 L300 232 L190 330 Z"/>
+      <path d="M338 236 L398 150 Q428 132 436 168 L444 296 Q430 348 360 344 Z"/>
+    </g>
+  </defs>
+  <!-- Fondo a sangre (apto para icono "maskable") -->
+  <rect width="512" height="512" fill="#F5C04A"/>
+  <circle cx="256" cy="268" r="200" fill="#F8D27A"/>
+  <g transform="translate(256 262) scale(.82) translate(-256 -256)">
+  <!-- Líneas de velocidad (detrás, a la derecha) -->
+  <g stroke="#E3A034" stroke-width="12" stroke-linecap="round">
+    <path d="M424 200 H468"/>
+    <path d="M430 244 H486"/>
+    <path d="M420 288 H462"/>
+  </g>
+  <g transform="translate(-34 -34) rotate(-12 268 305)">
+    <!-- Patas a la carrera: una adelante, otra atrás levantada -->
+    <g stroke="#D9661F" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M240 396 L206 444 M206 444 L180 440 M206 444 L184 460 M206 444 L220 458"/>
+      <path d="M296 398 L314 440 L356 452 M356 452 L374 446 M356 452 L370 466"/>
+    </g>
+    <!-- Cresta y barba -->
+    <g fill="#D7342A" stroke="#5B3A1E" stroke-width="10">
+      <circle cx="150" cy="142" r="22"/>
+      <circle cx="178" cy="128" r="24"/>
+      <circle cx="206" cy="140" r="21"/>
+      <ellipse cx="134" cy="252" rx="15" ry="22"/>
+    </g>
+    <use xlink:href="#silueta" href="#silueta" fill="#5B3A1E" stroke="#5B3A1E" stroke-width="22" stroke-linejoin="round"/>
+    <use xlink:href="#silueta" href="#silueta" fill="#FFFBF2"/>
+    <!-- Pico (abierto, jadeando) -->
+    <path d="M126 180 L72 204 L126 226 Z" fill="#F08A24" stroke="#5B3A1E" stroke-width="10" stroke-linejoin="round"/>
+    <!-- Ala levantada hacia atrás -->
+    <path d="M226 290 Q290 226 378 250 Q362 330 290 346 Q244 344 226 290 Z" fill="#F1E2C6" stroke="#5B3A1E" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M262 304 Q306 276 348 278 M270 324 Q306 304 338 302" fill="none" stroke="#5B3A1E" stroke-width="7" stroke-linecap="round"/>
+    <!-- Ojo decidido -->
+    <circle cx="160" cy="186" r="10" fill="#2B1A0C"/>
+    <circle cx="163" cy="182" r="3" fill="#fff"/>
+    <path d="M144 166 L178 172" stroke="#5B3A1E" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <!-- Huevo saliendo disparado hacia atrás -->
+  <g stroke="#5B3A1E" stroke-width="8" stroke-linecap="round" fill="none">
+    <path d="M378 352 Q392 358 404 358"/>
+    <path d="M372 374 Q386 384 400 386"/>
+  </g>
+  <g transform="rotate(-62 444 380)">
+    <ellipse cx="444" cy="380" rx="30" ry="38" fill="#B8733D" stroke="#5B3A1E" stroke-width="10"/>
+    <ellipse cx="434" cy="366" rx="8" ry="12" fill="#D49A68"/>
+  </g>
+  </g>
+</svg>

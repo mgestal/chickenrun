@@ -7,6 +7,7 @@ import {
   $, deIso, diasEntre, docenas, esc, fmtFechaCorta, fmtNum, hoy, huevosTxt, lunesDe, sumarDias,
 } from '../nucleo/util.js';
 import { htmlClima, rellenarClima } from '../comun/clima.js';
+import { htmlDiaSemana } from '../comun/diasemana.js';
 import { htmlGallinas } from '../comun/gallinas.js';
 import { filaEntrada } from '../comun/recibidos.js';
 import { filaRecogida, recogidasPorDia } from '../comun/recogidas.js';
@@ -138,6 +139,7 @@ export async function vistaPuestas(el) {
     ${cifras}
     ${htmlGallinas(gallinas)}
     <section class="tarjeta">${cuerpo}</section>
+    ${htmlDiaSemana(gallinas.semana)}
     ${htmlClima()}
     <section class="tarjeta bloque" id="mapa-calor">
       <div class="cabecera-bloque"><h2>🗓️ Mapa del año</h2>

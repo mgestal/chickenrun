@@ -475,6 +475,23 @@ test('F08-S4 La media usa también los días anteriores al periodo', function ()
     igual([null, 0.83], array_map(fn($x) => $x === null ? null : round($x, 2), array_slice(array_column(graficas(D(-2))['dias'], 'media7'), 0, 2)));
 });
 
+test('F08-S5 Cinco semanas con puestas distintas', function () {
+    global $P;
+    foreach ([-35 => 3, -28 => 5, -21 => 6, -14 => 2, -7 => 4, 0 => 20] as $n => $h) puestas($P, D($n), $h);
+    $s = graficas(D(-6))['semana'];
+    igual([D(-35), D(-1)], [$s['desde'], $s['hasta']]);
+    $d = $s['dias'][date('N', strtotime(HOY)) - 1];
+    igual([5, 4.0, 4.0, 3.0, 5.0, 2, 6, []], [$d['n'], (float) $d['media'], (float) $d['mediana'], (float) $d['q1'], (float) $d['q3'], $d['bajo'], $d['alto'], $d['atipicos']]);
+    igual(35, array_sum(array_column($s['dias'], 'n')));
+});
+test('F08-S6 Un día fuera de lo normal', function () {
+    global $P;
+    igual(null, graficas(D(-6))['semana']);
+    foreach ([-35 => 4, -28 => 4, -21 => 5, -14 => 4, -7 => 20] as $n => $h) puestas($P, D($n), $h);
+    $d = graficas(D(-6))['semana']['dias'][date('N', strtotime(HOY)) - 1];
+    igual([4, 5, [20]], [$d['bajo'], $d['alto'], $d['atipicos']]);
+});
+
 // ---------------------------------------------------------------- F09 Récords de puesta
 
 function records(): array { return bien(200, 'GET', 'informes.php?tipo=records', null, 'Leo')['records']; }

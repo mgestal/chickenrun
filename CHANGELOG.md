@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v162 - 2026-12-26
+
+### Añadido
+
+- Puestas: «Huevos por día de la semana», un diagrama de bigotes con los datos del último año. No cambia con las fechas elegidas.
+
 ## v161 - 2026-12-26
 
 ### Añadido

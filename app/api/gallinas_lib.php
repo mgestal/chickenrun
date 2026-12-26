@@ -119,6 +119,38 @@ function tasa_por_dia(string $desde, string $hasta): array
 }
 
 /**
+ * Reparto de los huevos por día según el día de la semana, en los 365 días que acaban ayer (hoy no ha terminado) o en la última
+ * recogida, desde la primera; los días sin recogida en medio cuentan 0. No depende del filtro. null si no hay días.
+ * → {desde, hasta, dias: [lunes … domingo: {n, media, mediana, q1, q3, bajo, alto (bigotes: último dato a 1,5 × (q3 − q1) de la caja
+ *    como mucho), atipicos [huevos]}, o null si no hay ningún día]}.
+ */
+function puesta_por_dia_semana(): ?array
+{
+    $ayer = date('Y-m-d', strtotime('-1 day'));
+    [$primera, $ultima] = db()->query('SELECT MIN(fecha), MAX(fecha) FROM puestas')->fetch(PDO::FETCH_NUM);
+    if (!$primera || $primera > $ayer) return null;
+    $hasta = min($ultima, $ayer);
+    $desde = max($primera, date('Y-m-d', strtotime("$hasta -364 days")));
+    $por = array_fill(0, 7, []);
+    foreach (puesta_y_censo($desde, $hasta) as $f => [$huevos]) $por[date('N', strtotime($f)) - 1][] = $huevos;
+    return ['desde' => $desde, 'hasta' => $hasta, 'dias' => array_map(function ($v) {
+        if (!$v) return null;
+        sort($v);
+        $n = count($v);
+        $cuantil = function (float $p) use ($v, $n) {      // interpolación lineal entre los dos datos más cercanos
+            $i = ($n - 1) * $p;
+            $k = (int) floor($i);
+            return $v[$k] + ($i - $k) * (($v[$k + 1] ?? $v[$k]) - $v[$k]);
+        };
+        [$q1, $q3] = [$cuantil(.25), $cuantil(.75)];
+        $margen = 1.5 * ($q3 - $q1);
+        $dentro = array_filter($v, fn($x) => $x >= $q1 - $margen && $x <= $q3 + $margen);
+        return ['n' => $n, 'media' => array_sum($v) / $n, 'mediana' => $cuantil(.5), 'q1' => $q1, 'q3' => $q3, 'bajo' => min($dentro),
+                'alto' => max($dentro), 'atipicos' => array_values(array_diff_key($v, $dentro))];
+    }, $por)];
+}
+
+/**
  * Récords de puesta de siempre, hasta hoy, con todas las recogidas (también las que no tienen autor); null si no hay ninguna.
  * dia, semana (de lunes a domingo), mes y anio: {desde, hasta, huevos, dias (con huevos), repetido (veces más), actual (huevos del
  * periodo de hoy)}; en empate, el primero. media7: el día con la mejor media de 7 días de huevos por gallina (tasa_por_dia) o null.

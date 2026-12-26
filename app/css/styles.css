@@ -1137,3 +1137,15 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .res-item .participantes .fila { padding-left: 0; padding-right: 0; }
 .sg-cuerpo .res-item { background: var(--superficie); }
 .fila .der:has(.medallistas) { flex-shrink: 1; max-width: 55%; }
+
+/* Diagrama de bigotes por día de la semana (diasemana.js) */
+.b-bigote { stroke: var(--primario-osc); stroke-width: 1.5; }
+rect.b-caja { fill: #F6C99B; stroke: var(--primario-osc); stroke-width: 1; }
+line.b-mediana { stroke: var(--tinta); stroke-width: 3; }
+circle.b-media { fill: #fff; stroke: var(--tinta); stroke-width: 2; }
+circle.b-atipico { fill: none; stroke: var(--primario-osc); stroke-width: 1.5; }
+.bigotes-ley { flex-wrap: wrap; gap: .2rem .9rem; margin: .3rem 0 .5rem; }
+.g-leyenda i.b-caja { background: #F6C99B; border: 1px solid var(--primario-osc); }
+.g-leyenda i.b-mediana { background: var(--tinta); height: 3px; vertical-align: 3px; }
+.g-leyenda i.b-media, .g-leyenda i.b-atipico { width: .6rem; height: .6rem; border-radius: 50%; border: 2px solid var(--tinta); }
+.g-leyenda i.b-atipico { border: 1.5px solid var(--primario-osc); }
