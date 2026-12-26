@@ -44,7 +44,15 @@ Los ID son únicos y no se reutilizan: Features `F01`, Escenarios `F01-S1`, lím
 
 ## 2. Desarrollar
 
-Trabaja en la rama `main` y solo en la copia maestra `app/`. Una regla de negocio va en un `*_lib.php`.
+Trabaja solo en la copia maestra `app/`. Una regla de negocio va en un `*_lib.php`.
+
+| Cambio | Rama | Ejemplo |
+|---|---|---|
+| Pequeño: cabe en un commit | `main` | — |
+| En varios pasos, sin Spec | `tipo/descripción` | `refactor/dividir-app-js` |
+| Con Spec | `tipo/id-descripción` | `feat/S0001-avisos` |
+
+El tipo es `feat`, `fix`, `refactor`, `test`, `docs` o `chore`. `main` siempre se puede publicar.
 
 ## 3. Verificar
 
@@ -62,6 +70,9 @@ Escribe en `FINDINGS.md` solo lo que no pudiste corregir.
 2. Si cambia un fichero de la interfaz, sube el número de versión N en `app/index.html` (`?v=N`) y en `app/sw.js` (`CACHE` y `SHELL`).
 3. Si cambia el esquema, sube `ESQUEMA_VERSION` en `app/api/comun.php`.
 4. Apunta en `CHANGELOG.md` lo que ven los usuarios. Si cambia una función del README, actualízalo.
-5. Pide la aprobación del propietario. Después haz el commit y el push a `main`. El mensaje es «Área: cambio (vN)», en español; el cuerpo da el motivo y la prueba. No los copies en otro documento.
+5. Pide la aprobación del propietario. Después haz el commit y el push. Si hay una rama, intégrala en `main` después de la aprobación.
+   - El mensaje sigue Conventional Commits, en español: `tipo(ámbito): resultado (vN)`. Ejemplo: `fix(puestas): sin desplazamiento a lo ancho (v146)`.
+   - Pon la versión solo si cambia N, y el ID de la Spec o del Escenario si lo hay: `(S0001, v150)`.
+   - Haz un commit por cada cambio distinto. El cuerpo da el motivo y la prueba. No los copies en otro documento.
 6. Dile al propietario qué ficheros de `app/` tiene que subir por FTP, y en qué orden si importa. Nunca se sobrescribe la carpeta `datos/` del servidor.
 7. Abre la app y comprueba que carga la versión nueva.

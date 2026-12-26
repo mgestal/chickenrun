@@ -14,7 +14,7 @@ NEXT
 LAST
 ----
 - v148: reglas de stock, coste y previsiones definidas una sola vez en los *_lib.php.
-- Documentación adaptada a AIDDbook 1.2.2.
+- Documentación adaptada a AIDDbook 1.2.2, con Conventional Commits y ramas solo para cambios en varios pasos.
 
 BLOCK
 -----
