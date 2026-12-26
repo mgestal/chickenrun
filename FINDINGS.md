@@ -17,5 +17,4 @@
 > [!NOTE]
 > Funciona, pero cada cambio cuesta más.
 
-- La interfaz no tiene tests automáticos: las pantallas se comprueban a mano. **Encontrado por:** revisión externa.
-- `app/js/app.js` tiene más de 5.000 líneas y concentra todas las pantallas. **Encontrado por:** revisión externa.
+- La interfaz no tiene tests automáticos de comportamiento: `tests/modulos.js` solo comprueba cómo encajan los módulos, y las pantallas se comprueban a mano. **Encontrado por:** revisión externa.

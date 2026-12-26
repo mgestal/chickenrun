@@ -11,9 +11,67 @@
   <link rel="icon" href="icons/favicon-2-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="icons/icon-2-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=156">
-  <script src="js/curiosidades.js?v=156" defer></script>
-  <script src="js/app.js?v=156" defer></script>
+  <link rel="stylesheet" href="css/styles.css?v=157">
+  <script>
+    // Si falta un módulo (p. ej., sin subir al hosting) o no cuadra con los demás, la app no arranca:
+    // se dice cuál en la pantalla de carga, en vez de quedarse en «Cargando…». app.js pone window.ponederoListo.
+    (function () {
+      var fallos = [];
+      function decir() {
+        var msg = document.getElementById('arranque-msg'), boton = document.getElementById('reintentar');
+        if (!msg || !fallos.length || window.ponederoListo) return;
+        msg.textContent = 'La app no puede arrancar. Revisa: ' + fallos.join(' · ');
+        boton.hidden = false;
+        boton.onclick = function () { location.reload(); };
+      }
+      window.addEventListener('error', function (e) {
+        if (window.ponederoListo) return;
+        var url = e.target.src || e.target.href;
+        if (url && !/\.js(\?|$)/.test(url)) return;   // una imagen o un icono no impiden arrancar
+        var que = url ? url.replace(document.baseURI.replace(/[^/]*$/, ''), '').replace(/\?.*/, '') : e.message;
+        if (fallos.indexOf(que) < 0) fallos.push(que);
+        decir();
+      }, true);
+      document.addEventListener('DOMContentLoaded', decir);
+    })();
+  </script>
+  <script src="js/app.js?v=157" type="module"></script>
+  <!-- Los módulos que importa app.js, para bajarlos a la vez. Sin ?v=N: el navegador comprueba siempre si han cambiado. -->
+  <link rel="modulepreload" href="js/nucleo/api.js">
+  <link rel="modulepreload" href="js/nucleo/componentes.js">
+  <link rel="modulepreload" href="js/nucleo/estado.js">
+  <link rel="modulepreload" href="js/nucleo/graficas.js">
+  <link rel="modulepreload" href="js/nucleo/router.js">
+  <link rel="modulepreload" href="js/nucleo/sesion.js">
+  <link rel="modulepreload" href="js/nucleo/util.js">
+  <link rel="modulepreload" href="js/comun/apuestas.js">
+  <link rel="modulepreload" href="js/comun/arcade.js">
+  <link rel="modulepreload" href="js/comun/celebraciones.js">
+  <link rel="modulepreload" href="js/comun/clima.js">
+  <link rel="modulepreload" href="js/comun/curiosidades.js">
+  <link rel="modulepreload" href="js/comun/dia.js">
+  <link rel="modulepreload" href="js/comun/diario.js">
+  <link rel="modulepreload" href="js/comun/encargos.js">
+  <link rel="modulepreload" href="js/comun/frescura.js">
+  <link rel="modulepreload" href="js/comun/gallinas.js">
+  <link rel="modulepreload" href="js/comun/gastos.js">
+  <link rel="modulepreload" href="js/comun/movimientos.js">
+  <link rel="modulepreload" href="js/comun/recibidos.js">
+  <link rel="modulepreload" href="js/comun/recogidas.js">
+  <link rel="modulepreload" href="js/comun/resumen.js">
+  <link rel="modulepreload" href="js/comun/salidas.js">
+  <link rel="modulepreload" href="js/comun/stock.js">
+  <link rel="modulepreload" href="js/comun/tiempo.js">
+  <link rel="modulepreload" href="js/pantallas/ajustes.js">
+  <link rel="modulepreload" href="js/pantallas/almacen.js">
+  <link rel="modulepreload" href="js/pantallas/calendario.js">
+  <link rel="modulepreload" href="js/pantallas/diario.js">
+  <link rel="modulepreload" href="js/pantallas/gastos.js">
+  <link rel="modulepreload" href="js/pantallas/informes.js">
+  <link rel="modulepreload" href="js/pantallas/inicio.js">
+  <link rel="modulepreload" href="js/pantallas/juegos.js">
+  <link rel="modulepreload" href="js/pantallas/puestas.js">
+  <link rel="modulepreload" href="js/pantallas/salidas.js">
 </head>
 <body>
   <!-- Pantalla de carga / sin conexión -->

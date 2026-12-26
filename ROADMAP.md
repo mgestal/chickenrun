@@ -22,11 +22,7 @@
 > [!NOTE]
 > Planeamos estos objetivos, por orden de prioridad, pero antes hay que responder una pregunta.
 
-### 1. Quien cambia una pantalla no rompe las demás
-
-Dividir `app/js/app.js` poco a poco en ficheros por funcionalidad, sin frameworks ni compilación. Primero, utilidades y gráficas; después, Informes.
-
-- **Incógnita:** ¿módulos ES o scripts clásicos? Los ficheros se suben a mano, y con módulos ES olvidar uno puede impedir que arranque la app.
+Nada todavía.
 
 ## Más adelante
 

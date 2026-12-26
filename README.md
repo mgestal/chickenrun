@@ -297,7 +297,12 @@ app/
 │   ├── juego.php  juego_lib.php   Ranking, medallas, trofeos, rachas, apuestas y huevo de oro
 │   ├── ajustes.php  usuarios.php
 │   └── copia.php  copias_lib.php  Copias de seguridad y restauración (copia_remota.php: descarga con token)
-├── js/app.js             Toda la interfaz (vanilla JS)
+├── js/                   Interfaz: módulos ES sin compilar; cada uno declara de quién depende
+│   ├── app.js            Arranque, acciones y eventos: une las pantallas
+│   ├── nucleo/           Utilidades, API, estado, router, sesión, componentes y gráficas
+│   ├── comun/            Diálogos y piezas que comparten varias pantallas
+│   ├── pantallas/        Una por vista
+│   └── arcade.js  arcade-granja.js  matter.min.js   Minijuegos (se cargan al jugar)
 ├── css/styles.css
 ├── icons/  img/          Iconos de la app y banner
 ├── datos/                Base de datos, sesiones y copias (no se sirve por web)
@@ -319,11 +324,12 @@ app/
 
 ## Desarrollo
 
-- Los tests de las reglas de negocio se ejecutan desde la raíz con `php tests/ejecutar.php`. No necesitan dependencias ni tocan tus datos.
+- Los tests de las reglas de negocio se ejecutan desde la raíz con `php tests/ejecutar.php`. No tocan tus datos ni necesitan dependencias, salvo Node (20 o posterior) para comprobar los módulos de `app/js`.
 - No hay paso de compilación: se edita y se recarga.
 - Para que los móviles reciban una versión nueva de la interfaz, sube el número de versión `N` en tres sitios:
   - `index.html`: `css/styles.css?v=N` y `js/app.js?v=N`;
   - `sw.js`: las mismas dos rutas en `SHELL`;
   - `sw.js`: `CACHE = 'ponedero-vN'`.
+- Los módulos de `js/nucleo`, `js/comun` y `js/pantallas` no llevan versión: el navegador comprueba siempre si han cambiado. Si añades uno, ponlo en `index.html` (`modulepreload`) y en `SHELL` de `sw.js`; el test avisa si falta.
 - Los cambios en la base de datos van en `crear_esquema()` (`api/comun.php`) y deben ser idempotentes: comprobar si la columna existe antes de hacer `ALTER TABLE`. Después hay que **subir `ESQUEMA_VERSION`** en 1: el esquema solo se revisa cuando la versión guardada en la base de datos (`PRAGMA user_version`) no coincide, para no cargar el servidor en cada petición.
 - Internamente parte del código conserva el nombre original del proyecto, «ponedero» (cookie, cabecera CSRF, caché del service worker y nombre del fichero de la base de datos).

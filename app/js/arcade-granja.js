@@ -1,5 +1,5 @@
 // Juegos → Arcade: nueve minijuegos más (traídos de los artefactos de Claude y adaptados a la app). Se carga
-// junto a js/arcade.js (cargarArcade() en app.js) y los añade a window.Arcade con la misma interfaz:
+// junto a js/arcade.js (cargarArcade() en comun/arcade.js) y los añade a window.Arcade con la misma interfaz:
 //   window.Arcade.<juego>(canvas, {record, velocidad}) → {fin: Promise<{puntos, huevos, segundos} | null>, parar()}
 //   gallinero: Guarda el gallinero (tocar zorros) · picotea: Picotea (laberinto) · pollitos: Pollitos en fila
 //   (serpiente) · bomba: Huevo bomba (huevos que explotan) · vuela: Vuela, pollito (aletear entre vallas) ·

@@ -1,4 +1,4 @@
-// Juegos → Arcade: minijuegos en canvas, sin librerías. Se carga solo al abrir un juego (cargarArcade() en app.js).
+// Juegos → Arcade: minijuegos en canvas, sin librerías. Se carga solo al abrir un juego (cargarArcade() en comun/arcade.js).
 // window.Arcade.atrapa(canvas, {record, velocidad}) y window.Arcade.carrera(canvas, {record, velocidad})
 //   → {fin: Promise<{puntos, huevos, segundos} | null>, parar()}; fin se resuelve al acabar la partida
 //   (o null si se para antes). velocidad: 1 = normal (Ajustes → Gamificación, 0,5-2): acelera el reloj del

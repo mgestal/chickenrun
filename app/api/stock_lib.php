@@ -241,7 +241,7 @@ function comprobar_origen(array $salida, bool $completar): void
 }
 
 // Frescura (edad en días desde la puesta, o desde que se recibieron): 0-3 recién puestos, 4-9 extrafrescos,
-// 10-21 frescos, 22-28 consumir pronto, más de 28 pasados. Los grados completos están en app.js (FRESCURA).
+// 10-21 frescos, 22-28 consumir pronto, más de 28 pasados. Los grados completos están en js/comun/frescura.js (FRESCURA).
 const FRESCURA_PRONTO = 22;
 const FRESCURA_PASADO = 29;
 const FRESCURA_LIMITES = [3, 9, 21, 28];   // último día de cada grado (el quinto, pasados, es el resto)

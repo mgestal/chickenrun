@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v157 - 2026-12-26
+
+### Cambiado
+
+- La interfaz se divide en módulos, sin cambios en las pantallas. Si falta un fichero o no cuadra con los demás, la pantalla de carga dice cuál.
+
 ## v156 - 2026-12-26
 
 ### Arreglado

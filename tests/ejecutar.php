@@ -3,6 +3,7 @@
 // Sin dependencias. Cada grupo trabaja con una copia temporal de app/api y su propia base de datos, que se borran al
 // terminar: nunca se lee ni se escribe en app/datos ni en /var/lib/ponedero.
 //   reglas.php → funciones de los *_lib.php.   api.php → Escenarios de las Features, por HTTP con el servidor de PHP.
+//   modulos.js → imports, capas y ciclos de app/js, y las listas de index.html y sw.js. Necesita Node (20 o posterior).
 // Termina con código 0 si todo pasa y todos los Escenarios tienen test.
 declare(strict_types=1);
 
@@ -35,8 +36,10 @@ foreach (['reglas', 'api'] as $grupo) {
     $p = proc_open([PHP_BINARY, __DIR__ . "/$grupo.php", $dir], [1 => ['file', "$dir/salida", 'w'], 2 => ['file', "$dir/salida", 'a']], $tubos);
     $procesos[$grupo] = [$p, "$dir/salida"];
 }
-$mal = false;
-$salida = '';
+$p = proc_open(['node', '--expose-internals', __DIR__ . '/modulos.js', $app], [1 => ['file', "$raiz/modulos", 'w'], 2 => ['file', "$raiz/modulos", 'a']], $tubos);
+if ($p) $procesos['modulos'] = [$p, "$raiz/modulos"];
+$mal = !$p;   // sin Node no se comprueban los módulos: no se da por bueno
+$salida = $p ? '' : "FALLA módulos de app/js: hace falta Node\n";
 foreach ($procesos as [$p, $fichero]) {
     while (($e = proc_get_status($p))['running']) usleep(20000);
     if ($e['exitcode'] !== 0) $mal = true;

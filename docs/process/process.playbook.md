@@ -73,12 +73,12 @@ Escribe en `FINDINGS.md` solo lo que no pudiste corregir.
 ## 4. Entregar
 
 1. Cierra la Spec: archívala o bórrala. La Feature sigue vigente.
-2. Si cambia un fichero de la interfaz, sube el número de versión N en `app/index.html` (`?v=N`) y en `app/sw.js` (`CACHE` y `SHELL`).
+2. Si cambia un fichero de la interfaz, sube el número de versión N en `app/index.html` (`?v=N`) y en `app/sw.js` (`CACHE` y `SHELL`). Los módulos no llevan versión; uno nuevo va en las dos listas.
 3. Si cambia el esquema, sube `ESQUEMA_VERSION` en `app/api/comun.php`.
 4. Apunta en `CHANGELOG.md` lo que ven los usuarios. Si cambia una función del README, actualízalo.
 5. Pide la aprobación del propietario. Después haz el commit y el push. Si hay una rama, intégrala en `main` después de la aprobación.
    - El mensaje sigue Conventional Commits, en español: `tipo(ámbito): resultado (vN)`. Ejemplo: `fix(puestas): sin desplazamiento a lo ancho (v146)`.
    - Pon la versión solo si cambia N, y el ID de la Spec o del Escenario si lo hay: `(S0001, v150)`.
    - Haz un commit por cada cambio distinto. El cuerpo da el motivo y la prueba. No los copies en otro documento.
-6. Dile al propietario qué ficheros de `app/` tiene que subir por FTP, y en qué orden si importa. Nunca se sobrescribe la carpeta `datos/` del servidor.
+6. Dile al propietario qué ficheros de `app/` tiene que subir por FTP, y en qué orden si importa. En `app/js/`: primero los módulos que otros importan (`nucleo/`, `comun/`, `pantallas/`), después `index.html`, `app.js` y `sw.js`. Nunca se sobrescribe la carpeta `datos/` del servidor.
 7. Abre la app y comprueba que carga la versión nueva.

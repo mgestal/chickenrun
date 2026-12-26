@@ -1,7 +1,6 @@
-/* Chicken Run: curiosidades sobre gallinas y huevos («¿Sabías que…?»), una al día (curiosidadDelDia en app.js).
+/* Chicken Run: curiosidades sobre gallinas y huevos («¿Sabías que…?»), una al día (curiosidadDelDia en apuestas.js).
  * Para añadir más, basta con añadirlas a la lista (texto plano, sin HTML). */
-'use strict';
-const CURIOSIDADES = [
+export const CURIOSIDADES = [
   "Una gallina tarda entre 24 y 26 horas en fabricar un huevo, y casi 20 de esas horas son solo para la cáscara.",
   "Como cada huevo tarda algo más de un día, la gallina pone cada día un poco más tarde… hasta que un día descansa y vuelve a empezar por la mañana.",
   "Una gallina puede empezar a formar el siguiente huevo menos de una hora después de poner el anterior.",

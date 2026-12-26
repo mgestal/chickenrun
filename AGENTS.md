@@ -32,9 +32,11 @@ El propietario fija el objetivo, las prioridades y los límites. Tú eliges cóm
 - Estos comandos pasan, desde la raíz:
 
 ```sh
-for f in app/api/*.php app/tools/*.php; do php -l "$f" || exit 1; done && for f in app/js/*.js; do node --check "$f" || exit 1; done
+for f in app/api/*.php app/tools/*.php; do php -l "$f" || exit 1; done && for f in app/js/arcade*.js app/sw.js; do node --check "$f" || exit 1; done
 php tests/ejecutar.php
 ```
+
+  `node --check` no detecta errores en los módulos ES. Los comprueba `tests/modulos.js`, que lanza `ejecutar.php`.
 
 - Cada Escenario que cambió tiene un test con su ID. Los que solo dependen del navegador se comprueban en la copia aislada.
 - Los documentos coinciden con el código: la Feature, `CHANGELOG.md`, `SESSION.txt` y `FINDINGS.md`.

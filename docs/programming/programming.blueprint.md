@@ -16,16 +16,26 @@
 ## Arquitectura
 
 ```
-Navegador (app/index.html + js/app.js)  ──JSON──▶  app/api/*.php  ──PDO──▶  datos/ponedero.db
+Navegador (app/index.html + js/)        ──JSON──▶  app/api/*.php  ──PDO──▶  datos/ponedero.db
         │                                                 │
         └── Open-Meteo (tiempo)                           └── datos/copias/ (copias diarias)
 ```
 
 Las reglas de negocio están en las Features, en `docs/product/features/`. Los términos, en el [glosario](../product/glossary.md).
 
-### Interfaz (`app/js/app.js`)
-- Responsabilidad: todas las vistas, diálogos y gráficas. Router por hash (`VISTAS`). Acciones por delegación en `[data-accion]`.
-- Interfaz: llama a la API con `api(ruta, {method, body})`, que envía la cabecera CSRF `X-Ponedero: 1`.
+### Interfaz (`app/js/`)
+
+| Capa | Responsabilidad | Puede importar |
+|---|---|---|
+| `nucleo/` | Utilidades, API, estado, router, sesión, componentes y gráficas | `nucleo/` |
+| `comun/` | Diálogos y piezas que comparten varias pantallas | `nucleo/`, `comun/` |
+| `pantallas/` | Una por vista. Una pantalla no importa otra | `nucleo/`, `comun/` |
+| `app.js` | Arranque: `VISTAS`, acciones (`[data-accion]`) y eventos. Nadie lo importa | todas |
+
+- Interfaz: llama a la API con `api(ruta, {method, body})` (`nucleo/api.js`), que envía la cabecera CSRF `X-Ponedero: 1`. Después de guardar, un diálogo llama a `refrescar()` (`nucleo/router.js`).
+- Sin ciclos: donde dos módulos se necesitan, `app.js` los une al arrancar (`configurarRutas()`, `registrarDialogosDia()` y `alCaducarSesion()`).
+- Decisión: módulos ES nativos, no scripts clásicos. Contexto: un solo fichero de más de 5.000 líneas hacía difícil saber a qué afecta un cambio. Consecuencia: cada fichero declara de quién depende y no hace falta compilar. A cambio, si falta un fichero, la app no arranca: `index.html` dice cuál en la pantalla de carga, y `tests/modulos.js` lo comprueba antes.
+- Decisión: solo `app.js` lleva `?v=N`. Con versión en cada `import`, cada entrega obligaría a subir todos los ficheros. El servidor (`no-cache`) y el service worker hacen que el navegador compruebe siempre si un módulo ha cambiado.
 - Estilo: colores por acción en `app/css/styles.css` (`--c-*`), tarjetas y tablas compactas. Mantén el estilo actual cuando cambies una vista.
 
 ### Minijuegos (`app/js/arcade.js`, `app/js/arcade-granja.js`)
@@ -43,6 +53,7 @@ Las reglas de negocio están en las Features, en `docs/product/features/`. Los t
 
 ### Tests (`tests/`)
 - Responsabilidad: comprueban las reglas de negocio y los Escenarios de las Features. No se suben al hosting.
+- Interfaz de la app: `modulos.js` comprueba los `import`, las capas, los ciclos y las listas de `index.html` y `sw.js`. Usa el analizador interno de Node (`--expose-internals`), para no instalar nada.
 - Interfaz: `php tests/ejecutar.php`. Copia `app/api` a una carpeta temporal con su propia base de datos y falla si un Escenario no tiene test.
 - Decisión: un script PHP propio, sin PHPUnit. Así el proyecto sigue sin Composer ni dependencias. A cambio, solo hay las aserciones básicas.
 
