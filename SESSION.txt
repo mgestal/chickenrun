@@ -7,12 +7,11 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir al hosting la v157, en este orden: js/nucleo, js/comun y js/pantallas; index.html; js/app.js; sw.js. Después se puede borrar js/curiosidades.js.
-- Subir también, si faltan, los de la v156 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v148 y v149.
+- Confirmar con el propietario si están en el hosting los ficheros de api/ anteriores a la v157. Si faltan, subir los de la v156 (api/super_lib.php, api/stock_lib.php y api/sacos_lib.php antes que api/informes.php y api/ajustes.php) y los de la v148 y v149.
 
 LAST
 ----
-- v157: app.js dividido en 35 módulos ES por capas, sin cambios de comportamiento. En la copia aislada, el HTML de todas las pantallas y los datos guardados son iguales que en la v156.
+- v157: app.js dividido en 35 módulos ES por capas, sin cambios de comportamiento. En main y subida al hosting por el propietario (26 dic 2026). En la copia aislada, el HTML de todas las pantallas y los datos guardados son iguales que en la v156.
 - tests/modulos.js comprueba imports, capas, ciclos y las listas de index.html y sw.js (lo lanza php tests/ejecutar.php).
 - v149: falta probar el giro de Tirachinas en un Android real.
 
