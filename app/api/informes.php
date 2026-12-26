@@ -1,5 +1,6 @@
 <?php
 // ?tipo=resumen | stock | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
+//      | records (récords de puesta de siempre)
 //      | clima (&desde&hasta: huevos y gallinas por día del periodo y de los últimos 12 meses)
 //      | acumulado (&anio) | exportar (&desde&hasta: CSV con todos los movimientos)
 declare(strict_types=1);
@@ -11,8 +12,8 @@ require __DIR__ . '/super_lib.php';
 require_once __DIR__ . '/revision_lib.php';
 require_once __DIR__ . '/prevision_lib.php';   // prevision_semana(); incluye gallinas_lib.php
 $yo = requerir_sesion();
-// resumen, stock, calendario y clima (huevos) son para todos; el resto (dinero) solo para administradores.
-if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario', 'clima'], true) && !$yo['admin']) {
+// resumen, stock, calendario, clima y records (huevos) son para todos; el resto (dinero) solo para administradores.
+if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario', 'clima', 'records'], true) && !$yo['admin']) {
     error_json('Solo para administradores', 403);
 }
 
@@ -173,6 +174,9 @@ switch ($_GET['tipo'] ?? '') {
             'stock_fin' => ['propios' => $media($fin['propios']), 'recibidos' => $media($fin['recibidos'])],
         ]);
 
+    case 'records':                                 // Puestas → Mejor día: récords de siempre
+        responder(['records' => records_puesta()]);
+
     case 'clima':
         // Puestas → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),
         // del periodo y de los últimos 12 meses hasta la última recogida apuntada (o desde la primera puesta).
@@ -191,19 +195,7 @@ switch ($_GET['tipo'] ?? '') {
             $out['anual'] = ['desde' => $aDesde, 'hasta' => $tope];
             $ini = $out['periodo'] ? min($pDesde, $aDesde) : $aDesde;
             $fin = $out['periodo'] ? max($pHasta, $tope) : $tope;
-            $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
-            $st->execute([$ini, $fin]);
-            $huevos = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
-            $st = db()->prepare('SELECT fecha, SUM(cantidad) FROM gallinas WHERE fecha > ? AND fecha <= ? GROUP BY fecha');
-            $st->execute([$ini, $fin]);
-            $cambios = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
-            $n = gallinas_en($ini);
-            $dias = [];
-            for ($d = $ini; $d <= $fin; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
-                if ($d !== $ini) $n += $cambios[$d] ?? 0;
-                $dias[$d] = [$huevos[$d] ?? 0, max(0, $n)];
-            }
-            $out['dias'] = (object) $dias;
+            $out['dias'] = (object) puesta_y_censo($ini, $fin);
         }
         responder($out);
 

@@ -11,6 +11,22 @@ import { htmlGallinas } from '../comun/gallinas.js';
 import { filaEntrada } from '../comun/recibidos.js';
 import { filaRecogida, recogidasPorDia } from '../comun/recogidas.js';
 
+// Hitos del diario que se marcan en las gráficas con una línea vertical (hitos_puesta() de diario_lib.php).
+const HITOS = {
+  pienso: { emoji: '🌾', nombre: 'saco de pienso abierto' },
+  limpieza: { emoji: '🧹', nombre: 'limpieza' },
+  gallinas: { emoji: '🐔', nombre: 'altas y bajas de gallinas' },
+};
+
+/** Coloca los hitos sobre los puntos de una gráfica por días (dias = 1) o por semanas (dias = 7), en su día exacto. */
+function hitosEnPuntos(hitos, puntos, dias) {
+  return hitos.flatMap((h) => {
+    const n = diasEntre(puntos[0].clave, h.fecha), i = Math.floor(n / dias);
+    if (i < 0 || i >= puntos.length) return [];
+    return [{ i, pos: (n + 0.5) / dias, clase: h.tipo, emoji: HITOS[h.tipo].emoji, texto: dias > 1 ? `${fmtFechaCorta(h.fecha)}: ${h.texto}` : h.texto }];
+  });
+}
+
 export async function pintarMapa(sec) {
   if (!sec) return;
   const cuerpo = $('[data-mapa-cuerpo]', sec);
@@ -81,19 +97,37 @@ export async function vistaPuestas(el) {
         <div class="tarjeta cifra destacada"><div class="etq">Total</div><div class="val">${fmtNum(total)}</div><div class="det">${docenas(total)}</div></div>
         <div class="tarjeta cifra"><div class="etq">Media diaria</div><div class="val">${(total / dias).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</div><div class="det">huevos/día en ${dias} días</div></div>
         <div class="tarjeta cifra"><div class="etq">Media semanal</div><div class="val">${(total / dias * 7).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</div><div class="det">huevos/semana</div></div>
-        <div class="tarjeta cifra"><div class="etq">Mejor día</div><div class="val">${fmtNum(mejor.huevos)}</div><div class="det">${fmtFechaCorta(mejor.fecha)}</div></div>
+        <button type="button" class="tarjeta cifra cifra-boton" data-accion="ver-records"><span class="etq">Mejor día <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(mejor.huevos)}</span><span class="det">${fmtFechaCorta(mejor.fecha)}<br>Ver récords</span></button>
       </div>`;
+    const hitos = gallinas.hitos.filter((x) => x.fecha >= desde && x.fecha <= hasta);
+    const tipos = Object.entries(HITOS).filter(([k]) => hitos.some((x) => x.tipo === k));
+    // Huevos por gallina: mismos días que la primera gráfica; sin dato (null) si no hay censo o aún no se ha recogido.
+    const tasas = new Map(gallinas.dias.map((d) => [d.fecha, d]));
+    const dec = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+    const porGallina = porDia.map((p) => {
+      const t = tasas.get(p.clave);
+      return { ...p, valor: t ? t.tasa : null, media: t?.media7 ?? null,
+        extra: t ? [`${huevosTxt(t.huevos)} · ${fmtNum(t.gallinas)} ${t.gallinas === 1 ? 'gallina' : 'gallinas'}`, ...(t.media7 === null ? [] : [`Media de 7 días: ${dec(t.media7)}`])] : [] };
+    });
+    const conMedia = porGallina.some((p) => p.media !== null);
     const comun = { fmt: (v) => huevosTxt(v), fmtEje: (v) => fmtNum(v), pasoMin: 1, colValor: 'Huevos' };
     cuerpo = `
+      ${tipos.length ? `<p class="g-sub hitos-ley">Líneas verticales: ${tipos.map(([k, t]) => `<span><i class="${k}"></i>${t.emoji} ${t.nombre}</span>`).join(' ')}</p>` : ''}
       <div class="grafico-bloque">
         <h2>Huevos por día</h2>
-        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por día', puntos: porDia, colEtq: 'Día' })}
+        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por día', puntos: porDia, hitos: hitosEnPuntos(hitos, porDia, 1), colEtq: 'Día' })}
       </div>
       <div class="grafico-bloque">
         <h2>Huevos por semana</h2>
         <p class="g-sub">Semanas de lunes a domingo${porSemana.length && (porSemana[0].clave < desde || sumarDias(porSemana.at(-1).clave, 6) > hasta) ? '; la primera o la última pueden estar incompletas' : ''}.</p>
-        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, colEtq: 'Semana' })}
-      </div>`;
+        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, hitos: hitosEnPuntos(hitos, porSemana, 7), colEtq: 'Semana' })}
+      </div>
+      ${tasas.size ? `<div class="grafico-bloque">
+        <h2>Huevos por gallina y día</h2>
+        <p class="g-sub">Huevos del día entre las gallinas que había: se puede comparar aunque cambie el número de gallinas.${conMedia ? ' La línea oscura es la media de los últimos 7 días.' : ''}</p>
+        ${htmlGrafico({ titulo: 'Huevos por gallina y día', puntos: porGallina, hitos: hitosEnPuntos(hitos, porGallina, 1), media: conMedia, pasoMin: 0.1,
+          fmt: (v) => (v === null ? 'Sin dato' : `${dec(v)} por gallina`), fmtEje: dec, colEtq: 'Día', colValor: 'Huevos por gallina' })}
+      </div>` : ''}`;
   }
 
   el.innerHTML = `

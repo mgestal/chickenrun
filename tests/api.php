@@ -304,6 +304,14 @@ test('F05-S1 Una recogida sin autor suma al stock, pero no al ranking', function
     igual(3, array_sum(array_column($r['clasificacion'], 'huevos')));
     igual(8, stock()['stock']);
 });
+test('F05-S3 Quien no ha recogido también sale', function () {
+    global $P;
+    $dia = date('Y-m-01', strtotime('-1 month'));            // un mes terminado: el actual puede tener un solo día
+    alta($P, 'puestas', ['fecha' => $dia, 'huevos' => 3, 'usuario_id' => LEO]);
+    alta($P, 'puestas', ['fecha' => date('Y-m-d', strtotime("$dia +1 day")), 'huevos' => 2, 'usuario_id' => LEO]);
+    $c = bien(200, 'GET', 'juego.php?accion=resumen&mes=' . substr($dia, 0, 7))['clasificacion'];
+    igual([[LEO, 1, 5, 2], [ANA, null, 0, 0]], array_map(fn($f) => [$f['id'], $f['puesto'], $f['huevos'], $f['dias']], $c));
+});
 test('F05-S2 Un cambio de puntos afecta a las apuestas ya resueltas', function () {
     global $P;
     puestas($P, D(-3), 4, LEO);
@@ -424,6 +432,71 @@ test('F07-S5 Faltan huevos y no se dice por qué', function () {
     puestas($P, HOY, 4);
     revisa(400, [3, 0], [4, 0]);
     igual([null, 0], [stock()['revision'], n_ventas()]);
+});
+
+// ---------------------------------------------------------------- F08 Gráficas de puesta
+
+function graficas(string $desde, string $hasta = HOY): array
+{
+    return bien(200, 'GET', "gallinas.php?desde=$desde&hasta=$hasta", null, 'Leo');
+}
+test('F08-S1 Los hitos del periodo, por fecha', function () {
+    global $P;
+    $cat = $P->query('SELECT nombre, id FROM categorias')->fetchAll(PDO::FETCH_KEY_PAIR);
+    foreach (['Pienso' => -5, 'Saneamiento' => -4] as $c => $n) {
+        alta($P, 'gastos', ['fecha' => D($n), 'categoria_id' => $cat[$c], 'importe_cent' => 1234, 'apertura' => D($n), 'descripcion' => 'a 12,34']);
+    }
+    alta($P, 'gallinas', ['fecha' => D(-20), 'cantidad' => 5, 'motivo' => 'inicial']);
+    alta($P, 'gallinas', ['fecha' => D(-2), 'cantidad' => -1, 'motivo' => 'muerte']);
+    bien(201, 'POST', 'tareas.php', ['tarea' => 'limpieza', 'fecha' => D(-3)], 'Leo');
+    igual([['fecha' => D(-5), 'tipo' => 'pienso', 'texto' => 'Saco de pienso abierto'],
+           ['fecha' => D(-3), 'tipo' => 'limpieza', 'texto' => 'Limpieza del gallinero'],
+           ['fecha' => D(-2), 'tipo' => 'gallinas', 'texto' => '−1 gallina (Muerte)']], graficas(D(-6))['hitos']);
+});
+test('F08-S2 Muere una gallina', function () {
+    global $P;
+    alta($P, 'gallinas', ['fecha' => D(-20), 'cantidad' => 5, 'motivo' => 'inicial']);
+    alta($P, 'gallinas', ['fecha' => D(-1), 'cantidad' => -1, 'motivo' => 'muerte']);
+    puestas($P, D(-2), 4); puestas($P, D(-1), 4);
+    igual([0.8, 1.0], array_map('floatval', array_column(graficas(D(-6))['dias'], 'tasa')));
+});
+test('F08-S3 Los días sin recoger al final no cuentan como cero', function () {
+    global $P;
+    alta($P, 'gallinas', ['fecha' => D(-20), 'cantidad' => 5, 'motivo' => 'inicial']);
+    puestas($P, D(-3), 4); puestas($P, D(-1), 4);
+    igual([D(-3), D(-2), D(-1)], array_column(graficas(D(-6))['dias'], 'fecha'));
+});
+test('F08-S4 La media usa también los días anteriores al periodo', function () {
+    global $P;
+    alta($P, 'gallinas', ['fecha' => D(-20), 'cantidad' => 5, 'motivo' => 'inicial']);
+    puestas($P, D(-7), 5);
+    for ($i = -6; $i <= 0; $i++) puestas($P, D($i), 4);
+    igual([0.83, 0.8], array_map(fn($d) => round($d['media7'], 2), graficas(D(-1))['dias']));
+    igual([null, 0.83], array_map(fn($x) => $x === null ? null : round($x, 2), array_slice(array_column(graficas(D(-2))['dias'], 'media7'), 0, 2)));
+});
+
+// ---------------------------------------------------------------- F09 Récords de puesta
+
+function records(): array { return bien(200, 'GET', 'informes.php?tipo=records', null, 'Leo')['records']; }
+test('F09-S1 Mejor día, semana, mes y año', function () {
+    global $P;
+    igual(['records' => null], bien(200, 'GET', 'informes.php?tipo=records', null, 'Leo'));
+    foreach (['2024-12-30' => 5, '2024-12-31' => 4, '2025-01-01' => 6, '2025-01-06' => 2] as $f => $n) puestas($P, $f, $n);
+    $r = records();
+    igual(['2025-01-01', 6], [$r['dia']['desde'], $r['dia']['huevos']]);
+    igual(['2024-12-30', '2025-01-05', 15, 3], [$r['semana']['desde'], $r['semana']['hasta'], $r['semana']['huevos'], $r['semana']['dias']]);
+    igual(['2024-12-01', '2024-12-31', 9], [$r['mes']['desde'], $r['mes']['hasta'], $r['mes']['huevos']]);
+    igual(['2024-01-01', '2024-12-31', 9, 0], [$r['anio']['desde'], $r['anio']['hasta'], $r['anio']['huevos'], $r['anio']['actual']]);
+});
+test('F09-S2 Un récord repetido', function () {
+    global $P;
+    foreach (['2025-01-01' => 6, '2025-01-02' => 5, '2025-01-03' => 6] as $f => $n) puestas($P, $f, $n);
+    igual(['2025-01-01', 1], [records()['dia']['desde'], records()['dia']['repetido']]);
+});
+test('F09-S3 Un día sin huevos corta la racha', function () {
+    global $P;
+    foreach ([1, 2, 3, 5, 6] as $d) puestas($P, "2025-01-0$d", 2);
+    igual(['dias' => 3, 'desde' => '2025-01-01', 'hasta' => '2025-01-03'], records()['racha']);
 });
 
 ejecutar('API', function () {

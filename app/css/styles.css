@@ -381,11 +381,21 @@ dialog h2 { margin: 0; }
 .g-grid { stroke: #EFE4D2; stroke-width: 1; shape-rendering: crispEdges; }
 .g-base { stroke: #D9C7AA; stroke-width: 1; shape-rendering: crispEdges; }
 .g-eje { fill: var(--tinta-suave); font-size: 11px; font-variant-numeric: tabular-nums; }
-.g-val { fill: var(--tinta); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.g-val { paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; fill: var(--tinta); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .g-bar { fill: var(--primario); }
 .g-linea { fill: none; stroke: var(--primario); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .g-area { fill: var(--primario); opacity: .1; }
 .g-hover { fill: rgba(224, 122, 31, .10); }
+.g-linea.tenue { stroke-width: 1.5; opacity: .45; }
+.g-media { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+/* Hitos del diario: línea vertical con su emoji (HITOS en puestas.js) */
+.g-hito { stroke: var(--hito); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.g-hito-emoji { font-size: 12px; }
+.g-hito.pienso, .hitos-ley .pienso { --hito: #8A6A00; }
+.g-hito.limpieza, .hitos-ley .limpieza { --hito: #0087A0; }
+.g-hito.gallinas, .hitos-ley .gallinas { --hito: #7E57C2; }
+.hitos-ley { display: flex; flex-wrap: wrap; gap: .1rem .8rem; margin-top: 0; }
+.hitos-ley i { display: inline-block; height: .9em; border-left: 2px dashed var(--hito); margin-right: .35rem; vertical-align: -2px; }
 .g-mk { fill: var(--primario); stroke: #fff; stroke-width: 2; }
 /* Gráficas de ventas en verde (las de puestas, en el naranja por defecto) */
 .grafico.venta .g-bar, .grafico.venta .g-mk { fill: var(--c-venta); }
@@ -1120,3 +1130,10 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .conversion .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .explica-fija { margin: .6rem 0 0; padding-left: 1.1rem; }
 .explica-fija li { margin: .25rem 0; }
+
+/* Récords de puesta, y participantes en el podio y en el resumen del mes */
+.ver-todos { display: block; margin: .8rem auto 0; }
+.res-item > div:has(.participantes) { flex: 1; min-width: 0; }
+.res-item .participantes .fila { padding-left: 0; padding-right: 0; }
+.sg-cuerpo .res-item { background: var(--superficie); }
+.fila .der:has(.medallistas) { flex-shrink: 1; max-width: 55%; }

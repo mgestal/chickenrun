@@ -2,6 +2,7 @@
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
 import { docenas, esc, euros, fmtFechaCorta, fmtNum, hoy, huevosTxt, nombreMes, sumarMeses } from '../nucleo/util.js';
+import { htmlParticipantes } from './participantes.js';
 
 export async function abrirResumen(mes) {
   const r = await api(`juego.php?accion=resumen&mes=${mes}`);
@@ -9,7 +10,6 @@ export async function abrirResumen(mes) {
   const p = (x) => `${esc(x.emoji)} <b>${esc(x.nombre)}</b>`;
   const varPct = r.total_anterior ? Math.round((r.total - r.total_anterior) / r.total_anterior * 100) : null;
   const item = (emoji, titulo, cuerpo) => (cuerpo ? `<div class="res-item"><span class="res-emoji">${emoji}</span><div><div class="res-tit">${titulo}</div><div>${cuerpo}</div></div></div>` : '');
-  const med = ['🥇', '🥈', '🥉'];
   const t = r.tu;
   const dlg = document.createElement('dialog');
   dlg.className = 'resumen';
@@ -24,7 +24,7 @@ export async function abrirResumen(mes) {
         ${varPct !== null ? `<div class="pequeno ${varPct >= 0 ? 'positivo' : 'negativo'}">${varPct >= 0 ? '▲' : '▼'} ${Math.abs(varPct)} % respecto al mes anterior</div>` : ''}</div>
       ${item('📅', 'Días', `${r.dias_anotados} días con huevos · media de <b>${r.media.toLocaleString('es-ES')}</b> al día`)}
       ${item('🏅', 'Mejor día', r.mejor_dia && `${esc(fmtFechaCorta(r.mejor_dia.fecha))}: <b>${huevosTxt(r.mejor_dia.huevos)}</b>`)}
-      ${item('🏆', 'Podio', r.podio.length && r.podio.map((f) => `${med[f.puesto - 1]} ${p(f)} ${huevosTxt(f.huevos)}`).join('<br>'))}
+      ${item('🏆', 'Podio y participantes', r.podio.length && htmlParticipantes(r.clasificacion))}
       ${item('🔥', 'Racha más larga', r.racha && `${r.racha.personas.map(p).join(', ')}: <b>${r.racha.dias} días seguidos</b>`)}
       ${item('🐓', 'El más madrugador', r.madrugador && `${p(r.madrugador)} a las <b>${esc(r.madrugador.hora)}</b>`)}
       ${item('<span class="oro-ico">🥚</span>', 'Huevos de oro', r.oros.length && r.oros.map((o) => `${p(o)} ×${o.n}`).join(' · '))}

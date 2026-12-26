@@ -481,22 +481,13 @@ function centenarios(): array
     return $out;
 }
 
-/** Suma de huevos por persona entre dos fechas (incluidas). */
-function suma_rango(array $diario, int $uid, string $desde, string $hasta): int
-{
-    $t = 0;
-    foreach ($diario[$uid] ?? [] as $f => $h) {
-        if ($f >= $desde && $f <= $hasta) $t += $h;
-    }
-    return $t;
-}
-
-/** Clasificación de todos los usuarios en un rango, con puesto (los empates comparten puesto). */
+/** Clasificación de todos los usuarios en un rango, con huevos, dias (con recogida) y puesto (los empates comparten puesto). */
 function clasificacion(array $usuarios, array $diario, string $desde, string $hasta): array
 {
     $filas = [];
     foreach ($usuarios as $uid => $u) {
-        $filas[] = $u + ['huevos' => suma_rango($diario, $uid, $desde, $hasta)];
+        $dias = array_filter($diario[$uid] ?? [], fn($f) => $f >= $desde && $f <= $hasta, ARRAY_FILTER_USE_KEY);
+        $filas[] = $u + ['huevos' => array_sum($dias), 'dias' => count($dias)];
     }
     usort($filas, fn($a, $b) => [$b['huevos'], $a['nombre']] <=> [$a['huevos'], $b['nombre']]);
     $puesto = 0; $anterior = null;
@@ -809,6 +800,7 @@ function resumen_mes(string $mes, array $yo): array
         'total' => $total, 'total_anterior' => $totalAnt, 'dias_anotados' => count($dias),
         'media' => $diasMes ? round($total / $diasMes, 1) : 0, 'mejor_dia' => $mejorDia,
         'podio' => array_values(array_filter($clas, fn($f) => $f['puesto'] !== null && $f['puesto'] <= 3)),
+        'clasificacion' => $clas,
         'racha' => $racha, 'madrugador' => $madrugador, 'oros' => $orosMes, 'adivino' => $adivino,
         'salidas' => ['vendidos' => $sal['vendidos'], 'regalados' => $sal['regalados'], 'autoconsumo' => $sal['autoconsumo'], 'descartados' => $sal['descartados']],
         'tu' => ['huevos' => $mia['huevos'] ?? 0, 'puesto' => $mia['puesto'] ?? null,

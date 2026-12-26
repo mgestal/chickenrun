@@ -30,6 +30,8 @@ Lo que hace Chicken Run hoy. Sin enlace, el comportamiento aún no está especif
 - [Ranking y puntos de las apuestas](features/F05.ranking-y-apuestas.feature)
 - [Tareas del gallinero con recordatorio](features/F06.tareas-del-gallinero.feature)
 - [Revisión de stock](features/F07.revision-de-stock.feature)
+- [Gráficas de puesta con los hitos del gallinero](features/F08.graficas-de-puesta.feature)
+- [Récords de puesta](features/F09.records-de-puesta.feature)
 - Recogidas con autor, hora y observaciones. Censo de gallinas y tasa de puesta.
 - Huevos recibidos de otras personas, separados de los propios.
 - Salidas: ventas, regalos, autoconsumo y descartes. Encargos con previsión.

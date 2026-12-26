@@ -71,6 +71,7 @@ async function vistaRanking(el) {
       <div class="peana">${med[n - 1]}</div></div>`;
   };
   const hayDatos = clas.some((f) => f.huevos > 0);
+  estado.cache.podio = { titulo: `Participantes ${PERIODOS[modo][1]}`, rango, clas };
 
   const vitrina = (p) => {
     const t = p.trofeos;
@@ -91,6 +92,14 @@ async function vistaRanking(el) {
       <span class="sub">${fmtFecha(c.desde)} – ${fmtFecha(c.hasta)}</span></div>
       <div class="der"><span>${c.ganadores.map((g) => `${esc(g.emoji)} ${esc(g.nombre)}`).join(' · ')}</span><span class="sub">${huevosTxt(c.huevos)}</span></div></li>` : '');
 
+  // Huevos centenarios: uno a uno mientras son pocos; después, cuántos lleva cada persona y el último (la lista no cabría).
+  const txtCentenarios = (con) => {
+    const lista = con.flatMap((p) => p.centenarios.map((n) => [n, p])).sort((a, b) => a[0] - b[0]);
+    const uno = ([n, p]) => `n.º ${n}: ${esc(p.nombre)}`;
+    return lista.length <= 6 ? lista.map(uno).join(' · ')
+      : `${con.map((p) => `${esc(p.nombre)} ×${p.centenarios.length}`).join(' · ')}<br>último, ${uno(lista.at(-1))}`;
+  };
+
   el.innerHTML = `
     <div class="chips">${Object.entries(PERIODOS).map(([k, [t]]) =>
       `<button class="chip ${modo === k ? 'activo' : ''}" data-accion="ranking-modo" data-modo="${k}">${t}</button>`).join('')}</div>
@@ -98,7 +107,8 @@ async function vistaRanking(el) {
       <h2>Podio ${PERIODOS[modo][1]}</h2>
       ${navPeriodo}
       <p class="g-sub">${rango}</p>
-      ${hayDatos ? `<div class="podio">${htmlEscalon(2)}${htmlEscalon(1)}${htmlEscalon(3)}</div>`
+      ${hayDatos ? `<div class="podio">${htmlEscalon(2)}${htmlEscalon(1)}${htmlEscalon(3)}</div>
+        <button type="button" class="btn btn-peq ver-todos" data-accion="ver-participantes">Ver a todos los participantes (${clas.length})</button>`
         : `<p class="vacio">Nadie ha apuntado huevos ${cuando}.${desp ? '' : ' ¡Sé el primero! 🐣'}</p>`}
     </section>
     <section class="tarjeta bloque">
@@ -135,8 +145,7 @@ async function vistaRanking(el) {
         const t = j.titulos?.[k];
         const der = k === 'centenario'
           ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
-              <span class="sub">${con.flatMap((p) => p.centenarios.map((n) => [n, p])).sort((a, b) => a[0] - b[0])
-                .map(([n, p]) => `n.º ${n}: ${esc(p.nombre)}`).join(' · ')}</span>` : '<span class="suave pequeno">nadie aún</span>')
+              <span class="sub">${txtCentenarios(con)}</span>` : '<span class="suave pequeno">nadie aún</span>')
           : k === 'profeta'
           ? (con.length ? `<span class="medallistas">${con.map((p) => `<span title="${esc(p.nombre)}">${esc(p.emoji)}</span>`).join('')}</span>
               <span class="sub">${con.map((p) => `${esc(p.nombre)}${p.profeta > 1 ? ` ×${p.profeta}` : ''}`).join(' · ')}</span>` : '<span class="suave pequeno">nadie aún</span>')

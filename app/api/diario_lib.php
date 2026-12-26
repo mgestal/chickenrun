@@ -108,3 +108,24 @@ function diario_dias(string $desde, string $hasta): array
     }
     return $dias;
 }
+
+/**
+ * Hitos de [desde, hasta] para las gráficas de puesta, por fecha: [{fecha, tipo: pienso | limpieza | gallinas, texto}].
+ * Los ven todos los usuarios, no solo los administradores: sin importes ni descripciones.
+ */
+function hitos_puesta(string $desde, string $hasta): array
+{
+    $out = [];
+    $st = db()->prepare('SELECT DISTINCT g.apertura FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                         WHERE c.sacos = 1 AND c.nombre = ? COLLATE NOCASE AND g.apertura BETWEEN ? AND ?');
+    $st->execute([CATEGORIA_PIENSO, $desde, $hasta]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $f) $out[] = ['fecha' => $f, 'tipo' => 'pienso', 'texto' => 'Saco de pienso abierto'];
+    foreach (limpiezas($desde, $hasta) as $l) $out[] = ['fecha' => $l['fecha'], 'tipo' => 'limpieza', 'texto' => 'Limpieza del gallinero'];
+    foreach (movimientos_gallinas($desde, $hasta) as $m) {
+        $n = abs($m['cantidad']);
+        $out[] = ['fecha' => $m['fecha'], 'tipo' => 'gallinas',
+                  'texto' => ($m['cantidad'] > 0 ? '+' : '−') . $n . ($n === 1 ? ' gallina' : ' gallinas') . ' (' . $m['motivo_txt'] . ')'];
+    }
+    usort($out, fn($a, $b) => strcmp($a['fecha'], $b['fecha']));
+    return $out;
+}

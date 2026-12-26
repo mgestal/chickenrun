@@ -55,6 +55,10 @@ Ejemplo: «Encargo de 2 docenas; habrá huevos hacia el jueves».
 Trabajo que toca cada cierto tiempo: limpiar el gallinero, revisar el agua o revisar la comida. El plazo cuenta desde la última vez que se hizo. Solo la limpieza sale en el diario. Abrir un saco de saneamiento no cuenta como limpieza. En el código: tabla `tareas_hechas`.
 Ejemplo: «Revisar el agua: toca en 2 días».
 
+### Hito
+Suceso del gallinero que puede cambiar la puesta: abrir un saco de pienso, una limpieza, o un alta o baja de gallinas. En las gráficas de puesta es una línea vertical. En el código: `hitos_puesta()`.
+Ejemplo: «🌾 Saco de pienso abierto el 16 dic».
+
 ## Dinero
 
 ### Saco

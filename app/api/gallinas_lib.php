@@ -73,6 +73,97 @@ function tasa_puesta(string $desde, string $hasta): ?array
             'puestos' => (int) $st->fetchColumn(), 'media_gallinas' => $dias ? $gallinaDias / $dias : 0];
 }
 
+/** Por día de [desde, hasta]: [fecha => [huevos puestos, gallinas al final del día]]. */
+function puesta_y_censo(string $desde, string $hasta): array
+{
+    $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha');
+    $st->execute([$desde, $hasta]);
+    $huevos = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    $st = db()->prepare('SELECT fecha, SUM(cantidad) FROM gallinas WHERE fecha > ? AND fecha <= ? GROUP BY fecha');
+    $st->execute([$desde, $hasta]);
+    $cambios = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    $n = gallinas_en($desde);
+    $dias = [];
+    for ($d = $desde; $d <= $hasta; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
+        $n += $cambios[$d] ?? 0;
+        $dias[$d] = [$huevos[$d] ?? 0, max(0, $n)];
+    }
+    return $dias;
+}
+
+/**
+ * Huevos por gallina de cada día del periodo, entre la primera y la última recogida apuntadas (después aún no se ha recogido)
+ * y solo los días con gallinas: [{fecha, huevos, gallinas, tasa, media7}]. media7: huevos ÷ gallina-días de los 7 días que acaban
+ * ese día (también los anteriores al periodo); null si a alguno le falta el dato.
+ */
+function tasa_por_dia(string $desde, string $hasta): array
+{
+    [$primera, $ultima] = db()->query('SELECT MIN(fecha), MAX(fecha) FROM puestas')->fetch(PDO::FETCH_NUM);
+    if (!$primera) return [];
+    $desde = max($desde, $primera);
+    $hasta = min($hasta, $ultima, date('Y-m-d'));
+    if ($desde > $hasta) return [];
+    $dias = array_filter(puesta_y_censo(max($primera, date('Y-m-d', strtotime("$desde -6 days"))), $hasta), fn($d) => $d[1] > 0);
+    $out = [];
+    foreach ($dias as $f => [$huevos, $gallinas]) {
+        if ($f < $desde) continue;
+        $sem = [];
+        for ($i = 0; $i < 7; $i++) {
+            $d = $dias[date('Y-m-d', strtotime("$f -$i days"))] ?? null;
+            if ($d) $sem[] = $d;
+        }
+        $out[] = ['fecha' => $f, 'huevos' => $huevos, 'gallinas' => $gallinas, 'tasa' => $huevos / $gallinas,
+                  'media7' => count($sem) === 7 ? array_sum(array_column($sem, 0)) / array_sum(array_column($sem, 1)) : null];
+    }
+    return $out;
+}
+
+/**
+ * Récords de puesta de siempre, hasta hoy, con todas las recogidas (también las que no tienen autor); null si no hay ninguna.
+ * dia, semana (de lunes a domingo), mes y anio: {desde, hasta, huevos, dias (con huevos), repetido (veces más), actual (huevos del
+ * periodo de hoy)}; en empate, el primero. media7: el día con la mejor media de 7 días de huevos por gallina (tasa_por_dia) o null.
+ * racha: {dias, desde, hasta}, días seguidos con huevos.
+ */
+function records_puesta(): ?array
+{
+    $hoy = date('Y-m-d');
+    $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha <= ? GROUP BY fecha ORDER BY fecha');
+    $st->execute([$hoy]);
+    $dias = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    if (!$dias) return null;
+    $inicio = [
+        'dia' => fn($f) => $f,
+        'semana' => fn($f) => date('Y-m-d', strtotime("$f -" . (date('N', strtotime($f)) - 1) . ' days')),
+        'mes' => fn($f) => substr($f, 0, 7) . '-01',
+        'anio' => fn($f) => substr($f, 0, 4) . '-01-01',
+    ];
+    $fin = ['dia' => '+0 days', 'semana' => '+6 days', 'mes' => '+1 month -1 day', 'anio' => '+1 year -1 day'];
+    $out = [];
+    foreach ($inicio as $tipo => $clave) {
+        $suma = $n = [];
+        foreach ($dias as $f => $h) {
+            $k = $clave($f);
+            $suma[$k] = ($suma[$k] ?? 0) + $h;
+            $n[$k] = ($n[$k] ?? 0) + 1;
+        }
+        $max = max($suma);
+        $k = array_search($max, $suma, true);
+        $out[$tipo] = ['desde' => $k, 'hasta' => date('Y-m-d', strtotime("$k {$fin[$tipo]}")), 'huevos' => $max, 'dias' => $n[$k],
+                       'repetido' => count(array_keys($suma, $max, true)) - 1, 'actual' => $suma[$clave($hoy)] ?? 0];
+    }
+    $out['media7'] = null;
+    foreach (tasa_por_dia(array_key_first($dias), $hoy) as $d) {
+        if ($d['media7'] !== null && $d['media7'] > ($out['media7']['media7'] ?? 0)) $out['media7'] = $d;
+    }
+    $racha = $mejor = null;
+    foreach ($dias as $f => $h) {
+        $seguido = $racha && date('Y-m-d', strtotime("{$racha['hasta']} +1 day")) === $f;
+        $racha = ['dias' => $seguido ? $racha['dias'] + 1 : 1, 'desde' => $seguido ? $racha['desde'] : $f, 'hasta' => $f];
+        if (!$mejor || $racha['dias'] > $mejor['dias']) $mejor = $racha;
+    }
+    return $out + ['racha' => $mejor];
+}
+
 /** El censo no puede quedar en negativo ningún día: devuelve el error o null si cuadra. */
 function error_censo(): ?string
 {

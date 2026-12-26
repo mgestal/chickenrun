@@ -2,6 +2,23 @@
 import { estado } from './estado.js';
 import { $, $$, esc, finMes, fmtFechaCorta, hoy, inicioMes, sumarMeses } from './util.js';
 
+/** Ventana solo para leer, con título, subtítulo y ✕ (como la de las hueveras). html y sub ya van escapados. */
+export function abrirVentana({ titulo, sub = '', html }) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'stock-graf';
+  dlg.innerHTML = `
+    <div class="sg-cab">
+      <div><h2>${esc(titulo)}</h2>${sub ? `<p class="pequeno suave">${sub}</p>` : ''}</div>
+      <button type="button" class="btn btn-icono" data-v="cerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="sg-cuerpo">${html}</div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg || ev.target.closest('[data-v="cerrar"]')) dlg.close(); });
+  dlg.showModal();
+  return dlg;
+}
+
 /**
  * Abre un diálogo con formulario. `guardar(form, dlg)` puede lanzar; el error se muestra dentro.
  * `borrar` (opcional) muestra un botón de borrar con confirmación.

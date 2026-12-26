@@ -17,6 +17,8 @@ import { dialogoEntrada } from './comun/recibidos.js';
 import { dialogoPuesta } from './comun/recogidas.js';
 import { abrirResumen } from './comun/resumen.js';
 import { dialogoAutoconsumo, dialogoVenta } from './comun/salidas.js';
+import { abrirParticipantes } from './comun/participantes.js';
+import { abrirRecords } from './comun/records.js';
 import { abrirStock } from './comun/stock.js';
 import { deshacerTarea, marcarTarea } from './comun/tareas.js';
 import { dialogoComprador, dialogoUsuario, enviarAjustes, trasRestaurar, vistaAjustes } from './pantallas/ajustes.js';
@@ -141,6 +143,8 @@ async function accion(btn) {
       case 'ver-nota': return aviso(`📝 ${btn.dataset.nota}`);
       case 'resumen': return await abrirResumen(btn.dataset.mes);
       case 'ver-stock': return await abrirStock();
+      case 'ver-records': return await abrirRecords();
+      case 'ver-participantes': return abrirParticipantes(estado.cache.podio);
       case 'usar-ubicacion': {
         const form = btn.closest('form');
         if (!navigator.geolocation) throw new ErrorApi('Este navegador no da la ubicación');

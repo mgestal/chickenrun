@@ -6,6 +6,25 @@
 
 - Nada todavía.
 
+## v161 - 2026-12-26
+
+### Añadido
+
+- Puestas: la tarjeta «Mejor día» abre los récords de siempre: mejor día, semana, mes y año, los mejores 7 días por gallina y la racha más larga de días con huevos.
+- Juegos → Ranking: el podio tiene un botón para ver a todos los participantes, con sus días de recogida y su parte del total.
+- Resumen del mes: salen todos los participantes, no solo el podio.
+
+### Arreglado
+
+- Juegos → Ranking: con muchos huevos centenarios, la lista de la medalla ensanchaba la pantalla en el móvil.
+
+## v160 - 2026-12-26
+
+### Añadido
+
+- Puestas: las gráficas de huevos por día y por semana marcan con una línea vertical cuándo se abrió un saco de pienso 🌾, cuándo se limpió el gallinero 🧹 y las altas y bajas de gallinas 🐔. Al tocar el punto, dice qué pasó.
+- Puestas: tercera gráfica, «Huevos por gallina y día», con las mismas líneas y la media de los últimos 7 días.
+
 ## v159 - 2026-12-26
 
 ### Cambiado

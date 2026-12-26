@@ -1,11 +1,11 @@
 <?php
 // Censo de gallinas (gallinas_lib.php). Verlo, todos; apuntar altas y bajas, solo los administradores.
-// GET ?desde&hasta → {hoy, movimientos, motivos, tasa (del periodo, si se da)}
+// GET ?desde&hasta → {hoy, movimientos, motivos} y, si se da el periodo: tasa, dias (tasa_por_dia) e hitos (hitos_puesta)
 // POST {fecha, tipo: alta|baja, cantidad > 0, motivo, descripcion?, importe_cent?}   PUT {id, ...}   DELETE ?id
 // importe_cent: solo en las altas por compra; crea (o cambia, o borra) el gasto de la categoría Gallinas.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
-require __DIR__ . '/gallinas_lib.php';
+require __DIR__ . '/diario_lib.php';   // incluye gallinas_lib.php
 $yo = requerir_sesion();
 if (metodo() !== 'GET' && !$yo['admin']) {
     error_json('Solo los administradores pueden apuntar altas y bajas de gallinas', 403);
@@ -102,7 +102,7 @@ switch (metodo()) {
               'motivos' => ['alta' => MOTIVOS_ALTA, 'baja' => MOTIVOS_BAJA]];
         $desde = fecha_opcional('desde');
         $hasta = fecha_opcional('hasta');
-        if ($desde && $hasta) $r['tasa'] = tasa_puesta($desde, $hasta);
+        if ($desde && $hasta) $r += ['tasa' => tasa_puesta($desde, $hasta), 'dias' => tasa_por_dia($desde, $hasta), 'hitos' => hitos_puesta($desde, $hasta)];
         responder($r);
 
     case 'POST':

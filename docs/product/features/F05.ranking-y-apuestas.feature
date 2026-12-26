@@ -17,6 +17,15 @@ Feature: Ranking y puntos de las apuestas
       Then Leo tiene 3 huevos
       And los 5 huevos sin autor no salen en el ranking
 
+  Rule: El resumen del mes debe mostrar a todos los participantes, no solo el podio
+
+    @F05-S3
+    Scenario: Quien no ha recogido también sale
+      Given un mes en el que Leo recogió 3 huevos un día y 2 otro, y Ana ninguno
+      When una persona abre el resumen de ese mes
+      Then Leo es el primero, con 5 huevos en 2 días
+      And Ana sale sin puesto, con 0 huevos
+
   Rule: Los puntos de una apuesta se deben calcular al leer, con las reglas actuales de Ajustes
 
     @F05-S2

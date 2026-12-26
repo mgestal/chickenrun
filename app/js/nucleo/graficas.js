@@ -58,6 +58,8 @@ export function registrarGrafica(cfg) {
 /**
  * Devuelve el HTML de una gráfica; se dibuja tras insertarse (necesita el ancho real).
  * cfg: { titulo, puntos:[{corto, largo, valor, extra?}], fmt(v), fmtEje(v), pasoMin, colEtq, colValor, tono? }
+ * También: media (nombre de una línea con p.media, null = sin dato) e hitos: [{i (punto), pos (posición en puntos, con decimales),
+ * clase, emoji, texto}], líneas verticales con su emoji arriba y su texto en el recuadro del punto. valor null = sin dato.
  * tono: 'venta' (verde); por defecto, el naranja de las puestas.
  */
 export function htmlGrafico(cfg) {
@@ -79,12 +81,36 @@ export function rutaBarra(x, yTop, w, yBase) {
   return `M${x},${yBase}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yBase}Z`;
 }
 
+/** Ruta de una línea que se corta donde no hay dato (y: null). */
+const rutaConHuecos = (pts) => pts.map(([x, y], i) => (y === null ? '' : `${i && pts[i - 1][1] !== null ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`)).join('');
+
+const FILAS_HITOS = 3;   // filas de emojis sobre la gráfica; los que no caben se quedan sin emoji, pero con su línea
+
+/** Una línea por hito (los repetidos del mismo tipo y sitio, una vez), con la fila de su emoji para que no se pisen (null: no cabe). */
+function colocarHitos(hitos, slot) {
+  const ultimo = [];   // x del último emoji de cada fila
+  const vistos = new Set();
+  return hitos.filter((h) => { const k = `${h.pos}|${h.clase}`; return !vistos.has(k) && vistos.add(k); })
+    .sort((a, b) => a.pos - b.pos).map((h) => {
+      const x = h.pos * slot;
+      let fila = 0;
+      while (fila < FILAS_HITOS && x - (ultimo[fila] ?? -1e9) < 17) fila++;
+      if (fila < FILAS_HITOS) ultimo[fila] = x;
+      return { ...h, x, fila: fila < FILAS_HITOS ? fila : null };
+    });
+}
+
 function dibujarGrafico(cont, cfg) {
   const W = Math.max(240, cont.clientWidth || 320);
-  const H = cfg.alto || 210;
   const m = { l: 46, r: 10, t: 20, b: 24 };
-  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const pw = W - m.l - m.r;
   const P = cfg.puntos, n = P.length;
+  const slot = pw / Math.max(1, n);
+  const hitos = colocarHitos(cfg.hitos ?? [], slot);
+  const altoHitos = 16 * Math.max(0, ...hitos.map((h) => (h.fila ?? 0) + 1));   // sitio para los emojis, encima de la gráfica
+  m.t += altoHitos;
+  const H = (cfg.alto || 210) + altoHitos;
+  const ph = H - m.t - m.b;
   const dos = !!cfg.serie2;                     // segunda serie (valor2): barra al lado, más clara
   const tres = dos && !!cfg.serie3;             // tercera serie (valor3), otra barra al lado
   const cuatro = dos && !!cfg.serie4;           // cuarta serie (valor4), solo en gráficas de líneas
@@ -93,7 +119,6 @@ function dibujarGrafico(cont, cfg) {
   const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []), ...(tres ? P.map((p) => p.valor3 ?? 0) : []), ...(cuatro ? P.map((p) => p.valor4 ?? 0) : []));
   const { paso, tope } = escalaNice(maxEje, 4, cfg.pasoMin ?? 1);
   const y = (v) => m.t + ph - (tope ? (v / tope) * ph : 0);
-  const slot = pw / Math.max(1, n);
   const barW = k > 1 ? Math.min(k === 3 ? 11 : 14, (slot - 1.5) / k) : Math.min(24, slot - 2);
   const linea = cfg.lineas || barW < (k > 1 ? 1.5 : 3);       // demasiados puntos para barras (o cfg.lineas) → línea con área
   const xc = (i) => m.l + slot * i + slot / 2;
@@ -115,8 +140,9 @@ function dibujarGrafico(cont, cfg) {
 
   if (linea) {
     const pts = P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor).toFixed(1)}`);
+    const trazo = rutaConHuecos(P.map((p, i) => [xc(i), p.valor === null ? null : y(p.valor)]));
     s += `<path class="g-area" d="M${xc(0)},${base}L${pts.join('L')}L${xc(n - 1)},${base}Z"/>`;
-    s += `<path class="g-linea" d="M${pts.join('L')}"/>`;
+    s += `<path class="g-linea${cfg.media ? ' tenue' : ''}" d="${trazo}"/>`;
     if (dos) s += `<path class="g-linea2" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor2 ?? 0).toFixed(1)}`).join('L')}"/>`;
     if (tres) s += `<path class="g-linea3" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor3 ?? 0).toFixed(1)}`).join('L')}"/>`;
     if (cuatro) s += `<path class="g-linea4" d="M${P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor4 ?? 0).toFixed(1)}`).join('L')}"/>`;
@@ -130,6 +156,12 @@ function dibujarGrafico(cont, cfg) {
       if (tres && p.valor3 > 0) s += `<path class="g-bar3" d="${rutaBarra(xs(2), y(p.valor3), barW, base)}"/>`;
     });
   }
+  if (cfg.media) s += `<path class="g-media" d="${rutaConHuecos(P.map((p, i) => [xc(i), p.media == null ? null : y(p.media)]))}"/>`;
+  hitos.forEach((h, j) => {
+    const x = m.l + h.x + (j && hitos[j - 1].pos === h.pos ? 2 : 0);   // dos tipos el mismo día: una línea al lado de la otra
+    s += `<line class="g-hito ${h.clase}" x1="${x}" x2="${x}" y1="${altoHitos - 16 * (h.fila ?? 0) + 2}" y2="${base}"/>`;
+    if (h.fila !== null) s += `<text class="g-hito-emoji" x="${x}" y="${altoHitos - 16 * h.fila - 3}" text-anchor="middle">${h.emoji}</text>`;
+  });
   // Etiqueta selectiva: solo el máximo.
   const iMax = P.findIndex((p) => p.valor === max);
   if (max > 0 && iMax >= 0) {
@@ -151,7 +183,8 @@ function dibujarGrafico(cont, cfg) {
     if (mk) { mk.setAttribute('cx', xc(i)); mk.setAttribute('cy', y(p.valor)); mk.setAttribute('visibility', 'visible'); }
     tip.innerHTML = dos
       ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}${cuatro ? `<br>${esc(cfg.serie4)}: ${esc(cfg.fmt(p.valor4 ?? 0))}` : ''}${p.extra && cfg.extraEnVarias ? `<br>${p.extra}` : ''}`
-      : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${p.extra ? `<br>${esc(p.extra)}` : ''}`;
+      : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${[p.extra ?? []].flat().map((t) => `<br>${esc(t)}`).join('')}`;
+    tip.innerHTML += (cfg.hitos ?? []).filter((x) => x.i === i).map((x) => `<br>${x.emoji} ${esc(x.texto)}`).join('');
     tip.hidden = false;
     const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));
     tip.style.left = `${left}px`;
