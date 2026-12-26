@@ -146,7 +146,7 @@
    * paso recibe el tiempo del juego (× velocidad); real cuenta los segundos de verdad.
    */
   function partida(canvas, { record = 0, velocidad = 1 } = {}, def) {
-    const dlg = canvas.parentNode;
+    const dlg = canvas.closest('dialog') ?? canvas.parentNode;
     dlg.querySelector('.arcade-mando')?.remove();
     const g = { record, puntos: 0, vidas: def.vidas || 0, t: 0, real: 0, fase: 'inicio', aviso: '', avisoT: 0, mando: null };
     let resolver, raf = 0, ultimo = 0, finT = -1, teclas = [], sx = 0, sy = 0, abajo = false;
@@ -1753,7 +1753,7 @@
     const soltarGoma = () => { kAnt = 0; if (goma && sonido.ac) { goma.ga.gain.cancelScheduledValues(sonido.ac.currentTime); goma.ga.gain.setTargetAtTime(0, sonido.ac.currentTime, 0.02); } };
     const BOTON_SONIDO = { x: 30, y: HUD + 24, r: 18 };
 
-    let G, esc = 1, ox = 0, oy = 0, t = 0, acum = 0;
+    let G, esc = 1, ox = 0, oy = 0, t = 0, acum = 0, vx0 = VX0, vx1 = VX1;   // vx0-vx1: lo que se ve del corral, de lado a lado
     let motor = null, bloques = [], zorros = [], gallinas = [], cola = [], vuela = null, especial = false;
     let est = 'apunta', nivel = 0, asentar = 0, gracia = 0, espera = 0, siguiente = null;
     let parts = [], tirar = null, inicio = null, ptsNivel = 0, espantados = 0, espNivel = 0, pista = '';
@@ -1875,12 +1875,13 @@
         }
       }
       for (const f of [...zorros]) {
-        if (f.hp <= 0 || f.position.y > 520 || f.position.x < -100 || f.position.x > WW + 300) {
+        // Si se sale de la pantalla rodando, también cuenta: ahí no se le ve ni se le puede dar.
+        if (f.hp <= 0 || f.position.y > 520 || f.position.x + f.r < vx0 || f.position.x - f.r > vx1) {
           M.Composite.remove(motor.world, f);
           zorros = zorros.filter((x) => x !== f);
           sfx('zorro');
           polvo(f.position.x, f.position.y, '#E8792F', 16, 5);
-          sumar(P_ZORRO, f.position.x, f.position.y - 10);
+          sumar(P_ZORRO, Math.max(vx0 + 24, Math.min(vx1 - 24, f.position.x)), f.position.y - 10);
           espantados++;
         }
       }
@@ -1893,6 +1894,7 @@
       }
       for (const p of parts) { p.x += p.vx; p.y += p.vy; if (!p.txt) p.vy += 0.12; p.t -= 1 / 60; }
       parts = parts.filter((p) => p.t > 0);
+      if (est === 'apunta' && !zorros.length) { acabarNivel(true); return; }   // el último cayó después de volver a apuntar
       if (est === 'vuela') {
         asentar += 1 / 60;
         for (const f of zorros) if (f.prensa > 0) f.prensa -= 1 / 60;
@@ -1974,6 +1976,7 @@
         esc = Math.min(g.W / (VX1 - VX0), (g.H - HUD - 6) / (VY1 - VY0));
         ox = (g.W - (VX1 - VX0) * esc) / 2 - VX0 * esc;
         oy = g.H - VY1 * esc;
+        vx0 = -ox / esc; vx1 = (g.W - ox) / esc;
       },
       empezar(g) { sonido.abrir(); g.decir(nombreNivel(nivel), 1); },
       tocar(g, x, y) {
