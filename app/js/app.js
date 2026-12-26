@@ -1839,7 +1839,7 @@ const ARCADE = {
   },
   tirachinas: {
     titulo: '🪵 Tirachinas del corral',
-    texto: 'Arrastra el dedo hacia atrás para tensar la goma y suelta para lanzar la gallina contra las construcciones de madera, paja y piedra donde se esconden los zorros. Las gallinas marrones aceleran y las negras explotan si tocas la pantalla en pleno vuelo. Zorro 50, bloques de 3 a 8 y cada gallina que sobra al acabar el nivel, 100. Lo que cae encima de un zorro lo aplasta. Tras los cinco primeros niveles vienen niveles infinitos, cada vez más difíciles. Si te quedas sin gallinas, pierdes una vida (3) y repites el nivel. Tiene sonido (botón 🔊). Mejor con el móvil en horizontal.',
+    texto: 'Arrastra el dedo hacia atrás para tensar la goma y suelta para lanzar la gallina contra las construcciones de madera, paja y piedra donde se esconden los zorros. Las gallinas marrones aceleran y las negras explotan si tocas la pantalla en pleno vuelo. Zorro 50, bloques de 3 a 8 y cada gallina que sobra al acabar el nivel, 100. Lo que cae encima de un zorro lo aplasta. Tras los cinco primeros niveles vienen niveles infinitos, cada vez más difíciles. Un zorro que se sale de la pantalla también cuenta. Si te quedas sin gallinas, pierdes una vida (3) y repites el nivel. Tiene sonido (botón 🔊). Mejor con el móvil en horizontal: en Android, con el botón 🔄.',
     resumen: (r) => `${r.huevos} ${r.huevos === 1 ? 'zorro derribado' : 'zorros derribados'} en ${fmtDuracionSeg(r.segundos)}`,
     bien: 1000,
     apaisado: true,   // ventana ancha (dialog.arcade.apaisado)
@@ -1897,6 +1897,34 @@ async function cargarArcade(juego) {
   if (juego === 'tirachinas' && !window.Matter) await cargar('matter.min.js');   // motor de física, solo para este
 }
 
+/**
+ * Botón «🔄 Horizontal» de los juegos apaisados. La app instalada está fijada en vertical (manifest), así que hay que pedir
+ * el giro, y Android solo lo concede a pantalla completa. Se pone a pantalla completa el marco, no el <dialog> (no se permite).
+ * Sin esa función (iPhone, ordenador) no hay botón: en el iPhone basta con girar el móvil.
+ */
+function botonGirar(marco) {
+  if (!document.fullscreenEnabled || !screen.orientation?.lock || !matchMedia('(pointer: coarse)').matches) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'arcade-girar';
+  const pintar = () => { if (!b.disabled) b.textContent = document.fullscreenElement === marco ? '🔄 Vertical' : '🔄 Horizontal'; };
+  pintar();
+  marco.addEventListener('fullscreenchange', pintar);
+  b.addEventListener('click', async () => {
+    b.blur();   // que el espacio no lo vuelva a pulsar
+    try {
+      if (document.fullscreenElement === marco) { await document.exitFullscreen(); return; }   // al salir se deshace el giro
+      await marco.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation.lock('landscape');
+    } catch {
+      b.disabled = true;   // se dice en el botón: aviso() quedaría detrás de la ventana del juego
+      b.textContent = 'No se puede girar';
+      if (document.fullscreenElement === marco) await document.exitFullscreen().catch(() => {});
+    }
+  });
+  marco.append(b);
+}
+
 /** Partida de un juego de Arcade a pantalla completa; al acabar, guarda la puntuación y ofrece otra. */
 async function jugarArcade(juego) {
   const cfg = ARCADE[juego];
@@ -1907,9 +1935,9 @@ async function jugarArcade(juego) {
   const velocidad = (ini.velocidad ?? 100) / 100;
   const dlg = document.createElement('dialog');
   dlg.className = cfg.apaisado ? 'arcade apaisado' : 'arcade';
-  dlg.innerHTML = `<canvas aria-label="${esc(ini.nombre)}"></canvas>
+  dlg.innerHTML = `<div class="arcade-marco"><canvas aria-label="${esc(ini.nombre)}"></canvas>
     <button type="button" class="arcade-salir" aria-label="Salir">✕</button>
-    <div class="arcade-fin" hidden></div>`;
+    <div class="arcade-fin" hidden></div></div>`;
   document.body.appendChild(dlg);
   const canvas = $('canvas', dlg), fin = $('.arcade-fin', dlg);
   let partida = null, cambios = false;
@@ -1921,6 +1949,7 @@ async function jugarArcade(juego) {
   });
   dlg.addEventListener('cancel', (ev) => { ev.preventDefault(); cerrar(); });
   $('.arcade-salir', dlg).addEventListener('click', cerrar);
+  if (cfg.apaisado) botonGirar($('.arcade-marco', dlg));
   dlg.showModal();
 
   const jugar = async () => {

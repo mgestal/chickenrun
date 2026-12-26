@@ -6,6 +6,17 @@
 
 - Nada todavía.
 
+## v149 - 2026-12-26
+
+### Arreglado
+
+- Tirachinas del corral: un zorro que sale rodando de la pantalla cuenta como espantado (+50). Antes seguía vivo donde no se le veía, y se perdía una vida.
+- Tirachinas del corral: si el último zorro cae cuando ya toca lanzar otra gallina, el nivel se da por superado.
+
+### Añadido
+
+- Tirachinas del corral, en Android: botón «🔄 Horizontal», que pone el juego a pantalla completa y girado. Se pulsa otra vez para volver.
+
 ## v148 - 2026-12-26
 
 ### Cambiado
