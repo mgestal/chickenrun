@@ -118,6 +118,7 @@ Feature: Coste de los huevos propios por docena
       Given la familia come 12 huevos propios y 12 recibidos
       When el administrador abre Informes del periodo
       Then solo se comparan 12 huevos con el supermercado
+      And la tarjeta dice que la familia comió 24: 12 propios y 12 recibidos, que no cuentan
 
     @F02-S13
     Scenario: Un precio nuevo no cambia lo comido antes

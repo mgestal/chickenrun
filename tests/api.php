@@ -231,7 +231,8 @@ test('F02-S12 Los huevos recibidos no cuentan como ahorro', function () {
     global $P;
     puestas($P, HOY, 12); recibidos(HOY, 12);
     come(12, HOY, ['origen' => 'propios']); come(12, HOY, ['origen' => 'recibidos']);
-    igual([24, 12], [balance()['autoconsumo'], balance()['super']['comidos']['huevos']]);
+    $b = balance();
+    igual([24, 12, 12], [$b['autoconsumo'], $b['super']['comidos']['huevos'], $b['salidas_origen']['autoconsumo']['recibidos']]);
 });
 test('F02-S13 Un precio nuevo no cambia lo comido antes', function () {
     global $P;

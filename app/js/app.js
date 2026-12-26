@@ -3155,7 +3155,9 @@ const thCorto = (largo, corto) => `<span class="th-largo">${largo}</span><span c
 /** Informes: una fila por cada salida de autoconsumo del periodo (paginada), con su frescura al salir. */
 function htmlAutoconsumoInforme(a) {
   const conEdad = a.salidas.filter((x) => x.edad_media != null);
-  const media = (k) => (conEdad.length ? conEdad.reduce((t, x) => t + x[k], 0) / conEdad.length : null);
+  // Media ponderada por los huevos de cada salida, como la edad media: así esta queda siempre dentro del rango.
+  const nEdad = conEdad.reduce((t, x) => t + x.huevos, 0);
+  const media = (k) => (nEdad ? conEdad.reduce((t, x) => t + x[k] * x.huevos, 0) / nEdad : null);
   const fila = (x) => `<tr>
     <td>${fechaTabla(x.fecha)}</td><td class="celda-nota"${x.nota ? ` title="${esc(x.nota)}" data-accion="ver-nota" data-nota="${esc(x.nota)}"` : ''}>${x.nota ? esc(x.nota) : ''}</td>
     <td>${fmtNum(x.huevos)}</td><td class="celda-chip">${chipEdad(x.edad_media)}</td>
@@ -3165,12 +3167,12 @@ function htmlAutoconsumoInforme(a) {
     <tbody>${filas}</tbody>
     <tfoot><tr><td colspan="2">${thCorto(`Total: ${a.veces} ${a.veces === 1 ? 'autoconsumo' : 'autoconsumos'}`, `${a.veces} ${a.veces === 1 ? 'vez' : 'veces'}`)}</td><td title="${huevosTxt(a.huevos)}">${docenas(a.huevos)}</td>
       <td class="celda-chip">${chipEdad(a.edad_media)}</td>
-      <td class="celda-chip" title="De media: edad del huevo más reciente y del más antiguo de cada salida">${chipRango(media('edad_min') == null ? null : Math.round(media('edad_min') * 10) / 10, media('edad_max') == null ? null : Math.round(media('edad_max') * 10) / 10)}</td></tr></tfoot>
+      <td class="celda-chip" title="De media, según los huevos de cada salida: edad del más reciente y del más antiguo">${chipRango(media('edad_min') == null ? null : Math.round(media('edad_min') * 10) / 10, media('edad_max') == null ? null : Math.round(media('edad_max') * 10) / 10)}</td></tr></tfoot>
   </table></div>`;
   return `${htmlListaPaginada('autoconsumo-informe', `${a.veces}:${a.salidas[0]?.id}:${a.huevos}`, a.salidas, fila, tabla)}
     ${a.edad_max != null ? `<p class="pequeno mas-viejo">Huevo más viejo del periodo: ${chipEdad(a.edad_max)}</p>` : ''}
     ${a.frecuencia_dias != null ? `<p class="pequeno">Se apunta autoconsumo cada <b>${cadaDias(a.frecuencia_dias)}</b> de media.</p>` : ''}
-    <p class="pequeno suave">Edad de los huevos el día que salieron para casa. <b>Rango</b>: edad del huevo más reciente y del más antiguo de esa salida (en el total, de media). En la línea de total: autoconsumos y docenas del periodo, edad media de todos sus huevos y rango medio.</p>`;
+    <p class="pequeno suave">Edad de los huevos el día que salieron para casa. <b>Rango</b>: edad del huevo más reciente y del más antiguo de esa salida (en el total, de media según los huevos de cada salida). En la línea de total: autoconsumos y docenas del periodo, edad media de todos sus huevos y rango medio.</p>`;
 }
 
 /** Chips de frescura (color por grado) para las tablas de Informes. */
@@ -3430,6 +3432,7 @@ function htmlSuper(bal) {
   const s = bal.super;
   if (!s) return '';
   const { comidos, regalados } = s;
+  const recibidos = bal.salidas_origen.autoconsumo.recibidos;   // comidos en casa, pero no los produjo el gallinero
   const sinAmort = estado.superSinAmort && !!bal.amortizacion_cent;
   const coste = bal.coste_cent - (sinAmort ? bal.amortizacion_cent : 0);
   const ingresos = bal.ingresos_propios_cent;
@@ -3454,8 +3457,8 @@ function htmlSuper(bal) {
       <div class="balance-cab"><h2>🛒 Frente al supermercado</h2>
         ${bal.amortizacion_cent || estado.superSinAmort ? `<label class="interruptor" title="Quita del coste la amortización del inmovilizado (comederos, gallinero, cierre…)">
           <input type="checkbox" role="switch" data-super-sin-amort ${estado.superSinAmort ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Sin amortización</label>` : ''}</div>
-      ${!comidos.huevos ? '<p class="vacio">La familia no ha comido huevos propios en este periodo: no hay nada que comparar.</p>' : `
-      <p class="pequeno">Os habéis comido <b>${comidos.huevos}</b> huevos propios (${doc(comidos.huevos)}). ¿Y si los hubierais comprado?</p>
+      ${!comidos.huevos ? `<p class="vacio">La familia no ha comido huevos propios en este periodo${recibidos ? ` (sí ${fmtNum(recibidos)} ${recibidos === 1 ? 'recibido' : 'recibidos'}, que no ${recibidos === 1 ? 'cuenta' : 'cuentan'})` : ''}: no hay nada que comparar.</p>` : `
+      <p class="pequeno">${recibidos ? `Os habéis comido <b>${fmtNum(comidos.huevos + recibidos)}</b> huevos: <b>${fmtNum(comidos.huevos)}</b> ${comidos.huevos === 1 ? 'propio' : 'propios'} (${doc(comidos.huevos)}) y ${fmtNum(recibidos)} ${recibidos === 1 ? 'recibido' : 'recibidos'}. Aquí solo cuentan los propios, porque los recibidos no los produjo el gallinero.` : `Os habéis comido <b>${fmtNum(comidos.huevos)}</b> ${comidos.huevos === 1 ? 'huevo propio' : 'huevos propios'} (${doc(comidos.huevos)}).`} ¿Y si los hubierais comprado?</p>
       <h3 class="super-tit">Solo el coste de producción</h3>
       ${bal.puestos ? `<p class="pequeno super-neto">Producir esos huevos costó <b>${euros(producir(comidos.huevos))}</b>, a ${euros(producir(12))} la docena. Las ventas no cuentan.</p>
       ${tarjetas(producir)}` : '<p class="vacio">No hay puestas en este periodo: no se sabe cuánto costó producirlos.</p>'}

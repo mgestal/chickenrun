@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v155 - 2026-12-26
+
+### Cambiado
+
+- Informes → Frente al supermercado: si en el periodo se han comido huevos recibidos, dice cuántos son y por qué no cuentan. Así cuadra con el total de «Autoconsumo».
+
+### Arreglado
+
+- Informes → Autoconsumo: en la línea de total, el rango medio tiene en cuenta los huevos de cada salida, igual que la edad media. Antes la media podía quedar fuera de su propio rango.
+
 ## v154 - 2026-12-26
 
 ### Cambiado
