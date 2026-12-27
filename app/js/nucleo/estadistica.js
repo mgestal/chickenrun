@@ -25,6 +25,12 @@ export function rectaRegresion(xs, ys) {
   return { pendiente, corte: s.my - pendiente * s.mx };
 }
 
+/** Fórmula de la recta: «Y = 0,08 + 0,04 · x». La pendiente lleva hasta cuatro decimales porque suele ser muy pequeña. */
+export function formulaRecta({ corte, pendiente }) {
+  const num = (v, d) => Math.abs(v).toLocaleString('es-ES', { maximumFractionDigits: d });
+  return `Y = ${corte < 0 ? '−' : ''}${num(corte, 3)} ${pendiente < 0 ? '−' : '+'} ${num(pendiente, 4)} · x`;
+}
+
 /**
  * Correlación de dos listas diarias con su intervalo de confianza del 95 % (transformación z de Fisher): {r, n, desde, hasta}.
  * Los días seguidos se parecen entre sí y aportan menos que días sueltos: el intervalo usa el número efectivo de días,

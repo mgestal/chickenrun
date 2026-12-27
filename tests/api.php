@@ -375,7 +375,7 @@ test('F10-S2 Quien no es administrador no recibe las notas', function () {
     igual([], calendario('Leo'));
 });
 
-// ---------------------------------------------------------------- F11 Temperatura media de la estación
+// ---------------------------------------------------------------- F11 Temperatura media y lluvia de la estación
 
 /** Envía el tiempo de ayer como la estación (sin sesión, con token) y devuelve [código, lo guardado de ayer]. */
 function envia_ayer(array $mas): array
@@ -399,6 +399,18 @@ test('F11-S5 Un envío sin media sigue valiendo', function () {
 });
 test('F11-S6 Una media imposible se rechaza', function () {
     igual([400, null], envia_ayer(['media' => 20]));
+});
+test('F11-S8 La estación envía la lluvia del día', function () {
+    [$c, $t] = envia_ayer(['lluvia' => 12.4]);
+    igual([200, 12.4], [$c, $t['lluvia']]);
+});
+test('F11-S9 Un envío sin lluvia no es un día seco', function () {
+    [$c, $t] = envia_ayer([]);
+    igual([200, true, null], [$c, array_key_exists('lluvia', $t), $t['lluvia']]);
+    igual(0.0, (float) envia_ayer(['lluvia' => 0])[1]['lluvia']);
+});
+test('F11-S10 Una lluvia imposible se rechaza', function () {
+    igual([400, null], envia_ayer(['lluvia' => -1]));
 });
 
 // ---------------------------------------------------------------- F12 Nombre de usuario

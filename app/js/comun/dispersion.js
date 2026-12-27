@@ -1,6 +1,6 @@
 // Puestas → 🌤️ Puestas, temperatura y luz: gráfica de puntos de un factor con los huevos por gallina, y su recta de regresión.
 import { abrirVentana } from '../nucleo/componentes.js';
-import { rectaRegresion } from '../nucleo/estadistica.js';
+import { formulaRecta, rectaRegresion } from '../nucleo/estadistica.js';
 import { escalaNice } from '../nucleo/graficas.js';
 import { $, esc, fmtFecha, fmtNum, huevosTxt } from '../nucleo/util.js';
 
@@ -8,7 +8,7 @@ const num = (v, d = 2) => v.toLocaleString('es-ES', { maximumFractionDigits: d }
 const num2 = (v) => v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace('-', '−');
 
 /**
- * factor: {nombre, eje, texto (con artículo, para la explicación), fmt(v), fmtEje(v), pasos (separaciones posibles entre las marcas del eje), salto (cuánto cambia el factor en la frase de la recta), saltoTxt};
+ * factor: {nombre, eje, texto (con artículo, para la explicación), unidad (« en mm», si hace falta), fmt(v), fmtEje(v), pasos (separaciones posibles entre las marcas del eje), salto (cuánto cambia el factor en la frase de la recta), saltoTxt};
  * puntos: [{fecha, x, tasa, huevos, gallinas}], los mismos días que la correlación c; claro: si c es concluyente.
  */
 export function abrirDispersion({ factor, puntos, c, claro, tramo }) {
@@ -20,8 +20,9 @@ export function abrirDispersion({ factor, puntos, c, claro, tramo }) {
     titulo: `${factor.nombre} y puesta`,
     sub: `${esc(tramo)} · ${fmtNum(c.n)} días · cada punto es un día`,
     html: `
-      <div class="grafico" role="img" aria-label="${esc(`Huevos por gallina según ${factor.eje}: ${puntos.length} días. R = ${num2(c.r)}`)}"></div>
+      <div class="grafico" role="img" aria-label="${esc(`Huevos por gallina según ${factor.eje}: ${puntos.length} días. R = ${num2(c.r)}. Recta: ${formulaRecta(recta)}`)}"></div>
       <div class="g-leyenda disp-ley"><span><i class="d-punto"></i>un día</span><span><i class="d-recta${claro ? '' : ' dudosa'}"></i>recta de regresión</span></div>
+      <p class="pequeno suave">En la fórmula de la recta, Y son los huevos por gallina y x, ${esc(factor.texto)}${esc(factor.unidad ?? '')}.</p>
       <p>Por cada ${esc(factor.saltoTxt)}: ${cifra}.</p>
       <p class="pequeno"><b>R de Pearson = ${num2(c.r)}</b> (intervalo del 95 %: de ${num2(c.desde)} a ${num2(c.hasta)}). Mide la relación lineal, de −1 a +1; 0 es ninguna.</p>
       <p class="pequeno"><b>Varianza explicada (R² = ${num2(explica / 100)}).</b> Un valor de R = ${num2(c.r)} significa que el ${explica} % de la variabilidad de los huevos por gallina puede explicarse por su relación lineal con ${esc(factor.texto)}, mientras que el ${100 - explica} % restante se debe a otros factores o al azar.</p>
@@ -50,13 +51,14 @@ function dibujar(cont, { factor, puntos, recta, claro }) {
 
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><clipPath id="disp-marco"><rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}"/></clipPath></defs>`
     + '<text class="g-eje" x="2" y="11">Huevos por gallina</text>'
+    + `<text class="g-eje d-formula" x="${W - m.r}" y="11" text-anchor="end">${esc(formulaRecta(recta))}</text>`
     + `<text class="g-eje" x="${m.l + pw / 2}" y="${H - 4}" text-anchor="middle">${esc(factor.eje)}</text>`;
   for (let v = 0; v <= tope + 1e-9; v += pY) {
     s += `<line class="${v === 0 ? 'g-base' : 'g-grid'}" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`
       + `<text class="g-eje" x="${m.l - 5}" y="${y(v) + 4}" text-anchor="end">${esc(num(v))}</text>`;
   }
   for (let i = Math.ceil(x0 / pX); i * pX <= x1; i++) {
-    const v = i * pX;
+    const v = i * pX + 0;   // + 0: que −0 no salga como «-0»
     s += `<line class="g-grid" x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${y(0)}"/>`
       + `<text class="g-eje" x="${x(v)}" y="${H - m.b + 15}" text-anchor="middle">${esc(factor.fmtEje(v).replace('-', '−'))}</text>`;
   }

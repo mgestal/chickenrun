@@ -51,7 +51,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 17;
+const ESQUEMA_VERSION = 18;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -167,13 +167,14 @@ function crear_esquema(PDO $pdo): void
             ultimo_uso TEXT
         );
         -- Tiempo medido por la estación meteorológica del gallinero (WeeWX), un resumen por día que envía
-        -- la Raspberry con tiempo_remoto.php. Temperaturas en °C; ITH máximo de las medias horarias;
+        -- la Raspberry con tiempo_remoto.php. Temperaturas en °C; lluvia en mm; ITH máximo de las medias horarias;
         -- estres = horas con ITH >= 75, estres_desde / estres_hasta = primera y última de esas horas (0-23).
         CREATE TABLE IF NOT EXISTS tiempo (
             fecha        TEXT PRIMARY KEY,
             max          REAL NOT NULL,
             min          REAL NOT NULL,
             media        REAL,
+            lluvia       REAL,
             hr_media     REAL,
             ith          REAL,
             estres       INTEGER NOT NULL DEFAULT 0,
@@ -290,6 +291,8 @@ function crear_esquema(PDO $pdo): void
     }
     // v17: temperatura media del día medida por la estación (null: enviada antes de la v169).
     if (!in_array('media', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN media REAL');
+    // v18: lluvia del día en mm medida por la estación (null: no enviada; no es lo mismo que 0).
+    if (!in_array('lluvia', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN lluvia REAL');
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
     }
@@ -488,10 +491,10 @@ function requerir_token(string $ambito): int
     error_json('No autorizado', 401);
 }
 
-/** Días de la estación entre dos fechas: [fecha => [max, min, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
+/** Días de la estación entre dos fechas: [fecha => [max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
 function tiempo_estacion(string $desde, string $hasta): array
 {
-    $st = db()->prepare('SELECT fecha, max, min, media, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
+    $st = db()->prepare('SELECT fecha, max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
                          WHERE fecha BETWEEN ? AND ? ORDER BY fecha');
     $st->execute([$desde, $hasta]);
     $out = [];

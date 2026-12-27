@@ -1,7 +1,7 @@
 <?php
 // Tiempo de cada día medido por la estación meteorológica del gallinero (tabla tiempo, que llena tiempo_remoto.php).
 // Para todos los usuarios con sesión (lo usan el calendario, el día y Puestas).
-// GET ?desde&hasta → {ultima (último envío de la estación, '' si nunca), dias: {fecha: {max, min, media (null si no se envió), hr, ith, estres,
+// GET ?desde&hasta → {ultima (último envío de la estación, '' si nunca), dias: {fecha: {max, min, media y lluvia en mm (null si no se enviaron), hr, ith, estres,
 //                     desde, hasta, horas, luz (segundos de luz astronómica, con la latitud; null sin ubicación)}}}
 // Los días que falten los completa el navegador con Open-Meteo.
 declare(strict_types=1);
@@ -20,6 +20,7 @@ foreach (tiempo_estacion($desde, $hasta) as $f => $t) {
     $dias[$f] = [
         'max' => (float) $t['max'], 'min' => (float) $t['min'],
         'media' => $t['media'] === null ? null : (float) $t['media'],
+        'lluvia' => $t['lluvia'] === null ? null : (float) $t['lluvia'],
         'hr' => $t['hr_media'] === null ? null : (float) $t['hr_media'],
         'ith' => $t['ith'] === null ? null : (float) $t['ith'],
         'estres' => (int) $t['estres'],

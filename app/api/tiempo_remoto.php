@@ -2,7 +2,7 @@
 // Recibe el tiempo de la estación meteorológica del gallinero SIN sesión, con un token de servicio de ámbito «tiempo».
 // Lo envía cada hora la Raspberry con enviar-tiempo-weewx.py (resumen de WeeWX por día, hora local de Madrid).
 // POST con la cabecera «X-Ponedero-Token: <token>» (o «Authorization: Bearer <token>») y el cuerpo JSON
-//   {dias: [{fecha, max, min, media?, hr_media?, ith?, estres, estres_desde?, estres_hasta?, horas}]}   (como mucho TIEMPO_MAX_DIAS)
+//   {dias: [{fecha, max, min, media?, lluvia? (mm), hr_media?, ith?, estres, estres_desde?, estres_hasta?, horas}]}   (como mucho TIEMPO_MAX_DIAS)
 //   → {guardados}. Cada día sustituye al que hubiera (el de hoy se va completando).
 // Los tokens se crean y revocan en Ajustes → Copias. Un token incorrecto cuenta como un login fallido de esa IP.
 declare(strict_types=1);
@@ -47,14 +47,14 @@ foreach ($dias as $d) {
     if (!is_int($estres) || $estres < 0 || $estres > 24 || !is_int($horas) || $horas < 1 || $horas > 24) {
         error_json("$fecha: estres y horas deben ser enteros de 0 a 24");
     }
-    $filas[] = [$fecha, $max, $min, $media, $num($d, 'hr_media', 0, 100, true), $num($d, 'ith', 0, 120, true), $estres,
+    $filas[] = [$fecha, $max, $min, $media, $num($d, 'lluvia', 0, 1000, true), $num($d, 'hr_media', 0, 100, true), $num($d, 'ith', 0, 120, true), $estres,
                 $hora($d, 'estres_desde'), $hora($d, 'estres_hasta'), $horas, date('Y-m-d H:i:s')];
 }
 
 $pdo = db();
 $pdo->beginTransaction();
-$st = $pdo->prepare('INSERT OR REPLACE INTO tiempo(fecha, max, min, media, hr_media, ith, estres, estres_desde, estres_hasta, horas, actualizado)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+$st = $pdo->prepare('INSERT OR REPLACE INTO tiempo(fecha, max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas, actualizado)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 foreach ($filas as $f) $st->execute($f);
 $pdo->commit();
 poner_ajuste('tiempo_estacion_ultima', date('Y-m-d H:i:s'));

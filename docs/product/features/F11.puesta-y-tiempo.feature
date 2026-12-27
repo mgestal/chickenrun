@@ -1,11 +1,11 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: tiempo_remoto.php y tiempo.php (temperatura media), js/nucleo/estadistica.js (cálculos), js/comun/clima.js (barras) y js/comun/dispersion.js (gráfica de puntos).
+# Código: tiempo_remoto.php y tiempo.php (temperatura media y lluvia), js/nucleo/estadistica.js (cálculos), js/comun/clima.js (barras) y js/comun/dispersion.js (gráfica de puntos). La lluvia del calendario, en js/comun/tiempo.js (textoLluvia).
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F11
 Feature: Relación de la puesta con el tiempo
   Como miembro de la familia
-  quiero ver cada día como un punto, con la luz, la temperatura o el ITH y los huevos por gallina
+  quiero ver cada día como un punto, con la luz, la temperatura, el ITH o la lluvia y los huevos por gallina
   para entender qué hay detrás de cada valor R
 
   Rule: La puesta se debe medir en huevos por gallina, no en huevos, porque el número de gallinas cambia
@@ -33,6 +33,13 @@ Feature: Relación de la puesta con el tiempo
       And usa los mismos días que el valor R que se ha pulsado
       And explica qué parte de la variabilidad corresponde al factor (R²) y cuál a otros motivos
 
+    @F11-S7
+    Scenario: La fórmula de la recta
+      Given cuatro días con 10, 12, 14 y 16 horas de luz, y 0,5, 0,5, 0,7 y 0,7 huevos por gallina
+      When una persona abre la gráfica de las horas de luz
+      Then la gráfica muestra la fórmula «Y = 0,08 + 0,04 · x»
+      And si la recta baja, la fórmula lleva un signo menos delante de la pendiente
+
   Rule: La temperatura media debe ser la medida a lo largo del día, no la mitad entre la máxima y la mínima
 
     @F11-S4
@@ -52,3 +59,29 @@ Feature: Relación de la puesta con el tiempo
       Given ayer la máxima fue de 14 grados y la mínima de 4
       When la estación envía una media de 20 grados
       Then la app no guarda el día
+
+  Rule: La lluvia debe ser la caída en todo el día, en milímetros
+
+    @F11-S8
+    Scenario: La estación envía la lluvia del día
+      Given ayer cayeron 12,4 mm de lluvia
+      When la estación envía el resumen de ayer
+      Then la lluvia de ayer es 12,4 mm
+
+    @F11-S9
+    Scenario: Un envío sin lluvia no es un día seco
+      Given el equipo de la estación usa todavía el programa de envío anterior
+      When envía el resumen de ayer sin la lluvia
+      Then el día se guarda y su lluvia queda sin saber, no en 0 mm
+
+    @F11-S10
+    Scenario: Una lluvia imposible se rechaza
+      When la estación envía ayer una lluvia de −1 mm
+      Then la app no guarda el día
+
+    @F11-S11
+    Scenario: La lluvia en el calendario
+      Given el día 10 cayeron 12,4 mm y el día 11 no llovió
+      When una persona mira esos días en el calendario
+      Then el día 10 muestra «🌧️ 12,4 mm»
+      And el día 11 no muestra nada de lluvia

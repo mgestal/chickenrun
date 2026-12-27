@@ -5,7 +5,7 @@ import {
   $$, deIso, docenas, esc, finMes, fmtFecha, hoy, huevosTxt, inicioMes, lunesDe, sumarDias,
 } from '../nucleo/util.js';
 import { textoDiario } from '../comun/movimientos.js';
-import { cargarTiempo, fmtLuz, ITH_ALERTA, textoIth, textoTemp, textoTiempo } from '../comun/tiempo.js';
+import { cargarTiempo, fmtLuz, ITH_ALERTA, textoIth, textoLluvia, textoTemp, textoTiempo } from '../comun/tiempo.js';
 
 /**
  * Color de mapa de calor para una temperatura máxima: blanco hacia los 15°, azul cada vez más intenso hacia 0° y
@@ -45,7 +45,7 @@ async function pintarTiempo(el, desde, hasta) {
     b.classList.add('calor');
     b.style.setProperty('--calor', colorCalor(t.max));
     b.style.setProperty('--franja', colorFranja(t.min));
-    b.dataset.tiempo = `${textoTemp(t)}\n☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? `\n${textoIth(t)}` : ''}`;
+    b.dataset.tiempo = `${textoTemp(t)}${textoLluvia(t) ? `\n${textoLluvia(t)}` : ''}\n☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? `\n${textoIth(t)}` : ''}`;
     if (t.ith != null && t.ith >= ITH_ALERTA) b.classList.add('estres-calor');
     b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${textoTiempo(t)}`);
     if (!notasDia.has(b)) activarTipTiempo(b);   // con notas, ya la tiene

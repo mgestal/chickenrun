@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 (async () => {
-  const { rectaRegresion, correlacionIntervalo } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
+  const { rectaRegresion, formulaRecta, correlacionIntervalo } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
   let mal = 0;
   const test = (nombre, f) => {
     try { f(); console.log(`ok    ${nombre}`); } catch (e) { mal++; console.log(`FALLA ${nombre}\n      ${e.message}`); }
@@ -24,6 +24,12 @@ const { pathToFileURL } = require('url');
     const xs = [12, 12, 12, 12], ys = [0.4, 0.5, 0.6, 0.7];
     if (rectaRegresion(xs, ys) !== null || correlacionIntervalo(fechas, xs, ys) !== null) throw new Error('tenía que salir null');
   });
-  console.log(`cálculos: 2 tests, ${mal} fallos\n`);
+  test('F11-S7 La fórmula de la recta', () => {
+    const igual = (esperado, real) => { if (esperado !== real) throw new Error(`esperado «${esperado}», sale «${real}»`); };
+    igual('Y = 0,08 + 0,04 · x', formulaRecta(rectaRegresion([10, 12, 14, 16], [0.5, 0.5, 0.7, 0.7])));
+    igual('Y = 0,714 − 0,0096 · x', formulaRecta(rectaRegresion([0, 10, 20, 30], [0.7, 0.6, 0.6, 0.38])));
+    igual('Y = −0,5 + 0,1 · x', formulaRecta({ corte: -0.5, pendiente: 0.1 }));
+  });
+  console.log(`cálculos: 3 tests, ${mal} fallos\n`);
   process.exit(mal ? 1 : 0);
 })();

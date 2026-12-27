@@ -6,6 +6,14 @@
 
 - Nada todavía.
 
+## v171 - 2026-12-27
+
+### Añadido
+
+- Puestas, temperatura y luz: la lluvia del día es un factor más, con su R y su gráfica de puntos.
+- Calendario: los días de lluvia, la ventanita y la cabecera del día muestran los milímetros.
+- Gráficas de puntos: la fórmula de la recta de regresión, Y = a + m · x, con sus valores.
+
 ## v170 - 2026-12-27
 
 ### Añadido

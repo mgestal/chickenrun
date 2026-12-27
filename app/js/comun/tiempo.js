@@ -18,7 +18,7 @@ export async function cargarTiempo(ub, desde, hasta) {
   try {
     const r = await api(`tiempo.php?desde=${f[0]}&hasta=${f[f.length - 1]}`);
     for (const [d, t] of Object.entries(r.dias)) {
-      estado.tiempo.set(d, { max: t.max, min: t.min, media: t.media, luz: t.luz, ith: t.ith, estres: t.estres,
+      estado.tiempo.set(d, { max: t.max, min: t.min, media: t.media, lluvia: t.lluvia, luz: t.luz, ith: t.ith, estres: t.estres,
         estresDesde: t.desde, estresHasta: t.hasta, fuente: 'estacion', parcial: d === h });
     }
   } catch (e) { if (e.status === 401) throw e; /* sin la estación: todo de Open-Meteo */ }
@@ -39,11 +39,11 @@ export async function cargarTiempo(ub, desde, hasta) {
 }
 
 /**
- * Una petición a Open-Meteo: por día, máxima, mínima, luz y el ITH (índice de temperatura y humedad) de cada hora,
+ * Una petición a Open-Meteo: por día, máxima, mínima, media, lluvia, luz y el ITH (índice de temperatura y humedad) de cada hora,
  * resumido en el máximo del día, las horas con estrés por calor y la primera y la última de ellas. Devuelve [[fecha, tiempo]].
  */
 async function pedirTiempo(url, ub, rango) {
-  const r = await fetch(`${url}?latitude=${ub.lat}&longitude=${ub.lon}&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,daylight_duration&hourly=temperature_2m,relative_humidity_2m&timezone=Europe%2FMadrid&${rango}`);
+  const r = await fetch(`${url}?latitude=${ub.lat}&longitude=${ub.lon}&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,daylight_duration&hourly=temperature_2m,relative_humidity_2m&timezone=Europe%2FMadrid&${rango}`);
   if (!r.ok) return null;
   const j = await r.json();
   const horas = new Map();   // fecha → {ith, estres, desde, hasta}
@@ -61,7 +61,7 @@ async function pedirTiempo(url, ub, rango) {
     const max = j.daily.temperature_2m_max[i];
     if (max == null) return;
     const h = horas.get(t);
-    out.push([t, { max, min: j.daily.temperature_2m_min[i], media: j.daily.temperature_2m_mean?.[i] ?? null, luz: j.daily.daylight_duration[i],
+    out.push([t, { max, min: j.daily.temperature_2m_min[i], media: j.daily.temperature_2m_mean?.[i] ?? null, lluvia: j.daily.precipitation_sum?.[i] ?? null, luz: j.daily.daylight_duration[i],
       ith: h && Number.isFinite(h.ith) ? h.ith : null, estres: h?.estres ?? 0, estresDesde: h?.desde ?? null, estresHasta: h?.hasta ?? null, fuente: 'open-meteo' }]);
   });
   return out;
@@ -101,4 +101,7 @@ export const fmtTemp = (t) => `${Math.round(t)}°`;
 export const fuenteTiempo = (t) => (t.fuente === 'estacion' ? `📡 Estación del gallinero${t.parcial ? ' (hoy, hasta ahora)' : ''}` : '🌐 Open-Meteo');
 /** «máx. 14° · media 9° · mín. 5°» (sin la media si no se sabe). */
 export const textoTemp = (t) => `🌡️ máx. ${fmtTemp(t.max)}${t.media != null ? ` · media ${fmtTemp(t.media)}` : ''} · mín. ${fmtTemp(t.min)}`;
-export const textoTiempo = (t) => `${textoTemp(t)} · ☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? ` · ${textoIth(t)}` : ''}`;
+export const fmtLluvia = (mm) => `${mm.toLocaleString('es-ES', { maximumFractionDigits: 1 })} mm`;
+/** «🌧️ 12,4 mm»; vacío si no llovió (menos de 0,1 mm) o no se sabe. */
+export const textoLluvia = (t) => (t.lluvia >= 0.1 ? `🌧️ ${fmtLluvia(t.lluvia)}` : '');
+export const textoTiempo = (t) => `${textoTemp(t)}${textoLluvia(t) ? ` · ${textoLluvia(t)}` : ''} · ☀️ ${fmtLuz(t.luz)} de luz${t.ith != null ? ` · ${textoIth(t)}` : ''}`;

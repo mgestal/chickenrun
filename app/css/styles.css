@@ -1159,6 +1159,7 @@ dialog.dispersion { width: min(640px, 94vw); }
 circle.d-punto { fill: var(--primario); fill-opacity: .5; stroke: #fff; stroke-width: .75; }
 line.d-recta { stroke: var(--tinta); stroke-width: 2.5; stroke-linecap: round; }
 line.d-recta.dudosa { stroke-dasharray: 6 5; }
+.d-formula { fill: var(--tinta); font-size: 12px; font-weight: 600; }
 .d-sel { fill: var(--primario); stroke: var(--tinta); stroke-width: 2; }
 .dispersion .g-tip .suave { color: inherit; opacity: .8; }
 .disp-ley { margin: .3rem 0 .2rem; }

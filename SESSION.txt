@@ -7,14 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v170 al hosting: api/comun.php, api/usuarios.php y api/auth.php; js/pantallas/ajustes.js; index.html y sw.js.
+- Comprobar en el hosting que la lluvia sale en Puestas y en el calendario (propietario).
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
-- v170: cada persona cambia su nombre en Perfil. Probada con tests y en Chromium a 400 px con datos ficticios.
-- v169 (con las v162 a v168): temperatura media de todo el día. Subida al hosting por el propietario y comprobada (27 dic 2026); la estación ya envía la media, también la de los días desde el 9 de noviembre.
-- v166 a v168: gráfica de puntos con recta de regresión y R² explicado para cada factor de «Puestas, temperatura y luz». Probada con tests y en Chromium a 400 y 1100 px con datos ficticios.
+- v171: lluvia en el calendario y en «Puestas, temperatura y luz», y fórmula de la recta en las gráficas de puntos. Esquema 18. Probada con tests y en Chromium a 400 y 1100 px con datos ficticios. Subida al hosting por el propietario (27 dic 2026); la estación ya envía la lluvia, también la de los días desde el 9 de noviembre.
+- v170: cada persona cambia su nombre en Perfil. En main y subida al hosting por el propietario (27 dic 2026).
+- v169 (con las v162 a v168): temperatura media de todo el día. Subida al hosting por el propietario (27 dic 2026); la estación ya envía la media.
 
 BLOCK
 -----

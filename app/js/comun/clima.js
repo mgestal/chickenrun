@@ -7,7 +7,7 @@ import {
 } from '../nucleo/graficas.js';
 import { $, $$, diaMes, diasEntre, esc, huevosTxt, sumarDias } from '../nucleo/util.js';
 import { abrirDispersion } from './dispersion.js';
-import { cargarTiempo, fmtLuz, fmtTemp, ITH_ALERTA, nivelIth, textoIth } from './tiempo.js';
+import { cargarTiempo, fmtLluvia, fmtLuz, fmtTemp, ITH_ALERTA, nivelIth, textoIth } from './tiempo.js';
 
 /**
  * Tarjeta de Puestas (para todos los usuarios): evolución de las puestas junto a la temperatura (máxima y mínima) y las horas de luz.
@@ -27,14 +27,14 @@ function diasClima(dias, desde, hasta) {
     const [huevos, gallinas] = dias[d] ?? [0, 0];
     const t = estado.tiempo.get(d);
     out.push({ fecha: d, huevos, gallinas, tasa: gallinas > 0 ? huevos / gallinas : null,
-      max: t?.max ?? null, min: t?.min ?? null, media: t?.media ?? null, luz: t ? t.luz / 3600 : null, ith: t?.ith ?? null });
+      max: t?.max ?? null, min: t?.min ?? null, media: t?.media ?? null, lluvia: t?.lluvia ?? null, luz: t ? t.luz / 3600 : null, ith: t?.ith ?? null });
   }
   return out;
 }
 
 const grados = (v) => `${v.toLocaleString('es-ES', { maximumFractionDigits: 1 })} °C`;
 const horaEje = (v) => { const m = Math.round(v * 60); return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };   // 9,25 → 9 h 15
-const TEMPERATURA = { fmt: grados, fmtEje: (v) => `${v}°`, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 grados más' };
+const TEMPERATURA = { unidad: ' en °C', fmt: grados, fmtEje: (v) => `${v}°`, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 grados más' };
 /**
  * Factores que se comparan con la puesta. La temperatura media es la del día entero; si falta (envíos de la
  * estación anteriores a la v169), la mitad entre la máxima y la mínima.
@@ -46,6 +46,7 @@ const CLIMA_FACTORES = [
   { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: (d) => d.media ?? (d.max === null || d.min === null ? null : (d.max + d.min) / 2), ...TEMPERATURA },
   { nombre: '🌡️ Temp. mínima', eje: 'Temperatura mínima (°C)', texto: 'la temperatura mínima', valor: (d) => d.min, ...TEMPERATURA },
   { nombre: '🥵 ITH máximo', eje: 'ITH máximo', texto: 'el ITH máximo', valor: (d) => d.ith, fmt: (v) => String(Math.round(v)), fmtEje: String, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 puntos más de ITH' },
+  { nombre: '🌧️ Lluvia', eje: 'Lluvia del día (mm)', texto: 'la lluvia', unidad: ' en mm', valor: (d) => d.lluvia, fmt: fmtLluvia, fmtEje: (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 }), pasos: [0.2, 0.5, 1, 2, 5, 10, 20], salto: 10, saltoTxt: '10 mm más de lluvia' },
 ];
 const CLIMA_MIN_DIAS = 14;
 
