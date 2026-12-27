@@ -13,6 +13,7 @@ foreach (['Ana' => 1, 'Leo' => 0] as $nombre => $admin) {
 }
 foreach (['lat' => '40.4168', 'lon' => '-3.7038'] as $k => $v) $P->prepare('INSERT OR REPLACE INTO ajustes(clave, valor) VALUES (?, ?)')->execute([$k, $v]);
 
+alta($P, 'notas', ['titulo' => 'Mezcla de pienso', 'texto' => "Maíz: 50 %\nTrigo: 30 %\nGuisantes: 20 %", 'usuario_id' => 1, 'cambiado' => D(-3) . ' 10:00:00']);
 alta($P, 'gallinas', ['fecha' => D(-60), 'cantidad' => 5, 'motivo' => 'inicial', 'descripcion' => 'Las primeras', 'usuario_id' => 1]);
 alta($P, 'gallinas', ['fecha' => D(-59), 'cantidad' => 3, 'motivo' => 'compra', 'usuario_id' => 1]);
 for ($n = -60; $n <= 0; $n++) {

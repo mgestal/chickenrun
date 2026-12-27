@@ -29,7 +29,7 @@ Feature: Pantallas con pestañas
     @F16-S3
     Scenario: Quien no es administrador
       When Leo abre el calendario, o un enlace antiguo al Diario o al Almacén
-      Then no ve ni la vista Diario ni el Almacén
+      Then no ve ni la vista Diario ni el Almacén, pero sí las Notas
 
   Rule: Informes debe tener tres pestañas y salir entero al imprimir
 

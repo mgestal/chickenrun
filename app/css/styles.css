@@ -809,6 +809,12 @@ dialog.stock-graf:not([open]) { display: none; }
 .gallos h3 { margin: 0; }
 .gallinas-hist summary { cursor: pointer; font-weight: 700; color: var(--tinta-suave); padding: .3rem 0; }
 
+/* ---------- Notas (Calendario) ---------- */
+.apunte { margin-bottom: .7rem; overflow-wrap: anywhere; }
+.apunte summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; min-height: 32px; line-height: 32px; }
+.apunte-texto { white-space: pre-wrap; margin: .5rem 0 .8rem; }
+.apunte-pie { margin-bottom: 0; }
+
 /* ---------- Diario: página de libreta con líneas y margen ---------- */
 .diario-intro { margin: 0; flex: 1 1 14rem; }
 .libreta { --ln: 2rem; --margen: 4.6rem; position: relative; border-radius: 6px 14px 14px 6px; overflow: hidden;

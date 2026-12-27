@@ -23,7 +23,8 @@ Feature: Récords de puesta
     Scenario: Un récord repetido
       Given 6 huevos el 1 de enero y otros 6 el 3 de enero de 2025
       When Leo abre los récords
-      Then el mejor día es el 1 de enero de 2025 y se ha repetido 1 vez
+      Then el mejor día es el último, el 3 de enero de 2025, y se ha repetido 1 vez
+      And lo mismo vale para la semana, el mes, el año, los 7 días por gallina y la racha
 
   Rule: La racha debe contar días seguidos con huevos
 

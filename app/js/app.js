@@ -28,6 +28,7 @@ import { dialogoUsuario, enviarAjustes, trasRestaurar, vistaAjustes } from './pa
 import { vistaAlmacen } from './pantallas/almacen.js';
 import { vistaCalendario } from './pantallas/calendario.js';
 import { vistaDiario } from './pantallas/diario.js';
+import { dialogoApunte, vistaNotas } from './pantallas/notas.js';
 import { vistaGastos } from './pantallas/gastos.js';
 import { imprimirInformes, INFORMES_TABS, repintarAcumulado, vistaInformes } from './pantallas/informes.js';
 import { vistaInicio } from './pantallas/inicio.js';
@@ -73,17 +74,17 @@ async function vistaGastosAlmacen(el) {
   el.insertAdjacentHTML('afterbegin', htmlPestanas(GASTOS_TABS, estado.gastosTab));
 }
 
-/** Calendario por mes o por semana y, para los administradores, el diario del mes. */
+/** Calendario por mes o por semana, las notas y, para los administradores, el diario del mes. */
 async function vistaCalendarioDiario(el) {
   if (!estado.admin && estado.cal.modo === 'diario') estado.cal.modo = 'mes';
   const { modo } = estado.cal;
-  await (modo === 'diario' ? vistaDiario : vistaCalendario)(el);
-  const chips = [['mes', 'Mes'], ['semana', 'Semana'], ...(estado.admin ? [['diario', '📓 Diario']] : [])];
+  await ({ diario: vistaDiario, notas: vistaNotas }[modo] ?? vistaCalendario)(el);
+  const chips = [['mes', 'Mes'], ['semana', 'Semana'], ...(estado.admin ? [['diario', '📓 Diario']] : []), ['notas', '📌 Notas']];
   el.insertAdjacentHTML('afterbegin', `<div class="chips">${chips.map(([k, t]) =>
     `<button type="button" class="chip ${k === modo ? 'activo' : ''}" data-accion="cal-modo" data-modo="${k}" aria-pressed="${k === modo}">${t}</button>`).join('')}</div>`);
 }
 
-/** Cambia entre mes, semana y diario sin perder el mes que se estaba viendo. */
+/** Cambia entre mes, semana, diario y notas sin perder el mes que se estaba viendo. */
 function modoCalendario(modo) {
   const { cal } = estado;
   if (modo === 'diario') estado.diarioMes = inicioMes(cal.ref > hoy() ? hoy() : cal.ref);
@@ -98,6 +99,7 @@ const PESTANAS = {
   ...Object.fromEntries(Object.keys(INFORMES_TABS).map((k) => [k, ['informes', () => { estado.informesTab = k; }]])),
   sacos: ['gastos', () => { estado.gastosTab = 'almacen'; }],   // Almacén se llamaba Sacos
   diario: ['calendario', () => modoCalendario('diario')],
+  notas: ['calendario', () => modoCalendario('notas')],
 };
 
 const VISTAS = {
@@ -135,6 +137,8 @@ async function accion(btn) {
         return refrescar();
       }
       case 'nueva-entrada': return dialogoEntrada();
+      case 'nuevo-apunte': return dialogoApunte();
+      case 'editar-apunte': return dialogoApunte(estado.cache.notas.get(id));
       case 'nueva-nota': return await dialogoNota();
       case 'diario-entrada': return await abrirEntradaDiario(estado.cache.diario[id]);
       case 'diario-mover': estado.diarioMes = sumarMeses(estado.diarioMes, Number(btn.dataset.dir)); return refrescar();

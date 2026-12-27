@@ -51,7 +51,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 21;
+const ESQUEMA_VERSION = 22;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -266,6 +266,14 @@ function crear_esquema(PDO $pdo): void
             creado     TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_diario_fecha ON diario(fecha);
+        -- Notas sin fecha (recetas, mezclas…). cambiado: última vez que se guardó; usuario_id: quien la creó.
+        CREATE TABLE IF NOT EXISTS notas (
+            id         INTEGER PRIMARY KEY,
+            titulo     TEXT NOT NULL,
+            texto      TEXT NOT NULL,
+            usuario_id INTEGER REFERENCES usuarios(id),
+            cambiado   TEXT NOT NULL
+        );
         -- v16: tareas periódicas hechas (tarea: clave de TAREAS, tareas_lib.php). Una vez por tarea y día.
         CREATE TABLE IF NOT EXISTS tareas_hechas (
             id         INTEGER PRIMARY KEY,

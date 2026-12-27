@@ -17,7 +17,7 @@ export const estado = {
   ajustes: null,
   compradores: [],
   categorias: [],
-  cal: { modo: 'mes', ref: hoy() },   // modo: mes | semana | diario (solo administradores)
+  cal: { modo: 'mes', ref: hoy() },   // modo: mes | semana | diario (solo administradores) | notas
   filtroVentas: null,
   filtroGastos: null,
   filtroInformes: null,

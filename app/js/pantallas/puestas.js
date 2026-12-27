@@ -92,7 +92,7 @@ export async function vistaPuestas(el) {
     const porSemana = serieTemporal(desde, hasta, 'semana', datos, sumar).map((p) => ({ ...p, extra: `${p.n} ${p.n === 1 ? 'día anotado' : 'días anotados'} · ${docenas(p.valor)}` }));
     const total = datos.reduce((a, d) => a + d.huevos, 0);
     const dias = diasEntre(desde, hasta) + 1;
-    const mejor = datos.reduce((a, d) => (d.huevos > a.huevos ? d : a), datos[0]);
+    const mejor = datos.reduce((a, d) => (d.huevos > a.huevos || (d.huevos === a.huevos && d.fecha > a.fecha) ? d : a), datos[0]);
     cifras = `
       <div class="cifras bloque">
         <div class="tarjeta cifra destacada"><div class="etq">Total</div><div class="val">${fmtNum(total)}</div><div class="det">${docenas(total)}</div></div>

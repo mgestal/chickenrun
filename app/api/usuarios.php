@@ -11,7 +11,7 @@ $yo = requerir_admin();
 
 /** Tablas con usuario_id: si tiene algo en alguna, no se puede borrar. */
 const TABLAS_AUTOR = ['puestas', 'ventas', 'entradas', 'gastos', 'predicciones', 'predicciones_semana', 'pedidos', 'arcade_partidas',
-                      'tareas_hechas', 'revisiones'];
+                      'tareas_hechas', 'revisiones', 'gallinas', 'gallos', 'diario', 'notas'];
 
 function listar(): array
 {

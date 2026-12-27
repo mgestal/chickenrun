@@ -205,7 +205,7 @@ function puesta_por_dia_semana(): ?array
 /**
  * Récords de puesta de siempre, hasta hoy, con todas las recogidas (también las que no tienen autor); null si no hay ninguna.
  * dia, semana (de lunes a domingo), mes y anio: {desde, hasta, huevos, dias (con huevos), repetido (veces más), actual (huevos del
- * periodo de hoy)}; en empate, el primero. media7: el día con la mejor media de 7 días de huevos por gallina (tasa_por_dia) o null.
+ * periodo de hoy)}; en empate, siempre el último (también en media7 y racha). media7: el día con la mejor media de 7 días de huevos por gallina (tasa_por_dia) o null.
  * racha: {dias, desde, hasta}, días seguidos con huevos.
  */
 function records_puesta(): ?array
@@ -231,19 +231,20 @@ function records_puesta(): ?array
             $n[$k] = ($n[$k] ?? 0) + 1;
         }
         $max = max($suma);
-        $k = array_search($max, $suma, true);
+        $iguales = array_keys($suma, $max, true);
+        $k = end($iguales);
         $out[$tipo] = ['desde' => $k, 'hasta' => date('Y-m-d', strtotime("$k {$fin[$tipo]}")), 'huevos' => $max, 'dias' => $n[$k],
-                       'repetido' => count(array_keys($suma, $max, true)) - 1, 'actual' => $suma[$clave($hoy)] ?? 0];
+                       'repetido' => count($iguales) - 1, 'actual' => $suma[$clave($hoy)] ?? 0];
     }
     $out['media7'] = null;
     foreach (tasa_por_dia(array_key_first($dias), $hoy) as $d) {
-        if ($d['media7'] !== null && $d['media7'] > ($out['media7']['media7'] ?? 0)) $out['media7'] = $d;
+        if ($d['media7'] !== null && $d['media7'] > 0 && $d['media7'] >= ($out['media7']['media7'] ?? 0)) $out['media7'] = $d;
     }
     $racha = $mejor = null;
     foreach ($dias as $f => $h) {
         $seguido = $racha && date('Y-m-d', strtotime("{$racha['hasta']} +1 day")) === $f;
         $racha = ['dias' => $seguido ? $racha['dias'] + 1 : 1, 'desde' => $seguido ? $racha['desde'] : $f, 'hasta' => $f];
-        if (!$mejor || $racha['dias'] > $mejor['dias']) $mejor = $racha;
+        if (!$mejor || $racha['dias'] >= $mejor['dias']) $mejor = $racha;
     }
     return $out + ['racha' => $mejor];
 }

@@ -763,6 +763,44 @@ test('F19-S5 Un usuario que no es administrador', function () {
     bien(403, 'DELETE', "gallos.php?id=$id", null, 'Leo');
 });
 
+// ---------------------------------------------------------------- F20 Notas
+
+function nota_nueva(string $titulo, string $texto = 'Texto'): int { return bien(201, 'POST', 'notas.php', ['titulo' => $titulo, 'texto' => $texto])['id']; }
+function notas(string $quien = 'Ana'): array { return array_column(bien(200, 'GET', 'notas.php', null, $quien)['notas'], 'texto', 'titulo'); }
+test('F20-S1 Guardar una nota', function () {
+    nota_nueva('Mezcla de pienso', "Maíz: 50 %\nTrigo: 30 %\nGuisantes: 20 %");
+    igual(['Mezcla de pienso' => "Maíz: 50 %\nTrigo: 30 %\nGuisantes: 20 %"], notas());
+});
+test('F20-S2 Corregir una nota', function () {
+    $id = nota_nueva('Mezcla de pienso');
+    nota_nueva('Germinar semillas');
+    igual(['Germinar semillas', 'Mezcla de pienso'], array_keys(notas()));
+    $GLOBALS['P']->exec("UPDATE notas SET cambiado = '2026-01-01 10:00:00'");
+    bien(200, 'PUT', 'notas.php', ['id' => $id, 'titulo' => 'Mezcla de pienso', 'texto' => 'Otra']);
+    igual(['Mezcla de pienso' => 'Otra', 'Germinar semillas' => 'Texto'], notas());
+    igual(['Mezcla de pienso', 'Germinar semillas'], array_keys(notas()));
+});
+test('F20-S3 Una nota sin título o sin texto', function () {
+    bien(400, 'POST', 'notas.php', ['titulo' => ' ', 'texto' => 'Texto']);
+    bien(400, 'POST', 'notas.php', ['titulo' => 'Mezcla', 'texto' => '']);
+    igual([], notas());
+});
+test('F20-S4 Un usuario que no es administrador', function () {
+    $id = nota_nueva('Mezcla de pienso');
+    igual(['Mezcla de pienso' => 'Texto'], notas('Leo'));
+    bien(403, 'POST', 'notas.php', ['titulo' => 'Otra', 'texto' => 'x'], 'Leo');
+    bien(403, 'PUT', 'notas.php', ['id' => $id, 'titulo' => 'Otra', 'texto' => 'x'], 'Leo');
+    bien(403, 'DELETE', "notas.php?id=$id", null, 'Leo');
+});
+test('Un usuario que ha apuntado un gallo o una nota no se puede borrar', function () {
+    $P = $GLOBALS['P'];
+    foreach (['gallos' => ['llegada' => HOY], 'notas' => ['titulo' => 'a', 'texto' => 'b', 'cambiado' => HOY]] as $tabla => $datos) {
+        $id = alta($P, $tabla, $datos + ['usuario_id' => LEO]);
+        bien(409, 'DELETE', 'usuarios.php?id=' . LEO);
+        $P->exec("DELETE FROM $tabla WHERE id = $id");
+    }
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {
@@ -946,7 +984,12 @@ test('F09-S1 Mejor día, semana, mes y año', function () {
 test('F09-S2 Un récord repetido', function () {
     global $P;
     foreach (['2025-01-01' => 6, '2025-01-02' => 5, '2025-01-03' => 6] as $f => $n) puestas($P, $f, $n);
-    igual(['2025-01-01', 1], [records()['dia']['desde'], records()['dia']['repetido']]);
+    igual(['2025-01-03', 1], [records()['dia']['desde'], records()['dia']['repetido']]);
+    foreach (['2026-01-01' => 6, '2026-01-02' => 5, '2026-01-03' => 6] as $f => $n) puestas($P, $f, $n);
+    $r = records();
+    igual(['2026-01-03', 3], [$r['dia']['desde'], $r['dia']['repetido']]);
+    igual([['2025-12-29', 1], ['2026-01-01', 1], ['2026-01-01', 1]], array_map(fn($k) => [$r[$k]['desde'], $r[$k]['repetido']], ['semana', 'mes', 'anio']));
+    igual(['dias' => 3, 'desde' => '2026-01-01', 'hasta' => '2026-01-03'], $r['racha']);
 });
 test('F09-S3 Un día sin huevos corta la racha', function () {
     global $P;
@@ -957,7 +1000,7 @@ test('F09-S3 Un día sin huevos corta la racha', function () {
 ejecutar('API', function () {
     global $P, $VECINA;
     foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'gallos', 'predicciones', 'predicciones_bot',
-              'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'enlaces', 'diario'] as $t) $P->exec("DELETE FROM $t");
+              'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'enlaces', 'diario', 'notas'] as $t) $P->exec("DELETE FROM $t");
     $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
     $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'tarea_comida_dias'");
     $P->exec("UPDATE usuarios SET nombre = 'Leo' WHERE id = " . LEO);

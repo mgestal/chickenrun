@@ -104,6 +104,9 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - Inicio avisa a toda la familia cuando toca **limpiar el gallinero** (cada 2 meses), **revisar el agua** (cada 2 días) o **revisar la comida** (cada 5 días). Se marcan con «✓ Hecho» y se pueden deshacer. La periodicidad se cambia en Ajustes → Gallinero; con 0 no hay recordatorio.
 - Las limpiezas, con su fecha y una nota, quedan en el diario. Las otras son solo recordatorios.
 
+### 📌 Notas
+- Dentro de Calendario: notas sin fecha, con título y texto, para la mezcla del pienso, cómo germinar semillas… Las leen todos y las escriben los administradores.
+
 ### 📓 Diario del gallinero (administradores)
 - Dentro de Calendario, junto a Mes y Semana: una página de libreta por mes, con la fecha en el margen y una línea por anotación («limpieza del ponedero», «gallina clueca»…). Se anota desde el Diario o desde el día del calendario, que marca con 📓 los días con notas y las muestra al dejar el ratón encima o mantener el dedo.
 - Se apuntan solas las altas y bajas de gallinas, los descartes de huevos, la apertura de sacos (pienso, saneamiento del gallinero) y, al terminar cada mes, su cierre: huevos recogidos (en total y por persona), docenas vendidas y dinero ingresado (propios + recibidos) y gastos (según consumo y totales).

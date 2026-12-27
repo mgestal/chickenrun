@@ -6,6 +6,22 @@
 
 - Nada todavía.
 
+## v191 - 2026-12-27
+
+### Añadido
+
+- Calendario: vista Notas, para guardar notas sin fecha, como la mezcla del pienso. Las leen todos; las escriben los administradores.
+
+### Corregido
+
+- Borrar a un usuario que había apuntado un gallo daba un error: ahora la app propone desactivarlo.
+
+## v190 - 2026-12-27
+
+### Cambiado
+
+- Récords de puesta: si hay empate, sale la última fecha. También en la tarjeta «Mejor día».
+
 ## v189 - 2026-12-27
 
 ### Añadido
