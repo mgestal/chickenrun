@@ -133,7 +133,7 @@ Todo está en la pestaña **Juegos**, con tres apartados: Apuestas, Arcade y Ran
 
 ### ⚙️ Ajustes
 Organizados en secciones, cada una en su ventana:
-- **Perfil** (todos): avatar, contraseña, elementos por página de las listas y cerrar sesión.
+- **Perfil** (todos): nombre (también el de entrar), avatar, contraseña, elementos por página de las listas y cerrar sesión.
 - **Gallinero**: periodicidad de las tareas, categorías de gasto, duración prevista de los sacos, vida útil por defecto del inmovilizado y ubicación.
 - **Gamificación**: horario y puntos de las apuestas, probabilidad del huevo de oro, velocidad de Arcade y bot de las apuestas.
 - **Ventas**: rango de precios por docena, compradores y encargos.

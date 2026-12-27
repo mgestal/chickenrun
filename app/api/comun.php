@@ -665,6 +665,16 @@ function validar_bool(mixed $v): int
     return ($v === true || $v === 1 || $v === '1') ? 1 : 0;
 }
 
+/** Nombre de usuario válido y que no tiene nadie más ($id: a quien se le cambia; 0 en un alta). Es también el de entrar. */
+function leer_nombre_usuario(mixed $v, int $id = 0): string
+{
+    $n = validar_texto($v, 'nombre', 40);
+    $st = db()->prepare('SELECT 1 FROM usuarios WHERE nombre = ? COLLATE NOCASE AND id <> ?');
+    $st->execute([$n, $id]);
+    if ($st->fetchColumn()) error_json('Ya hay un usuario con ese nombre', 409);
+    return $n;
+}
+
 function validar_texto(mixed $v, string $campo, int $max = 200, bool $obligatorio = true): string
 {
     if ($v === null) {

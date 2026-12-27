@@ -401,6 +401,33 @@ test('F11-S6 Una media imposible se rechaza', function () {
     igual([400, null], envia_ayer(['media' => 20]));
 });
 
+// ---------------------------------------------------------------- F12 Nombre de usuario
+
+function entra(string $nombre): int { return pide('POST', 'auth.php?accion=login', ['usuario' => $nombre, 'password' => 'prueba'], "sesión de $nombre")[0]; }
+function nombre_leo(): string { return $GLOBALS['P']->query('SELECT nombre FROM usuarios WHERE id = ' . LEO)->fetchColumn(); }
+test('F12-S1 Leo cambia su nombre', function () {
+    puestas($GLOBALS['P'], HOY, 3, LEO);
+    igual('Leonardo', bien(200, 'POST', 'auth.php?accion=nombre', ['nombre' => ' Leonardo '], 'Leo')['usuario']);
+    igual([200, 401], [entra('Leonardo'), entra('Leo')]);
+    $c = bien(200, 'GET', 'juego.php?accion=periodo&desde=' . HOY . '&hasta=' . HOY)['clasificacion'];
+    igual([['Leonardo', 3]], array_values(array_map(fn($f) => [$f['nombre'], $f['huevos']], array_filter($c, fn($f) => $f['huevos'] > 0))));
+});
+test('F12-S2 Un nombre que ya existe', function () {
+    bien(409, 'POST', 'auth.php?accion=nombre', ['nombre' => 'ana'], 'Leo');
+    igual('Leo', nombre_leo());
+});
+test('F12-S3 Un nombre vacío', function () {
+    bien(400, 'POST', 'auth.php?accion=nombre', ['nombre' => '   '], 'Leo');
+    igual('Leo', nombre_leo());
+});
+test('F12-S4 Un administrador que ha entrado como otra persona', function () {
+    bien(200, 'POST', 'auth.php?accion=entrar_como', ['id' => LEO]);
+    try { bien(403, 'POST', 'auth.php?accion=nombre', ['nombre' => 'Leonardo']); } finally { bien(200, 'POST', 'auth.php?accion=volver'); }
+    igual('Leo', nombre_leo());
+    bien(200, 'PUT', 'usuarios.php', ['id' => LEO, 'nombre' => 'Leonardo']);
+    igual('Leonardo', nombre_leo());
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {
@@ -598,6 +625,7 @@ ejecutar('API', function () {
               'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'diario'] as $t) $P->exec("DELETE FROM $t");
     $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
     $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'tarea_comida_dias'");
+    $P->exec("UPDATE usuarios SET nombre = 'Leo' WHERE id = " . LEO);
     foreach (['cierre' => '18:00', 'apertura' => '20:30'] as $k => $h) $P->exec("UPDATE ajustes SET valor = '$h' WHERE clave = 'adivina_$k'");
     $VECINA = alta($P, 'compradores', ['nombre' => 'Vecina', 'precio_docena_cent' => 300]);
 }, function () {

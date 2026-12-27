@@ -25,15 +25,6 @@ function listar(): array
     );
 }
 
-function leer_nombre(mixed $v, int $id = 0): string
-{
-    $n = validar_texto($v, 'nombre', 40);
-    $st = db()->prepare('SELECT 1 FROM usuarios WHERE nombre = ? COLLATE NOCASE AND id <> ?');
-    $st->execute([$n, $id]);
-    if ($st->fetchColumn()) error_json('Ya hay un usuario con ese nombre', 409);
-    return $n;
-}
-
 function leer_emoji(mixed $v): string
 {
     if (!is_string($v) || !in_array($v, AVATARES, true)) error_json('Avatar no válido');
@@ -61,7 +52,7 @@ switch (metodo()) {
 
     case 'POST':
         $d = cuerpo_json();
-        $fila = [leer_nombre($d['nombre'] ?? null), leer_password($d['password'] ?? null), leer_emoji($d['emoji'] ?? null),
+        $fila = [leer_nombre_usuario($d['nombre'] ?? null), leer_password($d['password'] ?? null), leer_emoji($d['emoji'] ?? null),
                  validar_bool($d['admin'] ?? 0)];
         db()->prepare('INSERT INTO usuarios(nombre, hash, emoji, admin) VALUES (?, ?, ?, ?)')->execute($fila);
         responder(listar(), 201);
@@ -73,7 +64,7 @@ switch (metodo()) {
         $st->execute([$id]);
         if (!$st->fetchColumn()) error_json('Usuario no encontrado', 404);
         $set = [];
-        if (array_key_exists('nombre', $d)) $set['nombre'] = leer_nombre($d['nombre'], $id);
+        if (array_key_exists('nombre', $d)) $set['nombre'] = leer_nombre_usuario($d['nombre'], $id);
         if (array_key_exists('emoji', $d)) $set['emoji'] = leer_emoji($d['emoji']);
         if (array_key_exists('admin', $d)) $set['admin'] = validar_bool($d['admin']);
         if (array_key_exists('activo', $d)) {

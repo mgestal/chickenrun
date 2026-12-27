@@ -38,7 +38,7 @@ export async function dialogoComprador(c = null) {
 // dentro de la vista, así que comparte los manejadores de #vista (data-accion, data-form…) y, al refrescar tras
 // guardar algo, se vuelve a pintar abierta (refrescar() la abre y conserva su scroll).
 const SECCIONES_AJUSTES = {
-  perfil: { emoji: '👤', titulo: 'Perfil', desc: 'Avatar, contraseña, listas y sesión', html: ventanaPerfil },
+  perfil: { emoji: '👤', titulo: 'Perfil', desc: 'Nombre, avatar, contraseña, listas y sesión', html: ventanaPerfil },
   gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos, tareas y ubicación', html: ventanaGallinero, admin: true },
   juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Apuestas, huevo de oro y Arcade', html: ventanaJuego, admin: true },
   ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, supermercado, compradores y encargos', html: ventanaVentas, admin: true },
@@ -78,6 +78,14 @@ export async function vistaAjustes(el) {
 async function ventanaPerfil() {
   const otro = estado.real && estado.real.id !== estado.id;
   return `
+    ${otro ? '' : `<section class="seccion-ventana">
+      <h3>Tu nombre</h3>
+      <form class="filtro" data-form="nombre">
+        <label>Nombre <input name="nombre" maxlength="40" required value="${esc(estado.usuario)}" autocomplete="off"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Es también el nombre con el que entras en la app. Lo que ya has apuntado sigue siendo tuyo.</p>
+    </section>`}
     <section class="seccion-ventana">
       <h3>Tu avatar</h3>
       <div class="avatares">${estado.avatares.map((e) => `<button type="button" class="avatar ${e === estado.emoji ? 'activo' : ''}" data-accion="avatar" data-emoji="${esc(e)}" aria-label="Avatar ${esc(e)}" aria-pressed="${e === estado.emoji}">${esc(e)}</button>`).join('')}</div>
@@ -481,6 +489,13 @@ export async function enviarAjustes(form) {
   } else if (tipo === 'vida') {
     await api('categorias.php', { method: 'PUT', body: { id: Number(form.dataset.id), vida_anios: Number(form.vida.value) } });
     aviso('Vida útil guardada');
+  } else if (tipo === 'nombre') {
+    const antes = estado.usuario;
+    const r = await api('auth.php?accion=nombre', { method: 'POST', body: { nombre: form.nombre.value } });
+    fijarSesion(r);
+    estado.personas = null;                                     // la lista guardada lleva el nombre anterior
+    if (localStorage.getItem('ponedero-usuario') === antes) localStorage.setItem('ponedero-usuario', r.usuario);   // el que propone la pantalla de entrada
+    aviso(`Ahora te llamas ${r.usuario}`);
   } else if (tipo === 'ubicacion') {
     const num = (x) => x.trim().replace(',', '.');
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { lat: num(form.lat.value), lon: num(form.lon.value) } });

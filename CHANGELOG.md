@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v170 - 2026-12-27
+
+### Añadido
+
+- Ajustes → Perfil: cada persona puede cambiar su nombre, que es también con el que entra.
+
 ## v169 - 2026-12-27
 
 ### Cambiado

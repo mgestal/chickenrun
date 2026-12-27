@@ -1,6 +1,6 @@
 <?php
 // GET: estado de la sesión.  GET ?accion=usuarios: nombres y avatares para el desplegable del login (público).
-// POST ?accion=login|logout|password|avatar|preferencias {por_pagina}
+// POST ?accion=login|logout|password|nombre {nombre}|avatar|preferencias {por_pagina}
 // POST ?accion=entrar_como {id}: un administrador pasa a actuar como otro usuario.  POST ?accion=volver: vuelve a su usuario.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
@@ -142,6 +142,21 @@ switch ($accion) {
         session_regenerate_id(true);
         session_write_close();
         responder(['ok' => true]);
+
+    case 'nombre':
+        $u = usuario_actual();
+        if ($u === null) {
+            error_json('No autenticado', 401);
+        }
+        if ($u['real'] !== null && $u['real']['id'] !== $u['id']) {
+            error_json('No se puede cambiar aquí el nombre de otra persona. Hazlo en Ajustes → Administración.', 403);
+        }
+        $nombre = leer_nombre_usuario($d['nombre'] ?? null, $u['id']);
+        db()->prepare('UPDATE usuarios SET nombre = ? WHERE id = ?')->execute([$nombre, $u['id']]);
+        $_SESSION['usuario'] = $nombre;
+        $u = usuario_actual();
+        session_write_close();
+        responder(datos_sesion($u));
 
     case 'avatar':
         $u = usuario_actual();
