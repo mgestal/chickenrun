@@ -53,6 +53,7 @@ Las reglas de negocio están en las Features, en `docs/product/features/`. Los t
 
 ### Tests (`tests/`)
 - Responsabilidad: comprueban las reglas de negocio y los Escenarios de las Features. No se suben al hosting.
+- Cálculos de la interfaz: `calculos.js` prueba `js/nucleo/estadistica.js` con Node, con resultados calculados a mano.
 - Interfaz de la app: `modulos.js` comprueba los `import`, las capas, los ciclos y las listas de `index.html` y `sw.js`. Usa el analizador interno de Node (`--expose-internals`), para no instalar nada.
 - Interfaz: `php tests/ejecutar.php`. Copia `app/api` a una carpeta temporal con su propia base de datos y falla si un Escenario no tiene test.
 - Decisión: un script PHP propio, sin PHPUnit. Así el proyecto sigue sin Composer ni dependencias. A cambio, solo hay las aserciones básicas.

@@ -1,10 +1,12 @@
 // Puestas → 🌤️ Puestas, temperatura y luz: gráfica, correlaciones y estrés por calor.
 import { api } from '../nucleo/api.js';
+import { correlacionIntervalo } from '../nucleo/estadistica.js';
 import { estado } from '../nucleo/estado.js';
 import {
   claveGrupo, escalaNice, etiquetasGrupo, granularidad, registrarGrafica, rutaBarra,
 } from '../nucleo/graficas.js';
-import { $, diaMes, diasEntre, esc, huevosTxt, sumarDias } from '../nucleo/util.js';
+import { $, $$, diaMes, diasEntre, esc, huevosTxt, sumarDias } from '../nucleo/util.js';
+import { abrirDispersion } from './dispersion.js';
 import { cargarTiempo, fmtLuz, fmtTemp, ITH_ALERTA, nivelIth, textoIth } from './tiempo.js';
 
 /**
@@ -18,16 +20,6 @@ export const htmlClima = () => `
       <p class="pequeno suave">Cargando el tiempo…</p>
     </section>`;
 
-/** Correlación de Pearson entre dos listas (null si no hay variación o hay pocos datos). */
-function correlacion(xs, ys) {
-  const n = xs.length;
-  if (n < 3) return null;
-  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
-  let sxy = 0, sxx = 0, syy = 0;
-  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
-  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
-}
-
 /** Un registro por día entre desde y hasta: huevos, gallinas, huevos por gallina (null sin gallinas) y el tiempo, si lo hay. */
 function diasClima(dias, desde, hasta) {
   const out = [];
@@ -40,40 +32,29 @@ function diasClima(dias, desde, hasta) {
   return out;
 }
 
-/** Factores que se comparan con la puesta. La temperatura media es (máxima + mínima) ÷ 2, como en los partes meteorológicos. */
+const grados = (v) => `${v.toLocaleString('es-ES', { maximumFractionDigits: 1 })} °C`;
+const TEMPERATURA = { fmt: grados, fmtEje: (v) => `${v}°`, salto: 5, saltoTxt: '5 grados más' };
+/**
+ * Factores que se comparan con la puesta. La temperatura media es (máxima + mínima) ÷ 2, como en los partes meteorológicos.
+ * El resto de los campos son para la gráfica de puntos (dispersion.js).
+ */
 const CLIMA_FACTORES = [
-  ['☀️ Horas de luz', (d) => d.luz],
-  ['🌡️ Temp. máxima', (d) => d.max],
-  ['🌡️ Temp. media', (d) => (d.max === null || d.min === null ? null : (d.max + d.min) / 2)],
-  ['🌡️ Temp. mínima', (d) => d.min],
-  ['🥵 ITH máximo', (d) => d.ith],
+  { nombre: '☀️ Horas de luz', eje: 'Horas de luz', texto: 'las horas de luz', valor: (d) => d.luz, fmt: (v) => fmtLuz(v * 3600), fmtEje: (v) => `${v} h`, salto: 1, saltoTxt: 'hora más de luz' },
+  { nombre: '🌡️ Temp. máxima', eje: 'Temperatura máxima (°C)', texto: 'la temperatura máxima', valor: (d) => d.max, ...TEMPERATURA },
+  { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: (d) => (d.max === null || d.min === null ? null : (d.max + d.min) / 2), ...TEMPERATURA },
+  { nombre: '🌡️ Temp. mínima', eje: 'Temperatura mínima (°C)', texto: 'la temperatura mínima', valor: (d) => d.min, ...TEMPERATURA },
+  { nombre: '🥵 ITH máximo', eje: 'ITH máximo', texto: 'el ITH máximo', valor: (d) => d.ith, fmt: (v) => String(Math.round(v)), fmtEje: String, salto: 5, saltoTxt: '5 puntos más de ITH' },
 ];
 const CLIMA_MIN_DIAS = 14;
 
-/**
- * Correlación de dos listas diarias con su intervalo de confianza del 95 % (transformación z de Fisher): {r, n, desde, hasta}.
- * Los días seguidos se parecen entre sí y aportan menos que días sueltos: el intervalo usa el número efectivo de días,
- * n · (1 − a·b) / (1 + a·b), con a y b la autocorrelación de un día para otro de cada lista. null si no se puede calcular.
- */
-function correlacionIntervalo(fechas, xs, ys) {
-  const r = correlacion(xs, ys);
-  if (r === null) return null;
-  const n = xs.length;
-  const seguidos = fechas.map((f, i) => i).filter((i) => i && fechas[i] === sumarDias(fechas[i - 1], 1));
-  const auto = (l) => correlacion(seguidos.map((i) => l[i - 1]), seguidos.map((i) => l[i])) ?? 0;
-  const ab = Math.min(0.99, Math.max(0, auto(xs) * auto(ys)));
-  const efectivos = n * (1 - ab) / (1 + ab);
-  const z = Math.atanh(Math.max(-0.999, Math.min(0.999, r))), margen = 1.96 / Math.sqrt(Math.max(1, efectivos - 3));
-  return { r, n, desde: Math.tanh(z - margen), hasta: Math.tanh(z + margen) };
-}
-
-/** Relación día a día de los huevos por gallina con cada factor: {n, factores: [[nombre, correlación o null]]} (null con menos de CLIMA_MIN_DIAS días). */
+/** Relación día a día de los huevos por gallina con cada factor: {n, factores: [{factor, puntos, c (correlación o null)}]} (null con menos de CLIMA_MIN_DIAS días). */
 function correlacionesClima(dias) {
   const ok = dias.filter((d) => d.tasa !== null && d.max !== null);
   if (ok.length < CLIMA_MIN_DIAS) return null;
-  return { n: ok.length, factores: CLIMA_FACTORES.map(([nombre, valor]) => {
-    const l = ok.filter((d) => valor(d) !== null);
-    return [nombre, l.length < CLIMA_MIN_DIAS ? null : correlacionIntervalo(l.map((d) => d.fecha), l.map(valor), l.map((d) => d.tasa))];
+  return { n: ok.length, factores: CLIMA_FACTORES.map((factor) => {
+    const puntos = ok.filter((d) => factor.valor(d) !== null).map((d) => ({ ...d, x: factor.valor(d) }));
+    return { factor, puntos, c: puntos.length < CLIMA_MIN_DIAS ? null
+      : correlacionIntervalo(puntos.map((d) => d.fecha), puntos.map((d) => d.x), puntos.map((d) => d.tasa)) };
   }) };
 }
 
@@ -111,20 +92,24 @@ function htmlEstresCalor(eP, eA, tituloA) {
     <p class="pequeno suave">ITH: índice de temperatura y humedad, con la temperatura y la humedad de cada hora. Con ${ITH_ALERTA} o más hay alerta; con 79, peligro, y con 84, emergencia. Son niveles de referencia para el ganado y en las gallinas son orientativos: cada raza y cada gallinero aguantan distinto.</p>`;
 }
 
-/** Barras de la relación con cada factor: de −1 a 1 desde el centro, con el intervalo del 95 % encima. En gris si el intervalo pasa por 0. */
+/** ¿Queda el intervalo del 95 % a un lado del 0? */
+const esClaro = (c) => c.desde > 0 || c.hasta < 0;
+
+/** Barras de la relación con cada factor (al pulsarlas, su gráfica de puntos): de −1 a 1 desde el centro, con el intervalo del 95 % encima. En gris si el intervalo pasa por 0. */
 function htmlBarrasClima(rel) {
   const num = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 2, minimumFractionDigits: 2 }).replace('-', '−');
   const signo = (v) => (v > 0 ? '+' : '') + num(v);
   const pos = (v) => (50 + v * 50).toFixed(1);
-  const filas = rel.factores.filter(([, c]) => c).map(([nombre, c]) => {
-    const claro = c.desde > 0 || c.hasta < 0;
+  const filas = rel.factores.map(({ factor: { nombre }, c }, i) => {
+    if (!c) return '';
+    const claro = esClaro(c);
     const a = Math.abs(c.r);
     const fuerza = !claro ? 'no concluyente' : a < 0.2 ? 'muy débil' : a < 0.4 ? 'débil' : a < 0.6 ? 'moderada' : 'fuerte';
     const tit = `${nombre}: ${signo(c.r)}, ${fuerza}; intervalo del 95 %, de ${signo(c.desde)} a ${signo(c.hasta)}; ${c.n} días`;
-    return `<li title="${esc(tit)}">
-        <span class="cr-nombre">${esc(nombre)}<small>de ${signo(c.desde)} a ${signo(c.hasta)}</small></span>
+    return `<li><button type="button" class="cr-fila" data-factor="${i}" title="${esc(tit)}. Pulsa para ver los días" aria-label="${esc(tit)}. Ver la gráfica de puntos">
+        <span class="cr-nombre">${esc(nombre)} <span class="ver-graf" aria-hidden="true">›</span><small>de ${signo(c.desde)} a ${signo(c.hasta)}</small></span>
         <span class="cr-pista" aria-hidden="true"><i class="cr-barra ${!claro ? 'dudosa' : c.r > 0 ? 'sube' : 'baja'}" style="left:${pos(Math.min(0, c.r))}%;width:${(a * 50).toFixed(1)}%"></i><i class="cr-ic" style="left:${pos(c.desde)}%;width:${((c.hasta - c.desde) * 50).toFixed(1)}%"></i></span>
-        <span class="cr-valor"><b>${signo(c.r)}</b><small>${fuerza}</small></span></li>`;
+        <span class="cr-valor"><b>${signo(c.r)}</b><small>${fuerza}</small></span></button></li>`;
   }).join('');
   return `<ul class="cr-lista">${filas}</ul>
     <div class="cr-ley pequeno suave"><span><i class="baja"></i>Menos huevos cuanto más sube</span><span><i class="sube"></i>Más huevos cuanto más sube</span><span><i class="dudosa"></i>No concluyente</span><span><i class="ic"></i>Intervalo del 95 %</span></div>`;
@@ -175,13 +160,15 @@ export async function rellenarClima(sec, f) {
     const doce = diasEntre(an.desde, an.hasta) >= 364;
     const tituloA = doce ? 'Últimos 12 meses' : `Desde el ${diaMes(an.desde)}`;   // 12 meses o desde la primera puesta
     let relacion;
+    const porTramo = {};   // tramo → {titulo, rel}, para abrir la gráfica de puntos de un factor
     if (rP || rA) {
       const mismo = desde === an.desde && hasta === an.hasta;
       const tramos = [['anual', tituloA, rA, an.desde, an.hasta], ...(mismo ? [] : [['periodo', 'Este periodo', rP, desde, hasta]])];
+      for (const [k, titulo, rel] of tramos) porTramo[k] = { titulo, rel };
       const ver = tramos.find(([k, , r]) => k === estado.climaTramo && r)?.[0] ?? tramos.find(([, , r]) => r)[0];
       const menosDeUnAnio = ([, , , a, b]) => diasEntre(a, b) < 364;
       relacion = `<h3 class="clima-estres-t">🔎 Qué acompaña a la puesta</h3>
-        <p class="pequeno">Relación día a día de los huevos por gallina con cada factor, de −1 a +1 (0 = ninguna).</p>
+        <p class="pequeno">Relación día a día de los huevos por gallina con cada factor, de −1 a +1 (0 = ninguna). Pulsa un factor para ver sus días en una gráfica de puntos.</p>
         ${tramos.length > 1 ? `<div class="chips">${tramos.map(([k, t, r]) => `<button type="button" class="chip ${k === ver ? 'activo' : ''}" data-accion="clima-tramo" data-tramo="${k}" aria-pressed="${k === ver}" ${r ? '' : `disabled title="Hacen falta ${CLIMA_MIN_DIAS} días o más"`}>${esc(t)}${r ? ` · ${r.n} días` : ''}</button>`).join('')}</div>` : ''}
         ${tramos.filter(([, , r]) => r).map((t) => `<div data-clima-tramo="${t[0]}" ${t[0] === ver ? '' : 'hidden'}>
           ${tramos.length > 1 ? '' : `<p class="pequeno suave">${esc(t[1])} · ${t[2].n} días</p>`}
@@ -200,6 +187,11 @@ export async function rellenarClima(sec, f) {
       ${htmlEstresCalor(estresCalor(dias), estresCalor(diasClima(cl.dias, an.desde, an.hasta)), tituloA)}`);
     const c = $('[data-grafico]', sec);
     if (c) dibujarClima(c, cfg);
+    $$('[data-factor]', sec).forEach((b) => b.addEventListener('click', () => {
+      const { titulo, rel } = porTramo[b.closest('[data-clima-tramo]').dataset.climaTramo];
+      const x = rel.factores[b.dataset.factor];
+      abrirDispersion({ ...x, claro: esClaro(x.c), tramo: titulo });
+    }));
   } catch (e) {
     if (e.status !== 401) poner(`<p class="error">${esc(e.message)}</p>`);
   }

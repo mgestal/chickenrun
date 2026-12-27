@@ -6,6 +6,18 @@
 
 - Nada todavía.
 
+## v167 - 2026-12-27
+
+### Añadido
+
+- Puestas, temperatura y luz: la gráfica de puntos explica la R de Pearson y la varianza explicada (R²) con sus cifras.
+
+## v166 - 2026-12-27
+
+### Añadido
+
+- Puestas, temperatura y luz: al pulsar un factor (luz, temperaturas o ITH) se abre una gráfica de puntos, uno por día, con los huevos por gallina y la recta de regresión.
+
 ## v165 - 2026-12-27
 
 ### Cambiado

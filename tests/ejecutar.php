@@ -3,12 +3,13 @@
 // Sin dependencias. Cada grupo trabaja con una copia temporal de app/api y su propia base de datos, que se borran al
 // terminar: nunca se lee ni se escribe en app/datos ni en /var/lib/ponedero.
 //   reglas.php → funciones de los *_lib.php.   api.php → Escenarios de las Features, por HTTP con el servidor de PHP.
+//   calculos.js → cálculos de app/js/nucleo/estadistica.js. Necesita Node.
 //   modulos.js → imports, capas y ciclos de app/js, y las listas de index.html y sw.js. Necesita Node (20 o posterior).
 // Termina con código 0 si todo pasa y todos los Escenarios tienen test.
 declare(strict_types=1);
 
 // Escenarios que solo dependen del navegador: se comprueban a mano (ver «Verificar» en el Playbook).
-const SOLO_INTERFAZ = ['F02-S5'];
+const SOLO_INTERFAZ = ['F02-S5', 'F11-S3'];
 
 $app = realpath($argv[1] ?? dirname(__DIR__) . '/app') ?: exit("No existe la carpeta de la app\n");
 $raiz = sys_get_temp_dir() . '/ponedero-tests-' . bin2hex(random_bytes(6));
@@ -38,6 +39,11 @@ foreach (['reglas', 'api'] as $grupo) {
 }
 $p = proc_open(['node', '--expose-internals', __DIR__ . '/modulos.js', $app], [1 => ['file', "$raiz/modulos", 'w'], 2 => ['file', "$raiz/modulos", 'a']], $tubos);
 if ($p) $procesos['modulos'] = [$p, "$raiz/modulos"];
+mkdir("$raiz/js", 0700);
+file_put_contents("$raiz/js/package.json", '{"type": "module"}');
+foreach (['estadistica', 'util'] as $f) if (is_file("$app/js/nucleo/$f.js")) copy("$app/js/nucleo/$f.js", "$raiz/js/$f.js");
+$c = proc_open(['node', __DIR__ . '/calculos.js', "$raiz/js"], [1 => ['file', "$raiz/calculos", 'w'], 2 => ['file', "$raiz/calculos", 'a']], $tubos);
+if ($c) $procesos['calculos'] = [$c, "$raiz/calculos"];
 $mal = !$p;   // sin Node no se comprueban los módulos: no se da por bueno
 $salida = $p ? '' : "FALLA módulos de app/js: hace falta Node\n";
 foreach ($procesos as [$p, $fichero]) {

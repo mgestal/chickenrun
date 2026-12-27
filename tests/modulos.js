@@ -11,7 +11,7 @@ const JS = path.join(APP, 'js');
 // Lo que cada capa puede importar. A app.js no lo importa nadie: con su ?v=N se cargaría dos veces.
 const CAPAS = { nucleo: ['nucleo'], comun: ['nucleo', 'comun'], pantallas: ['nucleo', 'comun'], 'app.js': ['nucleo', 'comun', 'pantallas'] };
 const GLOBALES = new Set([...Object.getOwnPropertyNames(globalThis), 'window', 'document', 'location', 'history', 'navigator', 'screen',
-  'localStorage', 'sessionStorage', 'matchMedia', 'innerWidth', 'innerHeight', 'confirm', 'alert', 'getComputedStyle', 'requestAnimationFrame', 'arguments', 'undefined']);
+  'localStorage', 'sessionStorage', 'matchMedia', 'innerWidth', 'innerHeight', 'confirm', 'alert', 'getComputedStyle', 'requestAnimationFrame', 'ResizeObserver', 'arguments', 'undefined']);
 // Son globales también en el navegador, pero casi siempre serían un import olvidado.
 ['name', 'event', 'status', 'origin', 'parent', 'top', 'global', 'process', 'require', 'module', 'Buffer'].forEach((n) => GLOBALES.delete(n));
 

@@ -682,7 +682,7 @@ label.avatar:has(input:focus-visible) { outline: 3px solid rgba(224, 122, 31, .3
 .cifra-boton { display: block; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .cifra-boton > span { display: block; }
 .cifra-boton:hover, .cifra-boton:focus-visible { border-color: var(--primario); }
-.cifra-boton .ver-graf { color: var(--primario-osc); font-weight: 800; }
+.cifra-boton .ver-graf, .cr-fila .ver-graf { color: var(--primario-osc); font-weight: 800; }
 .cifra-boton { text-decoration: none; }
 .cifra-ventas .val { color: var(--c-venta); font-size: clamp(1.35rem, 6vw, 1.9rem); }
 @media (min-width: 640px) { .cifra-ventas .val { font-size: 1.6rem; } }
@@ -1089,8 +1089,9 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .clima-t-eje { fill: #C0392B; }
 /* Barras de relación con cada factor (htmlBarrasClima): −1 a la izquierda, 0 en el centro, +1 a la derecha */
 .cr-lista { list-style: none; margin: .5rem 0; padding: 0; }
-.cr-lista li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 6.6rem; align-items: center; gap: .6rem; padding: .3rem 0; }
+.cr-lista .cr-fila { width: 100%; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 6.6rem; align-items: center; gap: .6rem; padding: .3rem 0; }
 .cr-lista small { display: block; font-size: .75rem; font-weight: 400; color: var(--tinta-suave); white-space: nowrap; }
+.cr-lista .cr-fila:hover, .cr-lista .cr-fila:focus-visible { background: var(--fondo); }
 .cr-nombre { font-size: .9rem; white-space: nowrap; }
 .cr-valor { text-align: right; font-variant-numeric: tabular-nums; }
 .cr-pista { position: relative; height: 18px; background: #F6F0E6; border-radius: 4px; }
@@ -1109,7 +1110,7 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 .cr-ley .ic { width: 16px; height: 1.5px; border-radius: 0; background: var(--tinta); }
 .cr-aviso { background: var(--amarillo-claro); border-radius: 10px; padding: .5rem .7rem; }
 .chip:disabled { opacity: .5; cursor: default; }
-@media (max-width: 480px) { .cr-lista li { grid-template-columns: 7.4rem minmax(0, 1fr) 5.4rem; gap: .4rem; } .cr-nombre { font-size: .82rem; } .cr-lista small { font-size: .7rem; } }
+@media (max-width: 480px) { .cr-lista .cr-fila { grid-template-columns: 8rem minmax(0, 1fr) 5.4rem; gap: .4rem; } .cr-nombre { font-size: .82rem; } .cr-lista small { font-size: .7rem; } }
 .clima-luz { fill: none; stroke: #7E57C2; stroke-width: 2.6; stroke-linejoin: round; }
 .clima-max { fill: none; stroke: #C0392B; stroke-width: 2; stroke-linejoin: round; }
 .clima-min { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; }
@@ -1151,3 +1152,16 @@ circle.b-atipico { fill: none; stroke: var(--primario-osc); stroke-width: 1.5; }
 .g-leyenda i.b-mediana { background: var(--tinta); height: 3px; vertical-align: 3px; }
 .g-leyenda i.b-media, .g-leyenda i.b-atipico { width: .6rem; height: .6rem; border-radius: 50%; border: 2px solid var(--tinta); }
 .g-leyenda i.b-atipico { border: 1.5px solid var(--primario-osc); }
+
+/* Gráfica de puntos de un factor del tiempo y la puesta (dispersion.js) */
+dialog.dispersion { width: min(640px, 94vw); }
+.dispersion .grafico { min-height: 290px; }
+circle.d-punto { fill: var(--primario); fill-opacity: .5; stroke: #fff; stroke-width: .75; }
+line.d-recta { stroke: var(--tinta); stroke-width: 2.5; stroke-linecap: round; }
+line.d-recta.dudosa { stroke-dasharray: 6 5; }
+.d-sel { fill: var(--primario); stroke: var(--tinta); stroke-width: 2; }
+.dispersion .g-tip .suave { color: inherit; opacity: .8; }
+.disp-ley { margin: .3rem 0 .2rem; }
+.g-leyenda i.d-punto { width: .6rem; height: .6rem; border-radius: 50%; background: var(--primario); opacity: .7; }
+.g-leyenda i.d-recta { width: 1.3rem; height: 0; border-top: 3px solid var(--tinta); border-radius: 0; vertical-align: 3px; }
+.g-leyenda i.d-recta.dudosa { border-top-style: dashed; }
