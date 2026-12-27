@@ -6,6 +6,40 @@
 
 - Nada todavía.
 
+## v183 - 2026-12-27
+
+### Cambiado
+
+- Ajustes: la vigencia y la anulación de los enlaces de las hueveras pasan de Administración a Ventas.
+
+## v182 - 2026-12-27
+
+### Añadido
+
+- Enlace de la huevera: la página dice hasta qué día estará disponible.
+
+## v181 - 2026-12-27
+
+### Cambiado
+
+- Enlace de la huevera y huevera entregada: la explicación de los números de cada huevo va encima de las hueveras.
+
+## v180 - 2026-12-27
+
+### Cambiado
+
+- La etiqueta «Pasados» (más de 28 días) se llama ahora «Fuera de fecha preferente» en toda la app, también como motivo de descarte, y va en granate en lugar de rojo.
+- «Recién puestos» se llama ahora «Extrafrescos (recién puestos)» y va de 0 a 2 días, en lugar de 0 a 3. «Extrafrescos» empieza en el día 3. También cambia en los informes de lo ya entregado.
+- Enlace de la huevera: los días y los huevos de cada etiqueta van en una tabla.
+- Enlace de la huevera: explicación más corta de dónde salen los días de cada etiqueta.
+
+## v179 - 2026-12-27
+
+### Añadido
+
+- Ajustes, Administración: vigencia de los enlaces de las hueveras. Se anulan solos a los 21 días de crearlos; se puede cambiar (0 = no caducan). La ventana del enlace dice hasta qué día funciona.
+- Ajustes, Administración: anular de una vez los enlaces de un comprador o los de todos.
+
 ## v178 - 2026-12-27
 
 ### Añadido

@@ -13,7 +13,7 @@ Feature: Stock por origen y antigüedad
     @F01-S5
     Scenario: Los descartes restan stock pero no son ventas
       Given hay 12 huevos propios en el stock
-      When el administrador apunta un descarte de 3 huevos pasados
+      When el administrador apunta un descarte de 3 huevos fuera de fecha preferente
       Then el stock es de 9 huevos
       And el balance cuenta 3 huevos descartados y 0 vendidos
 

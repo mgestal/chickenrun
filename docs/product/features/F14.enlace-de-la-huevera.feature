@@ -20,7 +20,7 @@ Feature: Enlace de la huevera
     @F14-S2
     Scenario: Un enlace que no existe
       When alguien abre un enlace con un código inventado
-      Then la página dice que el enlace no existe o se ha anulado
+      Then la página dice que el enlace no existe, ha caducado o se ha anulado
 
     @F14-S3
     Scenario: Solo los administradores crean enlaces
@@ -33,6 +33,48 @@ Feature: Enlace de la huevera
       When Ana anula el enlace
       Then el enlace deja de funcionar
       And si crea otro, el código es distinto
+
+  Rule: Los enlaces deben anularse solos al acabar su vigencia, que fijan los administradores
+
+    @F14-S19
+    Scenario: Vigencia de 3 semanas
+      Given la vigencia es de 21 días, la que trae la app
+      And un enlace creado hace 21 días y otro creado hace 22
+      When alguien abre los dos
+      Then el primero funciona y es su último día, y la página lo dice
+      And el segundo ya no existe, y si Ana crea otro para la misma venta el código es distinto
+
+    @F14-S20
+    Scenario: Cambiar la vigencia
+      Given un enlace creado hace 10 días
+      When Ana pone una vigencia de 30 días
+      Then el enlace caduca dentro de 20 días
+      And con 0 días los enlaces no caducan y la página no pone ninguna fecha
+      And con 7 días el enlace se anula
+      And Leo no puede cambiar la vigencia
+
+  Rule: Los administradores deben poder anular a la vez los enlaces de un comprador, o todos
+
+    @F14-S21
+    Scenario: Anular los enlaces de un comprador
+      Given Carmen tiene 2 enlaces y la vecina 1
+      When Ana anula los de Carmen
+      Then los 2 de Carmen dejan de funcionar y el de la vecina sigue
+      And las ventas no cambian
+      And Leo no puede anularlos
+
+    @F14-S22
+    Scenario: Anular los enlaces de todos los compradores
+      Given Carmen tiene 2 enlaces y la vecina 1
+      When Ana elige «Todos los compradores» y los anula
+      Then no queda ningún enlace
+
+    @F14-S23
+    Scenario: Confirmar antes de anular
+      Given un enlace creado hace 10 días
+      When Ana pone una vigencia de 7 días, o pulsa anular los de un comprador
+      Then la app dice cuántos enlaces se anulan y pide confirmación
+      And el desplegable solo tiene los compradores con enlaces y «Todos los compradores»
 
   Rule: La página debe dar las gracias al comprador por su nombre de pila
 
@@ -134,5 +176,5 @@ Feature: Enlace de la huevera
     @F14-S18
     Scenario: Qué significa cada etiqueta
       When alguien abre un enlace, o Ana ve la huevera entregada
-      Then ve los días de cada etiqueta: 0-3, 4-9, 10-21, 22-28 y más de 28
-      And puede leer qué límites salen de una norma, cuál es y cuáles son de la app
+      Then ve los días de cada etiqueta: 0-2, 3-9, 10-21, 22-28 y más de 28
+      And puede leer de qué norma salen los límites de 9, 21 y 28 días

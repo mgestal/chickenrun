@@ -47,6 +47,48 @@ function saludo_de(int $venta): string
     return $n === false ? throw new ErrorRegla('Venta no encontrada', 404) : nombre_saludo($n);
 }
 
+/** Anula los enlaces que han pasado su vigencia (ajuste enlaces_dias; el último día aún funcionan). Sin cron: se llama antes de usar los enlaces. */
+function enlaces_caducar(): void
+{
+    $dias = (int) ajustes()['enlaces_dias'];
+    if ($dias === 0) return;
+    $limite = date('Y-m-d', strtotime("today -$dias days"));   // creado empieza por la fecha: se compara como texto
+    $st = db()->prepare('SELECT 1 FROM enlaces WHERE creado < ? LIMIT 1');   // casi nunca hay: así no se bloquea la base en cada visita
+    $st->execute([$limite]);
+    if ($st->fetchColumn()) db()->prepare('DELETE FROM enlaces WHERE creado < ?')->execute([$limite]);
+}
+
+/** Último día en que funciona el enlace de una venta; null si no tiene o no caduca. */
+function enlace_caduca(int $venta): ?string
+{
+    $dias = (int) ajustes()['enlaces_dias'];
+    $st = db()->prepare('SELECT substr(creado, 1, 10) FROM enlaces WHERE venta_id = ?');
+    $st->execute([$venta]);
+    $f = $st->fetchColumn();
+    return $f && $dias ? date('Y-m-d', strtotime("$f 12:00 +$dias days")) : null;
+}
+
+/** Enlaces en vigor por comprador: [{id, nombre, fechas: [día en que se creó cada uno]}, …]. */
+function enlaces_por_comprador(): array
+{
+    $r = [];
+    foreach (db()->query('SELECT c.id, c.nombre, substr(e.creado, 1, 10) AS creado FROM enlaces e JOIN ventas v ON v.id = e.venta_id JOIN compradores c ON c.id = v.comprador_id
+                          ORDER BY c.nombre COLLATE NOCASE, e.creado') as $f) {
+        $r[$f['id']] ??= ['id' => (int) $f['id'], 'nombre' => $f['nombre'], 'fechas' => []];
+        $r[$f['id']]['fechas'][] = $f['creado'];
+    }
+    return array_values($r);
+}
+
+/** Anula los enlaces de un comprador, o todos con null. Devuelve cuántos. */
+function enlaces_anular(?int $comprador): int
+{
+    if ($comprador === null) return db()->exec('DELETE FROM enlaces');
+    $st = db()->prepare('DELETE FROM enlaces WHERE venta_id IN (SELECT id FROM ventas WHERE comprador_id = ?)');
+    $st->execute([$comprador]);
+    return $st->rowCount();
+}
+
 /** Código del enlace de una venta, o null si no tiene. */
 function enlace_de(int $venta): ?string
 {

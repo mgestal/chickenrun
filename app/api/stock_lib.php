@@ -240,11 +240,11 @@ function comprobar_origen(array $salida, bool $completar): void
         . " para esa salida. Baja la cantidad, cambia el origen o marca «Completar con huevos {$otro}».", 409);
 }
 
-// Frescura (edad en días desde la puesta, o desde que se recibieron): 0-3 recién puestos, 4-9 extrafrescos,
-// 10-21 frescos, 22-28 consumir pronto, más de 28 pasados. Los grados completos están en js/comun/frescura.js (FRESCURA).
+// Frescura (edad en días desde la puesta, o desde que se recibieron): 0-2 extrafrescos (recién puestos), 3-9 extrafrescos,
+// 10-21 frescos, 22-28 consumir pronto, más de 28 fuera de fecha preferente («pasados» en el código). Los grados completos están en js/comun/frescura.js (FRESCURA).
 const FRESCURA_PRONTO = 22;
 const FRESCURA_PASADO = 29;
-const FRESCURA_LIMITES = [3, 9, 21, 28];   // último día de cada grado (el quinto, pasados, es el resto)
+const FRESCURA_LIMITES = [2, 9, 21, 28];   // último día de cada grado (el quinto, pasados, es el resto)
 
 /** Edad media (días, un decimal) de un reparto [edad => huevos]; null si está vacío. */
 function edad_media(array $edades): ?float

@@ -3,7 +3,7 @@ import { chipHuevo, htmlCartones } from './comun/cartones.js';
 import { edadHuevo, edadTxt } from './comun/frescura.js';
 import { $, esc, fmtFecha, huevosTxt } from './nucleo/util.js';
 
-function html({ entrega, hoy, saludo, lotes }) {
+function html({ entrega, hoy, saludo, caduca, lotes }) {
   const viejo = lotes[0][0];
   return `
     <section class="tarjeta">
@@ -19,7 +19,8 @@ function html({ entrega, hoy, saludo, lotes }) {
       <h2>Dónde está cada uno</h2>
       <p class="pequeno">El más antiguo está <b>arriba a la izquierda</b>; el segundo, debajo; y así, columna a columna, hasta el más reciente. Gasta primero los de la izquierda.</p>
       ${htmlCartones(lotes, hoy, 'hoy')}
-    </section>`;
+    </section>
+    ${caduca ? `<p class="pequeno suave hv-caduca">⏳ Esta página estará disponible hasta el ${esc(fmtFecha(caduca))}.</p>` : ''}`;
 }
 
 const main = $('#huevera');

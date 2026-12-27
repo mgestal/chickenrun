@@ -181,7 +181,7 @@ function avisoOrigenServidor(form, e) {
 // Con `pedido`, la venta entrega ese encargo: comprador y cantidad vienen del encargo.
 // `modo` ('regalo' | 'autoconsumo' | 'descarte') abre el mismo formulario ya preparado: regalo = gratis a un comprador normal;
 // autoconsumo = al comprador de autoconsumo (si no existe, se crea); descarte = huevos tirados, con motivo y sin comprador.
-// `ini`: valores iniciales de una salida nueva ({huevos, origen, motivo}), p. ej. «Descartar los pasados».
+// `ini`: valores iniciales de una salida nueva ({huevos, origen, motivo}), p. ej. «Descartar N fuera de fecha preferente».
 export async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null, ini = null) {
   const [, , stockHoy, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=stock'),
     dia ? extrasDia(fecha, modo === 'regalo' || modo === 'descarte' ? modo : 'venta') : null]);

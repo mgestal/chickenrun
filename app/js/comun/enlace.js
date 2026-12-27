@@ -37,7 +37,7 @@ async function abrirEntregada(ventaId) {
 }
 
 export async function abrirEnlaceHuevera(ventaId) {
-  let { codigo, saludo } = await api(`enlaces.php?venta_id=${ventaId}`);
+  let { codigo, saludo, caduca } = await api(`enlaces.php?venta_id=${ventaId}`);
   const dlg = abrirVentana({ titulo: '🔗 Enlace de la huevera', html: '<div data-enlace></div>' });
   const caja = $('[data-enlace]', dlg);
   const url = () => new URL(`huevera.html?c=${codigo}`, location.href.split(/[?#]/)[0]).href;
@@ -45,6 +45,7 @@ export async function abrirEnlaceHuevera(ventaId) {
   const pintar = () => {
     caja.innerHTML = codigo ? `
       <p class="pequeno">Quien tenga este enlace ve los huevos de esta entrega, sin usuario ni contraseña: su sitio en la huevera, los días que tienen y su frescura. ${datos}</p>
+      <p class="pequeno">${caduca ? `⏳ Funciona hasta el <b>${fmtFecha(caduca)}</b>; después se anula solo.` : '⏳ No caduca.'}</p>
       <input class="enlace-url" readonly value="${esc(url())}" aria-label="Enlace">
       <div class="enlace-qr" role="img" aria-label="Código QR del enlace">${svgQr(url())}</div>
       <div class="enlace-botones">
@@ -69,7 +70,7 @@ export async function abrirEnlaceHuevera(ventaId) {
     if (!b) return;
     b.disabled = true;
     try {
-      if (b.dataset.e === 'crear') { ({ codigo } = await api('enlaces.php', { method: 'POST', body: { venta_id: ventaId } })); pintar(); }
+      if (b.dataset.e === 'crear') { ({ codigo, caduca } = await api('enlaces.php', { method: 'POST', body: { venta_id: ventaId } })); pintar(); }
       if (b.dataset.e === 'copiar') {
         try { await navigator.clipboard.writeText(url()); aviso('Enlace copiado'); } catch { $('.enlace-url', caja).select(); aviso('Copia el enlace seleccionado a mano', true); }
       }

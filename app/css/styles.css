@@ -753,10 +753,13 @@ dialog.stock-graf:not([open]) { display: none; }
 .fr-extra  { --fr: #66B04F; }
 .fr-fresco { --fr: #A39A2E; }
 .fr-pronto { --fr: #E8890C; }
-.fr-pasado { --fr: #C0392B; }
+.fr-pasado { --fr: #7B1E3A; }
 .chip-fr { display: flex; align-items: center; gap: .3rem; width: fit-content; margin-top: .2rem; padding: .05rem .5rem .05rem .35rem;
   border-radius: 999px; font-size: .78rem; line-height: 1.5; background: color-mix(in srgb, var(--fr) 12%, white); color: var(--tinta); white-space: nowrap; }
-.chip-fr::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--fr); }
+.chip-fr::before { content: ""; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--fr); }
+/* En las listas, las etiquetas largas no pisan los botones de la derecha */
+.fila .princ .chip-fr { display: block; max-width: 100%; white-space: normal; border-radius: 12px; }
+.fila .princ .chip-fr::before { display: inline-block; margin-right: .3rem; }
 /* Frescura de lo entregado (Informes): el chip del más viejo, alineado a la derecha como su cabecera */
 .celda-chip .chip-fr { margin: 0 0 0 auto; }
 .chip-rango { gap: .25rem; }
@@ -1188,9 +1191,10 @@ line.d-recta.dudosa { stroke-dasharray: 6 5; }
 .hv-fecha { font-size: .72rem; white-space: nowrap; }
 .hv-vacio::before { content: ""; width: 72%; max-width: 44px; aspect-ratio: 5 / 6; border-radius: 50%; background: #C3B8A6; }
 .hv-gracias { font-size: 1.25rem; font-weight: 700; }
-.hv-leyenda { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .3rem; font-size: .9rem; }
-.hv-leyenda li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .4rem; }
-.hv-leyenda .chip-fr { margin: 0; width: 9.2rem; max-width: 100%; }
-.hv-leyenda b { text-align: right; }
+.hv-leyenda { width: 100%; margin: .6rem 0; border-collapse: collapse; font-size: .88rem; }
+.hv-leyenda th, .hv-leyenda td { padding: .4rem .3rem; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: middle; }
+.hv-leyenda th:nth-child(n+2), .hv-leyenda td:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.hv-leyenda .chip-fr { margin: 0; white-space: normal; border-radius: 12px; }
+.hv .hv-caduca { margin: 0 0 1rem; text-align: center; }
 .hv-norma summary { cursor: pointer; padding: .3rem 0; }
 .hv-norma ul { margin: .4rem 0; padding-left: 1.1rem; display: grid; gap: .4rem; }

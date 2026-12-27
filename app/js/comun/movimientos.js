@@ -43,5 +43,5 @@ export function textoDiario(e) {
   return e.saneamiento ? `🧽 Saneamiento del gallinero${desc}` : `🌾 Abierto un saco de ${g.categoria.toLowerCase()}${desc}`;
 }
 
-export const MOTIVOS_DESCARTE = { pasado: 'Pasado', roto: 'Roto', sucio: 'Sucio', animales: 'Para los animales', otro: 'Otro' };   // como en comun.php
+export const MOTIVOS_DESCARTE = { pasado: 'Fuera de fecha preferente', roto: 'Roto', sucio: 'Sucio', animales: 'Para los animales', otro: 'Otro' };   // como en comun.php
 export const motivoDescarte = (k) => MOTIVOS_DESCARTE[k] ?? k ?? '';

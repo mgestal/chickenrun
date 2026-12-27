@@ -6,7 +6,7 @@ import {
 } from '../nucleo/estado.js';
 import { refrescar } from '../nucleo/router.js';
 import { fijarSesion } from '../nucleo/sesion.js';
-import { $$, aviso, esc, euros, eurosPlano, fmtAnios, fmtDias, fmtFecha, hoy, parseEuros } from '../nucleo/util.js';
+import { $$, aviso, esc, euros, eurosPlano, fmtAnios, fmtDias, fmtFecha, hoy, parseEuros, sumarDias } from '../nucleo/util.js';
 import { emojiSaco } from '../comun/gastos.js';
 
 export async function dialogoComprador(c = null) {
@@ -41,7 +41,7 @@ const SECCIONES_AJUSTES = {
   perfil: { emoji: '👤', titulo: 'Perfil', desc: 'Nombre, avatar, contraseña, listas y sesión', html: ventanaPerfil },
   gallinero: { emoji: '🐔', titulo: 'Gallinero', desc: 'Categorías de gasto, sacos, tareas y ubicación', html: ventanaGallinero, admin: true },
   juego: { emoji: '🏆', titulo: 'Gamificación', desc: 'Apuestas, huevo de oro y Arcade', html: ventanaJuego, admin: true },
-  ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, supermercado, compradores y encargos', html: ventanaVentas, admin: true },
+  ventas: { emoji: '💶', titulo: 'Ventas', desc: 'Precios por docena, supermercado, compradores y enlaces de las hueveras', html: ventanaVentas, admin: true },
   admin: { emoji: '🛠️', titulo: 'Administración', desc: 'Usuarios: altas, contraseñas, roles y bajas', html: ventanaAdmin, admin: true },
   copias: { emoji: '🛡️', titulo: 'Copias de seguridad', desc: 'Descargar, copias automáticas y restaurar', html: ventanaCopias, admin: true },
   docs: { emoji: '📚', titulo: 'Documentación', desc: 'Documentos del proyecto en GitHub (método AIDD)', html: ventanaDocs, admin: true },
@@ -297,7 +297,8 @@ function htmlCopiaExterna(a, tokens, fechaCopia) {
 const URL_PRECIO_CAMPEROS = 'https://super.facua.org/mercadona/huevos/huevos-de-gallinas-camperas-12-ud/?facua_product_id=15768';
 
 async function ventanaVentas() {
-  const [a] = await Promise.all([cargarAjustes(true), cargarCompradores()]);
+  const [a, , { compradores }] = await Promise.all([cargarAjustes(true), cargarCompradores(), api('enlaces.php?resumen=1')]);
+  const fechas = compradores.flatMap((c) => c.fechas);   // de los enlaces en vigor
   return `
     <section class="seccion-ventana">
       <h3>Precios por docena</h3>
@@ -335,6 +336,24 @@ async function ventanaVentas() {
           <div class="der">${c.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : c.ultima_gratis ? '<span class="estado gratis">Gratis</span>' : `<span class="importe">${euros(c.ultimo_precio_cent ?? c.precio_docena_cent)}/doc.</span>`}</div>
         </li>`).join('')}</ul>` : '<p class="vacio">Sin compradores todavía.</p>'}
       <p class="pequeno suave">A la derecha, el precio por docena de su última venta (o «Gratis» si se le regalaron). Solo se pueden borrar compradores sin ventas ni encargos.</p>
+    </section>
+
+    <section class="seccion-ventana">
+      <h3>🔗 Enlaces de las hueveras</h3>
+      <form class="filtro" data-form="enlaces-dias" data-fechas="${esc(fechas.join())}">
+        <label>Vigencia (días) <input type="number" name="dias" min="0" max="365" step="1" required value="${esc(a.enlaces_dias)}"></label>
+        <button class="btn btn-primario" type="submit">Guardar</button>
+      </form>
+      <p class="pequeno suave">Cada enlace se anula solo cuando pasan estos días desde que se creó (21 = 3 semanas). Con 0 no caducan. El cambio vale también para los enlaces ya creados.</p>
+      ${fechas.length ? `<form class="filtro" data-form="enlaces-anular">
+        <label style="flex:1 1 100%">Anular los enlaces de <select name="comprador">
+          <option value="" selected disabled>Elige un comprador</option>
+          <option value="todos" data-n="${fechas.length}">Todos los compradores (${fechas.length})</option>
+          ${compradores.map((c) => `<option value="${c.id}" data-n="${c.fechas.length}">${esc(c.nombre)} (${c.fechas.length})</option>`).join('')}
+        </select></label>
+        <button class="btn btn-peligro" type="submit">Anular enlaces</button>
+      </form>
+      <p class="pequeno suave">Entre paréntesis, los enlaces que funcionan ahora. Las ventas no cambian.</p>` : '<p class="pequeno suave">Ahora no hay ningún enlace en vigor.</p>'}
     </section>`;
 }
 
@@ -477,6 +496,20 @@ export async function enviarAjustes(form) {
       tarea_limpieza_meses: Number(form.limpieza.value), tarea_agua_dias: Number(form.agua.value), tarea_comida_dias: Number(form.comida.value),
     } });
     aviso('Tareas guardadas');
+  } else if (tipo === 'enlaces-dias') {
+    if (!form.reportValidity()) return;
+    const dias = Number(form.dias.value);
+    const n = dias ? form.dataset.fechas.split(',').filter((f) => f && sumarDias(f, dias) < hoy()).length : 0;
+    if (n && !confirm(`Con ${fmtDias(dias)} de vigencia ${n === 1 ? 'se anula ahora 1 enlace' : `se anulan ahora ${n} enlaces`}, y no se puede deshacer. ¿Seguir?`)) return;
+    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { enlaces_dias: dias } });
+    aviso('Vigencia guardada');
+  } else if (tipo === 'enlaces-anular') {
+    const o = form.comprador.selectedOptions[0];
+    if (!o?.value) throw new ErrorApi('Elige un comprador');
+    const n = Number(o.dataset.n), quien = o.value === 'todos' ? 'todos los compradores' : o.text.replace(/ \(\d+\)$/, '');
+    if (!confirm(`¿Anular ${n === 1 ? 'el enlace' : `los ${n} enlaces`} de ${quien}? Quien ${n === 1 ? 'lo' : 'los'} tenga dejará de ver los huevos. No se puede deshacer.`)) return;
+    const { anulados } = await api(`enlaces.php?comprador_id=${o.value}`, { method: 'DELETE' });
+    aviso(anulados === 1 ? '1 enlace anulado' : `${anulados} enlaces anulados`);
   } else if (tipo === 'vida') {
     await api('categorias.php', { method: 'PUT', body: { id: Number(form.dataset.id), vida_anios: Number(form.vida.value) } });
     aviso('Vida útil guardada');

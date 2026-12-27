@@ -3,11 +3,11 @@ import { deIso, diasDec, hoy } from '../nucleo/util.js';
 
 /** Grados de frescura según los días desde la puesta (los recibidos, desde el día en que llegaron). */
 export const FRESCURA = [
-  { hasta: 3, clase: 'fr-recien', txt: 'Recién puestos' },
+  { hasta: 2, clase: 'fr-recien', txt: 'Extrafrescos (recién puestos)' },
   { hasta: 9, clase: 'fr-extra', txt: 'Extrafrescos' },
   { hasta: 21, clase: 'fr-fresco', txt: 'Frescos estándar' },
   { hasta: 28, clase: 'fr-pronto', txt: 'Consumir pronto' },
-  { hasta: Infinity, clase: 'fr-pasado', txt: 'Pasados' },
+  { hasta: Infinity, clase: 'fr-pasado', txt: 'Fuera de fecha preferente' },
 ];
 export const edadHuevo = (f, ref = hoy()) => Math.max(0, Math.round((deIso(ref) - deIso(f)) / 864e5));
 export const gradoFrescura = (f, ref) => { const e = edadHuevo(f, ref); return FRESCURA.find((g) => e <= g.hasta); };

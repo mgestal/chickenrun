@@ -29,6 +29,7 @@ const AJUSTES_DEFECTO = [
     'lat'               => '',       // ubicación del gallinero (tiempo y horas de luz en el calendario)
     'lon'               => '',
     // Administración y gallinero
+    'enlaces_dias'        => '21',   // vigencia de los enlaces de las hueveras, en días desde que se crean (0 = no caducan)
     'copias_diarias'      => '7',    // copias automáticas que se conservan en datos/copias/
     // Gamificación
     'adivina_cierre'    => '18:00',  // se apuesta por los huevos de un día hasta esta hora de ese día…
@@ -60,7 +61,7 @@ const CATEGORIA_GALLINAS = 'Gallinas';                    // gastos de compra de
 const GALLINAS_INICIALES = 7;
 // Descartes: huevos que se tiran o no se aprovechan. Son salidas (restan stock) al comprador interno con
 // descarte = 1, que no sale en las listas de compradores; no cuentan como venta, regalo ni consumo.
-const MOTIVOS_DESCARTE = ['pasado' => 'Pasado', 'roto' => 'Roto', 'sucio' => 'Sucio', 'animales' => 'Para los animales', 'otro' => 'Otro'];
+const MOTIVOS_DESCARTE = ['pasado' => 'Fuera de fecha preferente', 'roto' => 'Roto', 'sucio' => 'Sucio', 'animales' => 'Para los animales', 'otro' => 'Otro'];
 const COMPRADOR_DESCARTE = 'Descartes';
 const NOTA_REVISION = 'Revisión de stock';                // nota (u origen) de los movimientos que crea una revisión (revision_lib.php)
 const CATEGORIAS_SACOS   = ['Pienso', 'Saneamiento'];   // se reparten según se consumen (sacos_lib.php)

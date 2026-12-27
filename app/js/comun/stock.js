@@ -91,7 +91,7 @@ export async function abrirStock() {
       <section class="sg-bloque ${origen}">
         <h3>${origen === 'propios' ? '🥚 Huevos propios' : '🔵 Huevos recibidos'} · ${huevosTxt(fechas.length)}</h3>
         <p class="pequeno suave">${docTxt(grupos.length)} + ${sueltosTxt(sueltos.length)}${fechas.length ? ` · el más antiguo, del ${esc(corta(fechas[0]))} (${esc(edad(fechas[0]))})` : ''}</p>
-        ${pasados ? `<button type="button" class="btn btn-peq btn-descarte" data-s="descartar" data-origen="${origen}" data-n="${pasados}">🗑️ Descartar ${pasados === 1 ? 'el pasado' : `los ${fmtNum(pasados)} pasados`}</button>` : ''}
+        ${pasados ? `<button type="button" class="btn btn-peq btn-descarte" data-s="descartar" data-origen="${origen}" data-n="${pasados}">🗑️ Descartar ${fmtNum(pasados)} fuera de fecha preferente</button>` : ''}
         ${grupos.length ? `<ol class="hueveras">${hueveras}</ol>` : ''}
         ${cartones}
       </section>`;
@@ -125,15 +125,15 @@ export async function abrirStock() {
       <p class="pequeno suave">Cada salida se lleva los huevos más antiguos o los más recientes de su origen, según se eligió al apuntarla.
         Bajo cada huevera, el día de puesta (o de recibido) de su primer y su último huevo. Los recibidos van en hueveras por día de recepción;
         lo que no completa una docena de ese día va suelto al cartón.</p>
-      <p class="pequeno suave">Frescura (días desde la puesta; los recibidos, desde que llegaron): 0-3 recién puestos · 4-9 extrafrescos ·
-        10-21 frescos estándar · 22-28 consumir pronto · más de 28 pasados. Cada huevera lleva el color de su huevo más antiguo.</p>
+      <p class="pequeno suave">Frescura (días desde la puesta; los recibidos, desde que llegaron): 0-2 extrafrescos (recién puestos) · 3-9 extrafrescos ·
+        10-21 frescos estándar · 22-28 consumir pronto · más de 28 fuera de fecha preferente. Cada huevera lleva el color de su huevo más antiguo.</p>
     </div>`;
   document.body.append(dlg);
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('click', (ev) => {
     if (ev.target === dlg || ev.target.closest('[data-s="cerrar"]')) dlg.close();
     if (ev.target.closest('[data-s="revisar"]')) { dlg.close(); dialogoRevision(r.por_origen); }
-    // «Descartar los pasados»: abre el descarte ya rellenado para confirmar (o cambiar) cuántos.
+    // «Descartar N fuera de fecha preferente»: abre el descarte ya rellenado para confirmar (o cambiar) cuántos.
     const b = ev.target.closest('[data-s="descartar"]');
     if (b) {
       dlg.close();

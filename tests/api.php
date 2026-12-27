@@ -493,7 +493,7 @@ function venta_mixta(): array
 }
 test('F14-S1 Una venta con huevos propios y recibidos', function () {
     [$c, $h] = huevera(crea_enlace((int) venta_mixta()['id']));
-    igual([200, ['entrega' => HOY, 'hoy' => HOY, 'saludo' => 'Vecina', 'lotes' => [[D(-9), 4], [D(-4), 2]]]], [$c, $h]);   // y ninguna clave más
+    igual([200, ['entrega' => HOY, 'hoy' => HOY, 'saludo' => 'Vecina', 'caduca' => D(21), 'lotes' => [[D(-9), 4], [D(-4), 2]]]], [$c, $h]);   // y ninguna clave más
 });
 test('F14-S2 Un enlace que no existe', function () {
     igual([404, 404, 404], [huevera(str_repeat('a', 22))[0], huevera('')[0], huevera("'or'1")[0]]);
@@ -564,6 +564,60 @@ test('F14-S17 El nombre del saludo', function () {
         igual($saludo, bien(200, 'GET', "enlaces.php?venta_id=$id")['saludo'], $nombre);
         igual($saludo, huevera(crea_enlace($id))[1]['saludo'], $nombre);
     }
+});
+
+/** Cambia el día en que se creó el enlace de una venta. */
+function enlace_creado(int $venta, string $dia): void { $GLOBALS['P']->exec("UPDATE enlaces SET creado = '$dia 10:00:00' WHERE venta_id = $venta"); }
+test('F14-S19 Vigencia de 3 semanas', function () {
+    puestas($GLOBALS['P'], D(-30), 12);
+    [$a, $b] = [(int) vende(201, 6)['id'], (int) vende(201, 6)['id']];
+    [$ca, $cb] = [crea_enlace($a), crea_enlace($b)];
+    enlace_creado($a, D(-21)); enlace_creado($b, D(-22));
+    igual([200, HOY, 404], [huevera($ca)[0], huevera($ca)[1]['caduca'], huevera($cb)[0]]);
+    igual([$ca, HOY], array_values(array_intersect_key(bien(200, 'GET', "enlaces.php?venta_id=$a"), ['codigo' => 1, 'caduca' => 1])));
+    igual(null, bien(200, 'GET', "enlaces.php?venta_id=$b")['codigo']);
+    $nuevo = bien(201, 'POST', 'enlaces.php', ['venta_id' => $b]);
+    if ($nuevo['codigo'] === $cb) throw new Fallo('el código se repite');
+    igual(D(21), $nuevo['caduca']);
+});
+test('F14-S20 Cambiar la vigencia', function () {
+    $id = (int) venta_mixta()['id'];
+    $c = crea_enlace($id);
+    enlace_creado($id, D(-10));
+    bien(403, 'PUT', 'ajustes.php', ['enlaces_dias' => 30], 'Leo');
+    bien(400, 'PUT', 'ajustes.php', ['enlaces_dias' => -1]);
+    bien(200, 'PUT', 'ajustes.php', ['enlaces_dias' => 30]);
+    igual(D(20), bien(200, 'GET', "enlaces.php?venta_id=$id")['caduca']);
+    bien(200, 'PUT', 'ajustes.php', ['enlaces_dias' => 0]);
+    enlace_creado($id, D(-400));
+    igual([200, null, null], [huevera($c)[0], huevera($c)[1]['caduca'], bien(200, 'GET', "enlaces.php?venta_id=$id")['caduca']]);
+    enlace_creado($id, D(-10));
+    bien(200, 'PUT', 'ajustes.php', ['enlaces_dias' => 7]);
+    igual(404, huevera($c)[0]);
+    bien(200, 'PUT', 'ajustes.php', ['enlaces_dias' => 21]);
+});
+/** Dos ventas de Carmen y una de la vecina, con enlace. Devuelve [id de Carmen, códigos]. */
+function tres_enlaces(): array
+{
+    puestas($GLOBALS['P'], HOY, 12);
+    $carmen = alta($GLOBALS['P'], 'compradores', ['nombre' => 'Carmen Pérez', 'precio_docena_cent' => 300]);
+    return [$carmen, array_map(fn($c) => crea_enlace((int) vende(201, 2, ['comprador_id' => $c])['id']), [$carmen, $carmen, $GLOBALS['VECINA']])];
+}
+test('F14-S21 Anular los enlaces de un comprador', function () {
+    [$carmen, $cod] = tres_enlaces();
+    igual([['id' => $carmen, 'nombre' => 'Carmen Pérez', 'fechas' => [HOY, HOY]], ['id' => (int) $GLOBALS['VECINA'], 'nombre' => 'Vecina', 'fechas' => [HOY]]],
+        bien(200, 'GET', 'enlaces.php?resumen=1')['compradores']);
+    bien(403, 'GET', 'enlaces.php?resumen=1', null, 'Leo');
+    bien(403, 'DELETE', "enlaces.php?comprador_id=$carmen", null, 'Leo');
+    foreach (['', '0', 'x'] as $malo) bien(400, 'DELETE', "enlaces.php?comprador_id=$malo");
+    $n = n_ventas();
+    igual(2, bien(200, 'DELETE', "enlaces.php?comprador_id=$carmen")['anulados']);
+    igual([404, 404, 200, $n], [...array_map(fn($c) => huevera($c)[0], $cod), n_ventas()]);
+});
+test('F14-S22 Anular los enlaces de todos los compradores', function () {
+    [, $cod] = tres_enlaces();
+    igual(3, bien(200, 'DELETE', 'enlaces.php?comprador_id=todos')['anulados']);
+    igual([404, 404, 404, []], [...array_map(fn($c) => huevera($c)[0], $cod), bien(200, 'GET', 'enlaces.php?resumen=1')['compradores']]);
 });
 
 // ---------------------------------------------------------------- F15 Ventas de un encargo
@@ -772,7 +826,7 @@ test('F09-S3 Un día sin huevos corta la racha', function () {
 ejecutar('API', function () {
     global $P, $VECINA;
     foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'predicciones', 'predicciones_bot',
-              'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'diario'] as $t) $P->exec("DELETE FROM $t");
+              'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'enlaces', 'diario'] as $t) $P->exec("DELETE FROM $t");
     $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
     $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'tarea_comida_dias'");
     $P->exec("UPDATE usuarios SET nombre = 'Leo' WHERE id = " . LEO);

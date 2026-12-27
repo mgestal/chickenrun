@@ -30,8 +30,8 @@ Huevos que se queda la familia. Siempre gratis. Por defecto salen los más recie
 Ejemplo: «6 huevos para casa».
 
 ### Descarte
-Huevos que se tiran: pasados, rotos, sucios o para los animales. Restan stock, pero no cuentan como venta ni consumo.
-Ejemplo: «Descarte de 3 pasados».
+Huevos que se tiran: fuera de fecha preferente, rotos, sucios o para los animales. Restan stock, pero no cuentan como venta ni consumo.
+Ejemplo: «Descarte de 3 fuera de fecha preferente».
 
 ### Stock
 Recogidas + recibidos − salidas, hasta hoy.
@@ -42,7 +42,7 @@ Contar los huevos de casa y compararlos con el stock de la app. La diferencia se
 Ejemplo: «La app dice 20 y hay 18: faltan 2».
 
 ### Frescura
-Edad del huevo desde la puesta (o desde que se recibió). Grados: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), consumir pronto (22-28) y pasados (más de 28).
+Edad del huevo desde la puesta (o desde que se recibió). Grados: extrafrescos (recién puestos) (0-2 días), extrafrescos (3-9), frescos (10-21), consumir pronto (22-28) y fuera de fecha preferente (más de 28).
 Ejemplo: «Huevera de 12 días: frescos».
 
 ### Enlace de la huevera

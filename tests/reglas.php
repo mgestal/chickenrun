@@ -17,6 +17,12 @@ function venta(string $fecha, int $huevos, array $mas = []): int
 
 // ---------------------------------------------------------------- Stock
 
+test('Frescura: último y primer día de cada grado, iguales en el servidor y en la interfaz', function () {
+    igual([0, 0, 1, 1, 2, 2, 3, 3, 4], array_map('grado_frescura', [0, 2, 3, 9, 10, 21, 22, 28, 29]));
+    preg_match_all('/hasta: (\d+)/', file_get_contents(__DIR__ . '/../app/js/comun/frescura.js'), $m);
+    igual(FRESCURA_LIMITES, array_map('intval', $m[1]));
+});
+
 test('Stock: recogidas + recibidos − salidas, al final de cada día', function () {
     puestas(db(), '2025-03-01', 10);
     alta(db(), 'entradas', ['fecha' => '2025-03-02', 'huevos' => 5]);
@@ -61,7 +67,7 @@ test('Stock: al corregir una salida no se cuenta a sí misma', function () {
 test('Frescura: pronto desde 22 días y pasados desde 29', function () {
     foreach ([21 => 1, 22 => 2, 28 => 4, 29 => 8] as $dias => $n) puestas(db(), D(-$dias), $n);
     igual(['propios' => 14, 'recibidos' => 0, 'pronto' => 6, 'pasados' => 8], stock_viejos());
-    igual([0, 1, 1, 2, 2, 3, 3, 4], array_map('grado_frescura', [3, 4, 9, 10, 21, 22, 28, 29]));
+    igual([1, 1, 1, 2, 2, 3, 3, 4], array_map('grado_frescura', [3, 4, 9, 10, 21, 22, 28, 29]));
 });
 test('Venta: importe redondeado al céntimo y regalo a cero', function () {
     igual([350, 292, 29, 0], [total_venta(12, 350, false), total_venta(10, 350, false), total_venta(1, 350, false), total_venta(12, 350, true)]);
