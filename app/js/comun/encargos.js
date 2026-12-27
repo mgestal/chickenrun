@@ -6,6 +6,7 @@ import {
 import { cargarAjustes, cargarCompradores, estado } from '../nucleo/estado.js';
 import { refrescar } from '../nucleo/router.js';
 import { $, aviso, docenas, esc, fmtFecha, fmtFechaCorta, fmtNum, hoy, huevosTxt, sumarDias } from '../nucleo/util.js';
+import { abrirEnlaceHuevera } from './enlace.js';
 
 /**
  * Previsión de un encargo de `huevos` con el stock y el ritmo de pedidos.php: los encargos pendientes anteriores
@@ -144,7 +145,7 @@ function filaEntregado(p) {
   return `
     <li class="fila"><div class="princ"><strong>${esc(p.comprador)} · ${docenas(p.huevos)}</strong>
       <span class="sub">Encargado el ${fmtFechaCorta(p.fecha)} · entregado el ${fmtFechaCorta(p.entregado)}${p.nota ? ` · ${esc(p.nota)}` : ''}${autorTxt(p)}</span></div>
-      <div class="der"><span class="estado listo">✅ Entregado</span></div></li>`;
+      <div class="der"><span class="estado listo">✅ Entregado</span>${p.venta_id ? `<button type="button" class="btn btn-peq btn-enlace" data-accion="enlace-huevera" data-id="${p.venta_id}">🔗 Enlace</button>` : ''}</div></li>`;
 }
 
 /** Ventana con todos los encargos (pendientes y entregados), paginada. */
@@ -171,6 +172,7 @@ export async function abrirTodosPedidos() {
   // La delegación general solo escucha en #vista: aquí se atienden «Ver más» y abrir un pendiente.
   const pulsar = (b) => {
     if (b.dataset.accion === 'ver-mas') return verMas(b.dataset.lista);
+    if (b.dataset.accion === 'enlace-huevera') return abrirEnlaceHuevera(Number(b.dataset.id)).catch((e) => { if (e.status !== 401) aviso(e.message, true); });
     dlg.close();
     dialogoPedido(estado.cache.pedidos.get(Number(b.dataset.id))).catch((e) => { if (e.status !== 401) aviso(e.message, true); });
   };

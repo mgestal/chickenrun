@@ -3,17 +3,18 @@
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v173';
+const CACHE = 'ponedero-v175';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=173',
-  'js/app.js?v=173',
+  'css/styles.css?v=175',
+  'js/app.js?v=175',
   'js/nucleo/api.js',
   'js/nucleo/componentes.js',
   'js/nucleo/estadistica.js',
   'js/nucleo/estado.js',
   'js/nucleo/graficas.js',
+  'js/nucleo/qr.js',
   'js/nucleo/router.js',
   'js/nucleo/sesion.js',
   'js/nucleo/util.js',
@@ -27,6 +28,7 @@ const SHELL = [
   'js/comun/diasemana.js',
   'js/comun/dispersion.js',
   'js/comun/encargos.js',
+  'js/comun/enlace.js',
   'js/comun/frescura.js',
   'js/comun/gallinas.js',
   'js/comun/gastos.js',
@@ -51,9 +53,9 @@ const SHELL = [
   'js/pantallas/juegos.js',
   'js/pantallas/puestas.js',
   'js/pantallas/salidas.js',
-  'js/arcade.js?v=173',
-  'js/arcade-granja.js?v=173',
-  'js/matter.min.js?v=173',
+  'js/arcade.js?v=175',
+  'js/arcade-granja.js?v=175',
+  'js/matter.min.js?v=175',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',
@@ -80,6 +82,7 @@ self.addEventListener('fetch', (ev) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.includes('/api/')) return;           // datos: siempre red
+  if (url.pathname.endsWith('/huevera.html')) return;   // página pública: no es la app ni debe guardarse como index.html
   const scope = new URL(self.registration.scope).pathname;
   if (!url.pathname.startsWith(scope)) return;
 

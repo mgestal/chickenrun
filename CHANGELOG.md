@@ -6,6 +6,18 @@
 
 - Nada todavía.
 
+## v175 - 2026-12-27
+
+### Añadido
+
+- Salidas: cada venta y cada regalo del listado tiene el botón «🔗 Enlace», que abre el enlace de su huevera y el código QR.
+
+## v174 - 2026-12-27
+
+### Añadido
+
+- Salidas: cada venta, regalo o encargo entregado puede tener un enlace público, con su código QR, para que quien recibe los huevos vea dónde está cada uno en la huevera, los días que tiene y su frescura. No dice si son propios o recibidos, ni el comprador, ni el precio. Se puede anular.
+
 ## v173 - 2026-12-27
 
 ### Cambiado

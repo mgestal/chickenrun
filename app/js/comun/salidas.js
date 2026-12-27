@@ -5,6 +5,7 @@ import { cargarAjustes, cargarCompradores, estado, opcionesPrecioSalida } from '
 import { refrescar } from '../nucleo/router.js';
 import { $, $$, aviso, docenas, esc, euros, fmtFechaCorta, fmtNum, hoy, huevosTxt } from '../nucleo/util.js';
 import { extrasDia } from './dia.js';
+import { abrirEnlaceHuevera } from './enlace.js';
 import { chipFrescura, frescuraSalida, lineaLotesSalida } from './frescura.js';
 import { motivoDescarte, MOTIVOS_DESCARTE, origenSalidaTxt } from './movimientos.js';
 
@@ -229,6 +230,7 @@ export async function dialogoVenta(v = null, fecha = null, dia = false, pedido =
       <label>Cantidad ${campoCantidad(v ? v.huevos : pedido ? pedido.huevos : ini?.huevos ?? 12)}</label>
       ${campoOrigen(origenIni)}
       ${v ? lineaLotesSalida(v) : ''}
+      ${v && !v.autoconsumo && !v.descarte ? '<button type="button" class="btn btn-peq btn-enlace" data-huevera>🔗 Enlace de la huevera</button>' : ''}
       <label data-precio>Precio <select name="precio">${opcionesPrecioSalida(precioIni, tipo === 'regalo')}</select></label>
       <input type="checkbox" name="gratis" hidden ${tipo === 'regalo' ? 'checked' : ''}>
       <label>Observaciones
@@ -238,6 +240,7 @@ export async function dialogoVenta(v = null, fecha = null, dia = false, pedido =
       <p class="aviso-linea" data-stock></p>`,
     alAbrir(form, dlg) {
       extra?.alAbrir(form, dlg);
+      $('[data-huevera]', form)?.addEventListener('click', () => abrirEnlaceHuevera(v.id).catch((e) => { if (e.status !== 401) aviso(e.message, true); }));
       const bloqueNuevo = $('[data-nuevo]', form);
       const actualizar = () => {
         const h = leerCantidad(form);
@@ -328,6 +331,6 @@ export function filaVenta(v) {
         <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${origenSalidaTxt(v)}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
         ${chipFrescura(frescuraSalida(v))}
       </div>
-      <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}</div>
+      <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}${v.autoconsumo || v.descarte ? '' : `<button type="button" class="btn btn-peq btn-enlace" data-accion="enlace-huevera" data-id="${v.id}" title="Enlace a la huevera, con código QR">🔗 Enlace</button>`}</div>
     </li>`;
 }

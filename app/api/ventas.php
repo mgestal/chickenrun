@@ -11,7 +11,7 @@
 // Todas las ventas se consideran cobradas: la columna `pagado` se mantiene por compatibilidad y vale siempre 1.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
-require __DIR__ . '/stock_lib.php';
+require __DIR__ . '/huevera_lib.php';   // incluye stock_lib.php
 require __DIR__ . '/compradores_lib.php';
 $yo = requerir_admin();
 
@@ -112,14 +112,19 @@ switch (metodo()) {
     case 'PUT':
         $d = cuerpo_json();
         $id = validar_entero($d['id'] ?? null, 'id', 1);
-        venta($id);
+        $antes = venta($id);
         $v = leer_venta($d);
         comprobar_origen(['id' => $id, 'fecha' => $v[0], 'huevos' => $v[2], 'antiguedad' => $v[8], 'origen' => $v[9], 'propios_fijos' => $v[11]], (bool) $v[10]);
         $v[] = $id;
         db()->prepare('UPDATE ventas SET fecha = ?, comprador_id = ?, huevos = ?, precio_docena_cent = ?,
                        gratis = ?, pagado = ?, total_cent = ?, nota = ?, antiguedad = ?, origen = ?, completar = ?, propios_fijos = ?, motivo = ?
                        WHERE id = ?')->execute($v);
-        responder(venta($id));
+        $ahora = venta($id);
+        // Solo si cambian sus huevos: el enlace que ya tiene alguien no se mueve por corregir la nota o el precio.
+        foreach (['fecha', 'comprador_id', 'huevos', 'antiguedad', 'origen', 'completar', 'propios_fijos'] as $k) {
+            if ($antes[$k] != $ahora[$k]) { enlace_rehacer($id); break; }
+        }
+        responder($ahora);
 
     case 'DELETE':
         $id = id_param();

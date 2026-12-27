@@ -11,6 +11,7 @@ import { celebracion, comprobarCampeones } from './comun/celebraciones.js';
 import { abrirDia, registrarDialogosDia } from './comun/dia.js';
 import { abrirEntradaDiario, dialogoNota } from './comun/diario.js';
 import { abrirTodosPedidos, avisarEncargos, dialogoPedido } from './comun/encargos.js';
+import { abrirEnlaceHuevera } from './comun/enlace.js';
 import { dialogoGallinas } from './comun/gallinas.js';
 import { dialogoGasto } from './comun/gastos.js';
 import { dialogoEntrada } from './comun/recibidos.js';
@@ -111,6 +112,7 @@ async function accion(btn) {
       case 'ajustes-cerrar': return btn.closest('dialog').close();
       case 'nuevo-pedido': return await dialogoPedido();
       case 'editar-pedido': return await dialogoPedido(estado.cache.pedidos.get(id));
+      case 'enlace-huevera': return await abrirEnlaceHuevera(id);
       case 'todos-pedidos': return await abrirTodosPedidos();
       case 'coste-explica': {
         estado.costeExplica = !estado.costeExplica;

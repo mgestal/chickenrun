@@ -481,6 +481,68 @@ test('F13-S5 Incluir amortizaciones', function () {
     igual([200, 100], [array_sum(array_column($d, 'dia_cent')), array_sum(array_column(array_filter($d, fn($c) => !$c['amortiza']), 'dia_cent'))]);
 });
 
+// ---------------------------------------------------------------- F14 Enlace de la huevera
+
+function crea_enlace(int $venta, int $codigo = 201, string $quien = 'Ana'): ?string { return bien($codigo, 'POST', 'enlaces.php', ['venta_id' => $venta], $quien)['codigo'] ?? null; }
+function huevera(string $codigo): array { return pide('GET', "huevera.php?c=$codigo", null, 'nadie'); }
+/** Venta de 6 huevos de hoy: 2 propios y 2 recibidos de hace 9 días, y 2 propios de hace 4. */
+function venta_mixta(): array
+{
+    puestas($GLOBALS['P'], D(-9), 2); recibidos(D(-9), 2); puestas($GLOBALS['P'], D(-4), 2);
+    return vende(201, 6, ['origen' => 'mixto', 'propios' => 4]);
+}
+test('F14-S1 Una venta con huevos propios y recibidos', function () {
+    [$c, $h] = huevera(crea_enlace((int) venta_mixta()['id']));
+    igual([200, ['entrega' => HOY, 'hoy' => HOY, 'lotes' => [[D(-9), 4], [D(-4), 2]]]], [$c, $h]);   // y ninguna clave más
+});
+test('F14-S2 Un enlace que no existe', function () {
+    igual([404, 404, 404], [huevera(str_repeat('a', 22))[0], huevera('')[0], huevera("'or'1")[0]]);
+});
+test('F14-S3 Solo los administradores crean enlaces', function () {
+    $id = (int) venta_mixta()['id'];
+    crea_enlace($id, 403, 'Leo');
+    bien(403, 'GET', "enlaces.php?venta_id=$id", null, 'Leo');
+    bien(401, 'GET', "enlaces.php?venta_id=$id", null, 'nadie');
+});
+test('F14-S4 Anular un enlace', function () {
+    $id = (int) venta_mixta()['id'];
+    $c = crea_enlace($id);
+    igual([$c, $c], [crea_enlace($id), bien(200, 'GET', "enlaces.php?venta_id=$id")['codigo']]);
+    bien(200, 'DELETE', "enlaces.php?id=$id");
+    igual(404, huevera($c)[0]);
+    if (crea_enlace($id) === $c) throw new Fallo('el código se repite');
+});
+test('F14-S5 Una recogida corregida después', function () {
+    $v = venta_mixta();
+    $c = crea_enlace((int) $v['id']);
+    $GLOBALS['P']->exec("UPDATE puestas SET huevos = 3 WHERE fecha = '" . D(-9) . "'");
+    bien(200, 'PUT', 'ventas.php', ['nota' => 'otra nota'] + array_intersect_key($v, array_flip(['id', 'fecha', 'comprador_id', 'huevos', 'antiguedad', 'origen'])) + ['propios' => 4]);
+    igual([[D(-9), 4], [D(-4), 2]], huevera($c)[1]['lotes']);
+});
+test('F14-S6 Cambia la cantidad de la venta', function () {
+    $v = venta_mixta();
+    $c = crea_enlace((int) $v['id']);
+    bien(200, 'PUT', 'ventas.php', ['id' => $v['id'], 'fecha' => HOY, 'comprador_id' => $GLOBALS['VECINA'], 'huevos' => 4, 'origen' => 'propios']);
+    igual([[D(-9), 2], [D(-4), 2]], huevera($c)[1]['lotes']);
+});
+test('F14-S7 Una venta borrada', function () {
+    $v = venta_mixta();
+    $c = crea_enlace((int) $v['id']);
+    bien(200, 'DELETE', "ventas.php?id={$v['id']}");
+    igual(404, huevera($c)[0]);
+});
+test('F14-S8 Faltan huevos por apuntar', function () {
+    puestas($GLOBALS['P'], HOY, 12);
+    $id = (int) vende(201, 12)['id'];
+    $GLOBALS['P']->exec('UPDATE puestas SET huevos = 6');
+    crea_enlace($id, 409);
+});
+test('F14-S9 El autoconsumo no tiene enlace', function () {
+    puestas($GLOBALS['P'], HOY, 4);
+    $casa = alta($GLOBALS['P'], 'compradores', ['nombre' => 'Casa F14', 'precio_docena_cent' => 0, 'autoconsumo' => 1]);
+    crea_enlace((int) vende(201, 2, ['comprador_id' => $casa])['id'], 400);
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {

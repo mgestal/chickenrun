@@ -51,7 +51,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 18;
+const ESQUEMA_VERSION = 19;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -203,6 +203,13 @@ function crear_esquema(PDO $pdo): void
             usuario_id   INTEGER REFERENCES usuarios(id),
             entregado    TEXT,
             venta_id     INTEGER REFERENCES ventas(id) ON DELETE SET NULL
+        );
+        -- v19: enlace público de los huevos de una venta (huevera_lib.php). lotes: JSON [[día en casa, huevos], …], copia fija.
+        CREATE TABLE IF NOT EXISTS enlaces (
+            venta_id INTEGER PRIMARY KEY REFERENCES ventas(id) ON DELETE CASCADE,
+            codigo   TEXT NOT NULL UNIQUE,
+            lotes    TEXT NOT NULL,
+            creado   TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_pedidos_pendientes ON pedidos(entregado, fecha);
         CREATE TABLE IF NOT EXISTS oro_tiradas (

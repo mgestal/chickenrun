@@ -9,9 +9,10 @@ const acorn = require('internal/deps/acorn/acorn/dist/acorn');
 const APP = path.resolve(process.argv[2] ?? path.join(__dirname, '..', 'app'));
 const JS = path.join(APP, 'js');
 // Lo que cada capa puede importar. A app.js no lo importa nadie: con su ?v=N se cargaría dos veces.
-const CAPAS = { nucleo: ['nucleo'], comun: ['nucleo', 'comun'], pantallas: ['nucleo', 'comun'], 'app.js': ['nucleo', 'comun', 'pantallas'] };
+const CAPAS = { nucleo: ['nucleo'], comun: ['nucleo', 'comun'], pantallas: ['nucleo', 'comun'], 'app.js': ['nucleo', 'comun', 'pantallas'], 'huevera.js': ['nucleo', 'comun'] };
+const PAGINAS = ['app.js', 'huevera.js'];   // lo que carga cada página HTML
 const GLOBALES = new Set([...Object.getOwnPropertyNames(globalThis), 'window', 'document', 'location', 'history', 'navigator', 'screen',
-  'localStorage', 'sessionStorage', 'matchMedia', 'innerWidth', 'innerHeight', 'confirm', 'alert', 'getComputedStyle', 'requestAnimationFrame', 'ResizeObserver', 'arguments', 'undefined']);
+  'localStorage', 'sessionStorage', 'matchMedia', 'innerWidth', 'innerHeight', 'confirm', 'alert', 'getComputedStyle', 'requestAnimationFrame', 'ResizeObserver', 'Image', 'arguments', 'undefined']);
 // Son globales también en el navegador, pero casi siempre serían un import olvidado.
 ['name', 'event', 'status', 'origin', 'parent', 'top', 'global', 'process', 'require', 'module', 'Buffer'].forEach((n) => GLOBALES.delete(n));
 
@@ -49,7 +50,7 @@ function libres(n, ambitos, usa) {
   hijos(n).forEach((h) => libres(h, propio.size ? [...ambitos, propio] : ambitos, usa));
 }
 
-const ficheros = ['app.js', ...['nucleo', 'comun', 'pantallas'].flatMap((d) => fs.readdirSync(path.join(JS, d)).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`))];
+const ficheros = [...PAGINAS, ...['nucleo', 'comun', 'pantallas'].flatMap((d) => fs.readdirSync(path.join(JS, d)).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`))];
 const mods = new Map();
 for (const f of ficheros) {
   try {
@@ -93,20 +94,22 @@ const estado = new Map();
   mods.get(f)?.importa.forEach((g) => visitar(g, [...camino, f]));
   estado.set(f, 'hecho');
 })('app.js', []);
+estado.set('huevera.js', 'hecho');   // solo importa módulos que ya usa la app
 for (const f of mods.keys()) if (!estado.has(f)) falla(f, 'no se carga: nadie lo importa');
 
 // Los ficheros que carga index.html y los que guarda el service worker, con la misma versión.
 const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(APP, 'sw.js'), 'utf8');
-const modulos = [...mods.keys()].filter((f) => f !== 'app.js').map((f) => `js/${f}`);
+const modulos = [...mods.keys()].filter((f) => !PAGINAS.includes(f)).map((f) => `js/${f}`);
 const compara = (donde, lista) => {
   modulos.filter((f) => !lista.includes(f)).forEach((f) => falla(donde, `falta ${f}`));
   lista.filter((f) => !modulos.includes(f)).forEach((f) => falla(donde, `sobra ${f}`));
 };
 compara('index.html', [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((x) => x[1]));
 compara('sw.js', [...sw.matchAll(/'(js\/(?:nucleo|comun|pantallas)\/[^']+)'/g)].map((x) => x[1]));
-const versiones = new Set([...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)|ponedero-v(\d+)/g)].map((x) => x[1] ?? x[2]));
-if (versiones.size !== 1) falla('index.html y sw.js', `versiones distintas: ${[...versiones].join(', ')}`);
+const publica = fs.readFileSync(path.join(APP, 'huevera.html'), 'utf8');
+const versiones = new Set([...html.matchAll(/\?v=(\d+)/g), ...publica.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)|ponedero-v(\d+)/g)].map((x) => x[1] ?? x[2]));
+if (versiones.size !== 1) falla('index.html, huevera.html y sw.js', `versiones distintas: ${[...versiones].join(', ')}`);
 for (const [, f] of sw.matchAll(/^ {2}'([^'?]+)(?:\?v=\d+)?',$/gm)) if (!fs.existsSync(path.join(APP, f))) falla('sw.js', `no existe ${f}`);
 
 fallos.forEach((x) => console.log(`FALLA ${x}`));

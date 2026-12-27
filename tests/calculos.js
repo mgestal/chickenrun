@@ -1,4 +1,4 @@
-// Tests de los cálculos de la interfaz (app/js/nucleo/estadistica.js). Lo lanza php tests/ejecutar.php, que copia ese módulo y
+// Tests de los cálculos de la interfaz (app/js/nucleo/estadistica.js y qr.js). Lo lanza php tests/ejecutar.php, que copia esos módulos y
 // util.js a una carpeta temporal donde Node los lee como módulos ES. Los resultados esperados están calculados a mano.
 'use strict';
 const path = require('path');
@@ -6,6 +6,7 @@ const { pathToFileURL } = require('url');
 
 (async () => {
   const { rectaRegresion, formulaRecta, correlacionIntervalo } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
+  const { matrizQr } = await import(pathToFileURL(path.join(process.argv[2], 'qr.js')));
   let mal = 0;
   const test = (nombre, f) => {
     try { f(); console.log(`ok    ${nombre}`); } catch (e) { mal++; console.log(`FALLA ${nombre}\n      ${e.message}`); }
@@ -30,6 +31,14 @@ const { pathToFileURL } = require('url');
     igual('Y = 0,714 − 0,0096 · x', formulaRecta(rectaRegresion([0, 10, 20, 30], [0.7, 0.6, 0.6, 0.38])));
     igual('Y = −0,5 + 0,1 · x', formulaRecta({ corte: -0.5, pendiente: 0.1 }));
   });
-  console.log(`cálculos: 3 tests, ${mal} fallos\n`);
+  // Las huellas son de los códigos de qrencode 4 (corrección M), que se leyeron con zbar. Versiones 2, 6 (4 bloques) y 10.
+  test('F14-S12 Un código QR correcto', () => {
+    for (const [n, huella] of [[15, '64e1f262f2e4bff0'], [106, '59ba809cd1f4d2b1'], [213, '69e380f062c2fe4e']]) {
+      const m = matrizQr('https://ejemplo.org/huevera.html?c=aZ_-9'.repeat(6).slice(0, n));
+      const h = require('crypto').createHash('sha256').update(m.flat().join('')).digest('hex').slice(0, 16);
+      if (h !== huella) throw new Error(`${n} letras: el código no es el de referencia`);
+    }
+  });
+  console.log(`cálculos: 4 tests, ${mal} fallos\n`);
   process.exit(mal ? 1 : 0);
 })();

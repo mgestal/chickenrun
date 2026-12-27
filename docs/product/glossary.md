@@ -45,6 +45,10 @@ Ejemplo: «La app dice 20 y hay 18: faltan 2».
 Edad del huevo desde la puesta (o desde que se recibió). Grados: recién puestos (0-3 días), extrafrescos (4-9), frescos (10-21), consumir pronto (22-28) y pasados (más de 28).
 Ejemplo: «Huevera de 12 días: frescos».
 
+### Enlace de la huevera
+Página pública con los huevos de una venta o un regalo, del más antiguo (arriba a la izquierda) al más reciente, por columnas. Los días se cuentan desde que el huevo está en casa. En el código: tabla `enlaces`.
+Ejemplo: «Le mandé el enlace de la huevera a la vecina».
+
 ### Encargo
 Petición de huevos de un comprador. Al entregarla se crea la venta.
 Ejemplo: «Encargo de 2 docenas; habrá huevos hacia el jueves».

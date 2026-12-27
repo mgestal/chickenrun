@@ -7,14 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v173 al hosting (propietario).
+- Subir la v175 al hosting (propietario).
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
-- v173: en «Acumulado del año», el punto de equilibrio se explica en dos bloques (ventas reales y si se vendieran todos los huevos). Probada con tests y en Chromium a 400 y 1100 px con datos ficticios.
+- v174 y v175: enlace público con código QR para los huevos de cada venta, regalo o encargo entregado, también desde el listado de Salidas. Esquema 19. Probada con tests, en Chromium a 400 px con datos ficticios y leyendo el QR con zbar. La v174 ya está en el hosting (27 dic 2026).
+- v173: en «Acumulado del año», el punto de equilibrio se explica en dos bloques (ventas reales y si se vendieran todos los huevos). Probada con tests y en Chromium a 400 y 1100 px con datos ficticios. Subida al hosting por el propietario (27 dic 2026).
 - v172: tarjeta «Gasto diario» en Gastos, con amortizaciones opcionales, y «Gastos por categoría» pasa de Informes a Gastos. Probada con tests y en Chromium a 400 y 1100 px con datos ficticios. En main y subida al hosting por el propietario (27 dic 2026).
-- v171: lluvia en el calendario y en «Puestas, temperatura y luz», y fórmula de la recta en las gráficas de puntos. Esquema 18. Probada con tests y en Chromium a 400 y 1100 px con datos ficticios. Subida al hosting por el propietario (27 dic 2026); la estación ya envía la lluvia, también la de los días desde el 9 de noviembre, y el propietario ha comprobado que sale.
 
 BLOCK
 -----
