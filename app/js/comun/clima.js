@@ -27,7 +27,7 @@ function diasClima(dias, desde, hasta) {
     const [huevos, gallinas] = dias[d] ?? [0, 0];
     const t = estado.tiempo.get(d);
     out.push({ fecha: d, huevos, gallinas, tasa: gallinas > 0 ? huevos / gallinas : null,
-      max: t?.max ?? null, min: t?.min ?? null, luz: t ? t.luz / 3600 : null, ith: t?.ith ?? null });
+      max: t?.max ?? null, min: t?.min ?? null, media: t?.media ?? null, luz: t ? t.luz / 3600 : null, ith: t?.ith ?? null });
   }
   return out;
 }
@@ -36,13 +36,14 @@ const grados = (v) => `${v.toLocaleString('es-ES', { maximumFractionDigits: 1 })
 const horaEje = (v) => { const m = Math.round(v * 60); return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };   // 9,25 → 9 h 15
 const TEMPERATURA = { fmt: grados, fmtEje: (v) => `${v}°`, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 grados más' };
 /**
- * Factores que se comparan con la puesta. La temperatura media es (máxima + mínima) ÷ 2, como en los partes meteorológicos.
+ * Factores que se comparan con la puesta. La temperatura media es la del día entero; si falta (envíos de la
+ * estación anteriores a la v169), la mitad entre la máxima y la mínima.
  * El resto de los campos son para la gráfica de puntos (dispersion.js).
  */
 const CLIMA_FACTORES = [
   { nombre: '☀️ Horas de luz', eje: 'Horas de luz', texto: 'las horas de luz', valor: (d) => d.luz, fmt: (v) => fmtLuz(v * 3600), fmtEje: horaEje, pasos: [1 / 12, 1 / 6, 1 / 4, 1 / 2, 1, 2], salto: 1, saltoTxt: 'hora más de luz' },
   { nombre: '🌡️ Temp. máxima', eje: 'Temperatura máxima (°C)', texto: 'la temperatura máxima', valor: (d) => d.max, ...TEMPERATURA },
-  { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: (d) => (d.max === null || d.min === null ? null : (d.max + d.min) / 2), ...TEMPERATURA },
+  { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: (d) => d.media ?? (d.max === null || d.min === null ? null : (d.max + d.min) / 2), ...TEMPERATURA },
   { nombre: '🌡️ Temp. mínima', eje: 'Temperatura mínima (°C)', texto: 'la temperatura mínima', valor: (d) => d.min, ...TEMPERATURA },
   { nombre: '🥵 ITH máximo', eje: 'ITH máximo', texto: 'el ITH máximo', valor: (d) => d.ith, fmt: (v) => String(Math.round(v)), fmtEje: String, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 puntos más de ITH' },
 ];
@@ -175,7 +176,7 @@ export async function rellenarClima(sec, f) {
           ${tramos.length > 1 ? '' : `<p class="pequeno suave">${esc(t[1])} · ${t[2].n} días</p>`}
           ${htmlBarrasClima(t[2])}
           ${menosDeUnAnio(t) ? '<p class="pequeno cr-aviso">⚠️ Con menos de un año de datos, estas cifras pueden engañar: la luz, la temperatura y la edad de las gallinas cambian a la vez con las semanas y no se pueden separar.</p>' : ''}</div>`).join('')}
-        <p class="pequeno suave">La línea fina es el intervalo del 95 %: el margen en el que puede estar el valor real. Si pasa por 0, no se puede decir que haya relación. La temperatura media es la mitad entre la máxima y la mínima del día. Que dos cosas vayan juntas no quiere decir que una cause la otra.${mismo || rP ? '' : ` Para ver las de este periodo hacen falta ${CLIMA_MIN_DIAS} días o más.`}</p>`;
+        <p class="pequeno suave">La línea fina es el intervalo del 95 %: el margen en el que puede estar el valor real. Si pasa por 0, no se puede decir que haya relación. La temperatura media es la de todo el día${[...estado.tiempo].some(([f, t]) => f >= an.desde && f <= an.hasta && t.media == null) ? '; en los días en que no se conoce, la mitad entre la máxima y la mínima' : ''}. Que dos cosas vayan juntas no quiere decir que una cause la otra.${mismo || rP ? '' : ` Para ver las de este periodo hacen falta ${CLIMA_MIN_DIAS} días o más.`}</p>`;
     } else relacion = `<p class="pequeno suave">Con ${CLIMA_MIN_DIAS} días o más se calcula también cuánto se relacionan las puestas con cada factor.</p>`;
 
     const cfg = { puntos, media, dibujar: dibujarClima };

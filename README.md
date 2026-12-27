@@ -69,7 +69,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 ### 📅 Calendario
 - Vista mensual o semanal con, para cada día, los huevos puestos (↑), recibidos (→) y salidos (←).
 - Mapa de calor de la puesta, de toda la familia o de una persona.
-- Si se indica la ubicación del gallinero, cada día se colorea como un mapa de calor según su temperatura máxima, con una franja abajo según la mínima, y al mantener el dedo (o el ratón) sobre él se ven la máxima, la mínima, las horas de luz y el **ITH** (índice de temperatura y humedad). Los días con estrés por calor (ITH de 75 o más) llevan 🥵. Los datos salen de la **estación meteorológica** del gallinero si se conecta una (ver Ajustes → Copias) y, los días sin ella, de [Open-Meteo](https://open-meteo.com/).
+- Si se indica la ubicación del gallinero, cada día se colorea como un mapa de calor según su temperatura máxima, con una franja abajo según la mínima, y al mantener el dedo (o el ratón) sobre él se ven las temperaturas máxima, media y mínima, las horas de luz y el **ITH** (índice de temperatura y humedad). Los días con estrés por calor (ITH de 75 o más) llevan 🥵. Los datos salen de la **estación meteorológica** del gallinero si se conecta una (ver Ajustes → Copias) y, los días sin ella, de [Open-Meteo](https://open-meteo.com/).
 - Al pulsar un día se ve todo lo anotado y se puede añadir o corregir.
 
 ### 📦 Salidas: ventas, regalos, autoconsumo y descartes

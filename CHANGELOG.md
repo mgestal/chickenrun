@@ -6,6 +6,17 @@
 
 - Nada todavía.
 
+## v169 - 2026-12-27
+
+### Cambiado
+
+- Puestas, temperatura y luz: la temperatura media es la de todo el día (de la estación o de Open-Meteo), no la mitad entre la máxima y la mínima.
+- Calendario: la ventanita y la cabecera de cada día muestran también la temperatura media.
+
+### Arreglado
+
+- Si la estación no tenía datos de algún día, los días medidos entre dos huecos salían con el tiempo de Open-Meteo. Ahora se respeta siempre lo medido.
+
 ## v168 - 2026-12-27
 
 ### Arreglado

@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: js/nucleo/estadistica.js (cálculos), js/comun/clima.js (barras) y js/comun/dispersion.js (gráfica de puntos).
+# Código: tiempo_remoto.php y tiempo.php (temperatura media), js/nucleo/estadistica.js (cálculos), js/comun/clima.js (barras) y js/comun/dispersion.js (gráfica de puntos).
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F11
@@ -32,3 +32,23 @@ Feature: Relación de la puesta con el tiempo
       And el eje horizontal es el factor y el vertical, los huevos por gallina
       And usa los mismos días que el valor R que se ha pulsado
       And explica qué parte de la variabilidad corresponde al factor (R²) y cuál a otros motivos
+
+  Rule: La temperatura media debe ser la medida a lo largo del día, no la mitad entre la máxima y la mínima
+
+    @F11-S4
+    Scenario: La estación envía la media del día
+      Given la estación midió ayer 14 grados de máxima, 4 de mínima y 7,5 de media
+      When la estación envía el resumen de ayer
+      Then la temperatura media de ayer es 7,5 grados
+
+    @F11-S5
+    Scenario: Un envío sin media sigue valiendo
+      Given el equipo de la estación usa todavía el programa de envío anterior
+      When envía ayer una máxima de 14 grados y una mínima de 4, sin media
+      Then el día se guarda, sin temperatura media
+
+    @F11-S6
+    Scenario: Una media imposible se rechaza
+      Given ayer la máxima fue de 14 grados y la mínima de 4
+      When la estación envía una media de 20 grados
+      Then la app no guarda el día

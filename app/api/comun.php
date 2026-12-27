@@ -51,7 +51,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 16;
+const ESQUEMA_VERSION = 17;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -173,6 +173,7 @@ function crear_esquema(PDO $pdo): void
             fecha        TEXT PRIMARY KEY,
             max          REAL NOT NULL,
             min          REAL NOT NULL,
+            media        REAL,
             hr_media     REAL,
             ith          REAL,
             estres       INTEGER NOT NULL DEFAULT 0,
@@ -287,6 +288,8 @@ function crear_esquema(PDO $pdo): void
     if (!in_array('ambito', columnas($pdo, 'tokens'), true)) {            // v14: tokens de copia o de la estación
         $pdo->exec("ALTER TABLE tokens ADD COLUMN ambito TEXT NOT NULL DEFAULT 'copia'");
     }
+    // v17: temperatura media del día medida por la estación (null: enviada antes de la v169).
+    if (!in_array('media', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN media REAL');
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
     }
@@ -488,7 +491,7 @@ function requerir_token(string $ambito): int
 /** Días de la estación entre dos fechas: [fecha => [max, min, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
 function tiempo_estacion(string $desde, string $hasta): array
 {
-    $st = db()->prepare('SELECT fecha, max, min, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
+    $st = db()->prepare('SELECT fecha, max, min, media, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
                          WHERE fecha BETWEEN ? AND ? ORDER BY fecha');
     $st->execute([$desde, $hasta]);
     $out = [];

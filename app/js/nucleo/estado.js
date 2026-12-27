@@ -30,7 +30,7 @@ export const estado = {
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
-  tiempo: new Map(),       // fecha → {max, min, luz, ith, estres, estresDesde, estresHasta, fuente} (estación u Open-Meteo), según se va pidiendo
+  tiempo: new Map(),       // fecha → {max, min, media, luz, ith, estres, estresDesde, estresHasta, fuente} (estación u Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
   personas: null,          // [{id, nombre, emoji}] para el selector del mapa  // gráfica de docenas: añadir las regaladas como segunda barra

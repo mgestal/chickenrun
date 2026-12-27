@@ -7,14 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir las v162 a v168 al hosting: api/diario_lib.php, api/gallinas_lib.php, api/gallinas.php, api/informes.php, api/juego.php y api/juego_lib.php; js/nucleo/estadistica.js, js/comun/dispersion.js, js/comun/clima.js, js/comun/diasemana.js, js/comun/apuestas.js, js/pantallas/ajustes.js, js/pantallas/calendario.js y js/pantallas/puestas.js; css/styles.css, index.html y sw.js.
+- Subir las v162 a v169 al hosting: api/comun.php (primero; migra la base al esquema 17), api/diario_lib.php, api/gallinas_lib.php, api/gallinas.php, api/informes.php, api/juego_lib.php, api/juego.php, api/tiempo.php y api/tiempo_remoto.php; js/nucleo/estadistica.js y js/nucleo/estado.js; js/comun/: apuestas, clima, diasemana, dispersion y tiempo; js/pantallas/: ajustes, calendario y puestas; css/styles.css, index.html y sw.js.
+- Después, con aprobación: activar el envío de la temperatura media y enviar las del periodo ya pasado.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v169: temperatura media de todo el día en «Puestas, temperatura y luz» y en el calendario. Probada con tests, con la migración sobre una copia y en Chromium a 400 px.
 - v166 a v168: gráfica de puntos con recta de regresión y R² explicado para cada factor de «Puestas, temperatura y luz». Probada con tests y en Chromium a 400 y 1100 px con datos ficticios.
 - v165: las notas del diario salen en la ventanita de cada día del calendario, sin la fuente del tiempo. Probada con tests y en Chromium (ratón y táctil) con datos ficticios.
-- v164: en Puestas, la gráfica por gallina y día va la primera y se quita la de huevos por día. Probada con tests y en Chromium a 400 px con datos ficticios.
 
 BLOCK
 -----

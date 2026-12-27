@@ -375,6 +375,32 @@ test('F10-S2 Quien no es administrador no recibe las notas', function () {
     igual([], calendario('Leo'));
 });
 
+// ---------------------------------------------------------------- F11 Temperatura media de la estación
+
+/** Envía el tiempo de ayer como la estación (sin sesión, con token) y devuelve [código, lo guardado de ayer]. */
+function envia_ayer(array $mas): array
+{
+    global $BASE, $P;
+    static $token = null;
+    $token ??= bien(201, 'POST', 'copia.php?accion=tokens', ['nombre' => 'Estación', 'ambito' => 'tiempo'])['token'];
+    $P->exec('DELETE FROM tiempo');
+    $dia = $mas + ['fecha' => D(-1), 'max' => 14, 'min' => 4, 'hr_media' => 80, 'ith' => 57, 'estres' => 0, 'horas' => 24];
+    file_get_contents("$BASE/api/tiempo_remoto.php", false, stream_context_create(['http' => ['method' => 'POST', 'ignore_errors' => true,
+        'header' => ["X-Ponedero-Token: $token", 'Content-Type: application/json'], 'content' => json_encode(['dias' => [$dia]])]]));
+    return [(int) explode(' ', $http_response_header[0])[1], bien(200, 'GET', 'tiempo.php?desde=' . D(-1) . '&hasta=' . HOY, null, 'Leo')['dias'][D(-1)] ?? null];
+}
+test('F11-S4 La estación envía la media del día', function () {
+    [$c, $t] = envia_ayer(['media' => 7.5]);
+    igual([200, 7.5], [$c, (float) $t['media']]);
+});
+test('F11-S5 Un envío sin media sigue valiendo', function () {
+    [$c, $t] = envia_ayer([]);
+    igual([200, 14.0, null], [$c, (float) $t['max'], $t['media']]);
+});
+test('F11-S6 Una media imposible se rechaza', function () {
+    igual([400, null], envia_ayer(['media' => 20]));
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {
