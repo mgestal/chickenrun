@@ -208,9 +208,14 @@ switch ($_GET['tipo'] ?? '') {
                              GROUP BY c.id ORDER BY total_cent DESC, c.nombre');
         $st->execute([$desde, $hasta]);
         $filas = $st->fetchAll();
+        // diario: gasto medio al día según consumo, por categoría. gallinas_media: de los días con gallinas; null sin ninguna.
+        $hoy = date('Y-m-d');
+        $gallinas = $desde > $hoy ? [] : array_filter(array_column(puesta_y_censo($desde, min($hasta, $hoy)), 1));
         responder([
             'desde' => $desde, 'hasta' => $hasta, 'categorias' => $filas,
             'total_cent' => array_sum(array_column($filas, 'total_cent')),
+            'diario' => gasto_diario($desde, $hasta),
+            'gallinas_media' => $gallinas ? array_sum($gallinas) / count($gallinas) : null,
         ]);
 
     case 'compradores':

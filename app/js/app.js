@@ -282,6 +282,12 @@ function instalarEventos() {
       repintarAcumulado(ev.target.closest('.acumulado'), () => { estado.acumSinAmort = antes; }).catch((e) => aviso(e.message, true));
       return;
     }
+    if (ev.target.matches('[data-gasto-con-amort]')) {
+      estado.gastoConAmort = ev.target.checked;
+      localStorage.setItem('ponedero-gasto-con-amort', ev.target.checked ? '1' : '0');
+      refrescar();
+      return;
+    }
     if (ev.target.matches('[data-coste-sin-amort]')) {
       estado.costeSinAmort = ev.target.checked;
       localStorage.setItem('ponedero-coste-sin-amort', ev.target.checked ? '1' : '0');

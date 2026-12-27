@@ -354,6 +354,33 @@ function coste_segun_consumo(int $directos, array $lineas, array $amort, string 
     return ['consumido' => $consumido, 'amortizacion' => $amortizacion, 'coste' => $directos + $consumido + $amortizacion];
 }
 
+/**
+ * Gasto medio al día de cada categoría que se reparte (Pienso, Saneamiento) o se amortiza, en [desde, hasta] sin pasar de hoy:
+ * [{nombre, amortiza, desde, dias, total_cent, dia_cent}]. Lo consumido o amortizado ÷ los días con gasto: desde el primer saco abierto
+ * (o la primera compra) hasta el último día. Las categorías sin gasto en el periodo no salen.
+ */
+function gasto_diario(string $desde, string $hasta): array
+{
+    $hasta = min($hasta, date('Y-m-d'));
+    $r = [];
+    $poner = function (string $nombre, bool $amortiza, string $ini, string $fin, int $total) use (&$r): void {
+        if ($fin < $ini || $total <= 0) return;
+        $dias = dias_entre($ini, $fin) + 1;
+        $r[] = ['nombre' => $nombre, 'amortiza' => $amortiza, 'desde' => $ini, 'dias' => $dias,
+                'total_cent' => $total, 'dia_cent' => (int) round($total / $dias)];
+    };
+    foreach (categorias_sacos() as $c) {
+        $l = sacos_linea((int) $c['id'], (int) $c['saco_dias']);
+        if ($l) $poner($c['nombre'], false, max($desde, $l[0]['apertura']), $hasta, coste_sacos($l, $desde, $hasta));
+    }
+    $porCategoria = [];
+    foreach (amortizables() as $g) $porCategoria[(int) $g['categoria_id']][] = $g;
+    foreach ($porCategoria as $l) {
+        $poner($l[0]['categoria'], true, max($desde, $l[0]['fecha']), min($hasta, max(array_column($l, 'ultimo'))), amortizacion($l, $desde, $hasta));
+    }
+    return $r;
+}
+
 /** Sacos de cada categoría que se reparte: una sacos_linea() por categoría. */
 function sacos_lineas(): array
 {

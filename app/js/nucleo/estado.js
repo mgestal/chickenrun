@@ -27,6 +27,7 @@ export const estado = {
   acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización
   costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
   superSinAmort: localStorage.getItem('ponedero-super-sin-amort') === '1',   // Informes → Frente al supermercado: sin la amortización
+  gastoConAmort: localStorage.getItem('ponedero-gasto-con-amort') === '1',   // Gastos → Gasto diario: con las amortizaciones
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas

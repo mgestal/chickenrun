@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v172 - 2026-12-27
+
+### Añadido
+
+- Gastos: tarjeta «Gasto diario» con lo que cuestan al día el pienso y el saneamiento, en total y por gallina. Un interruptor suma las amortizaciones.
+
+### Cambiado
+
+- La tarjeta «Gastos por categoría» pasa de Informes a Gastos.
+
 ## v171 - 2026-12-27
 
 ### Añadido

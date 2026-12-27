@@ -440,10 +440,51 @@ test('F12-S4 Un administrador que ha entrado como otra persona', function () {
     igual('Leonardo', nombre_leo());
 });
 
+// ---------------------------------------------------------------- F13 Gasto diario
+
+/** Gasto diario de los últimos 10 días: [categoría => [céntimos al día, días]]. */
+function gasto_diario_10(): array
+{
+    return array_column(array_map(fn($c) => [$c['nombre'], [$c['dia_cent'], $c['dias']]], resumen_gastos()['diario']), 1, 0);
+}
+function resumen_gastos(): array { return bien(200, 'GET', 'informes.php?tipo=gastos&desde=' . D(-9) . '&hasta=' . HOY); }
+function pienso_1_euro(string $fecha): void
+{
+    $GLOBALS['P']->exec("UPDATE categorias SET saco_dias = 30 WHERE nombre = 'Pienso'");
+    gasto($GLOBALS['P'], $fecha, 'Pienso', 3000, ['apertura' => $fecha]);
+}
+test('F13-S1 Pienso y saneamiento de todo el periodo', function () {
+    pienso_1_euro(D(-9));
+    $GLOBALS['P']->exec("UPDATE categorias SET saco_dias = 60 WHERE nombre = 'Saneamiento'");
+    gasto($GLOBALS['P'], D(-9), 'Saneamiento', 600, ['apertura' => D(-9)]);
+    gasto($GLOBALS['P'], HOY, 'Medicamentos', 500);   // no se reparte: no sale
+    igual(['Pienso' => [100, 10], 'Saneamiento' => [10, 10]], gasto_diario_10());
+});
+test('F13-S2 Los días anteriores al primer saco no cuentan', function () {
+    pienso_1_euro(D(-4));
+    igual(['Pienso' => [100, 5]], gasto_diario_10());
+});
+test('F13-S3 Un saco sin abrir no cuesta nada todavía', function () {
+    gasto($GLOBALS['P'], D(-9), 'Pienso', 3000);
+    igual([], gasto_diario_10());
+});
+test('F13-S4 Gasto por gallina', function () {
+    pienso_1_euro(D(-9));
+    igual(null, resumen_gastos()['gallinas_media']);
+    alta($GLOBALS['P'], 'gallinas', ['fecha' => D(-9), 'cantidad' => 10, 'motivo' => 'compra']);
+    $r = resumen_gastos();
+    igual(10.0, (float) ($r['diario'][0]['dia_cent'] / $r['gallinas_media']));
+});
+test('F13-S5 Incluir amortizaciones', function () {
+    pienso_1_euro(D(-9)); comedero($GLOBALS['P'], D(-9));
+    $d = resumen_gastos()['diario'];
+    igual([200, 100], [array_sum(array_column($d, 'dia_cent')), array_sum(array_column(array_filter($d, fn($c) => !$c['amortiza']), 'dia_cent'))]);
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {
-    foreach (['ventas.php', 'gastos.php', 'pedidos.php', 'informes.php?tipo=balance', 'informes.php?tipo=acumulado'] as $r) {
+    foreach (['ventas.php', 'gastos.php', 'pedidos.php', 'informes.php?tipo=balance', 'informes.php?tipo=gastos', 'informes.php?tipo=acumulado'] as $r) {
         bien(403, 'GET', $r, null, 'Leo');
         bien(401, 'GET', $r, null, 'nadie');
     }

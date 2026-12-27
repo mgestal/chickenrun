@@ -1166,3 +1166,7 @@ line.d-recta.dudosa { stroke-dasharray: 6 5; }
 .g-leyenda i.d-punto { width: .6rem; height: .6rem; border-radius: 50%; background: var(--primario); opacity: .7; }
 .g-leyenda i.d-recta { width: 1.3rem; height: 0; border-top: 3px solid var(--tinta); border-radius: 0; vertical-align: 3px; }
 .g-leyenda i.d-recta.dudosa { border-top-style: dashed; }
+
+/* Gastos: gasto diario */
+.gd-total { margin: .5rem 0 0; font-size: 1.1rem; }
+.gd-total b { font-size: 2rem; line-height: 1.1; }

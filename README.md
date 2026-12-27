@@ -89,7 +89,8 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - **Encargos**: se apunta quién quiere huevos y cuántos; la app avisa al entrar y en Inicio cuando ya hay stock para entregarlos, y al entregarlos se registra la venta. Con el ritmo de puestas de las dos últimas semanas prevé cuándo habrá huevos para cada encargo (solo él y contando los anteriores, y también descontando el autoconsumo), también al crearlo.
 
 ### 🧾 Gastos y sacos
-- Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables).
+- Gastos por categoría (pienso, saneamiento, medicamentos, otros… configurables), con el total de cada una en el periodo.
+- **Gasto diario**: lo que cuestan al día el pienso y el saneamiento del periodo, según se consumen, en total y por gallina. Un interruptor suma la amortización del inmovilizado.
 - **Almacén**: el pienso y la paja no se gastan el día que se compran. La pantalla Almacén lleva el saco abierto de cada categoría, cuántos días lleva, cuánto cuesta por docena y cuándo se acabará según el ritmo de los anteriores. Abrir uno nuevo da por terminado el anterior.
 - **Aviso de pienso**: cuando lo que queda, con los sacos sin abrir, da para 7 días o menos, Inicio avisa a los administradores de que toca comprar.
 - **Inmovilizado** (comederos, gallinero, cierre…): cada compra lleva sus años de vida útil y se amortiza por días, a partes iguales. En Almacén → Inmovilizado se ve cada elemento con lo ya amortizado y lo que queda. Si algo se retira antes de tiempo, se marca la fecha de baja y lo que quedaba cuenta ese día.
@@ -114,7 +115,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - **Autoconsumo**: cada salida para casa del periodo (paginadas), con su fecha, huevos, observaciones y la frescura de sus huevos (edad media y rango), un total con las veces, las docenas y la frescura media, y debajo el huevo más viejo del periodo.
 - **Acumulado del año**: ingresos frente a coste sumados día a día, con flechas para cambiar de año; indica desde cuándo los ingresos cubren el coste o cuánto falta, y cuándo se alcanzaría el punto de equilibrio al ritmo actual. La línea «Si se vendiera todo» da el equilibrio ideal: todos los huevos del año al precio medio de lo vendido. El interruptor «Sin amortización» quita del coste el inmovilizado.
 - **Exportar**: todos los movimientos del periodo en CSV (para una hoja de cálculo) e **imprimir o guardar en PDF** los informes.
-- Gastos por categoría. El **autoconsumo** va en su propia tabla, con una fila por salida.
+- El **autoconsumo** va en su propia tabla, con una fila por salida.
 
 ### 🏆 Juego familiar
 Todo está en la pestaña **Juegos**, con tres apartados: Apuestas, Arcade y Ranking. En Inicio solo sale un aviso si te falta alguna apuesta.

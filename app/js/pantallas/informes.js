@@ -270,9 +270,8 @@ export async function vistaInformes(el) {
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
   const ant = periodoAnterior(f.desde, f.hasta);
   const balDe = (p) => api(`informes.php?tipo=balance&desde=${p.desde}&hasta=${p.hasta}`).catch(() => null);
-  const [comp, gas, bal, balAnt, balCompleto, acum] = await Promise.all([
+  const [comp, bal, balAnt, balCompleto, acum] = await Promise.all([
     api(`informes.php?tipo=compradores&${q}`),
-    api(`informes.php?tipo=gastos&${q}`),
     api(`informes.php?tipo=balance&${q}`),
     ant ? balDe(ant) : null,
     ant?.tramo ? balDe(ant.completo) : null,
@@ -311,7 +310,6 @@ export async function vistaInformes(el) {
     return `<small class="var ${claseVar(d, bueno)}" title="${esc(`${antTxt}: ${euros(prev)}`)}">${flecha(d)} ${euros(Math.abs(d))}</small>`;
   };
   const conVar = (valor, v) => (v ? `<span class="con-var">${valor}${v}</span>` : valor);
-  const maxCat = Math.max(1, ...gas.categorias.map((c) => c.total_cent));
   // Coste por docena sin la amortización del inmovilizado (interruptor): fuera del coste según consumo.
   const hayAmort = !!(bal.amortizacion_cent || B?.amortizacion_cent);
   const sinAmort = estado.costeSinAmort && hayAmort;
@@ -548,18 +546,6 @@ ${htmlSuper(bal)}
       <h2>🍳 Autoconsumo</h2>
       ${comp.autoconsumo.veces ? htmlAutoconsumoInforme(comp.autoconsumo) : ''}${comp.autoconsumo.veces ? `
       <p class="pequeno suave">${huevosTxt(comp.autoconsumo.huevos)} para casa en el periodo${costeConsumido === null ? '' : costeConsumido > 0 ? ` · cada docena propia os sale a ${euros(costeConsumido)} (costes autoconsumo)` : ' · lo vendido cubre los gastos'}.</p>` : '<p class="vacio">Sin autoconsumo en este periodo.</p>'}
-    </section>
-
-    <section class="tarjeta bloque">
-      <h2>Gastos por categoría</h2>
-      ${gas.categorias.length ? `<div class="tabla-scroll"><table>
-        <thead><tr><th>Categoría</th><th>Nº</th><th>Importe</th></tr></thead>
-        <tbody>${gas.categorias.map((c) => `<tr>
-          <td>${esc(c.categoria)}<div class="barra gasto" style="width:${Math.round(c.total_cent / maxCat * 100)}%"></div></td>
-          <td>${c.n}</td><td>${euros(c.total_cent)}</td></tr>`).join('')}
-        </tbody>
-        <tfoot><tr><td>Total</td><td></td><td class="negativo">${euros(gas.total_cent)}</td></tr></tfoot>
-      </table></div>` : '<p class="vacio">Sin gastos en este periodo.</p>'}
     </section>`;
 }
 

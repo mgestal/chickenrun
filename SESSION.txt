@@ -7,14 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Comprobar en el hosting que la lluvia sale en Puestas y en el calendario (propietario).
+- Subir la v172 al hosting (propietario).
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
-- v171: lluvia en el calendario y en «Puestas, temperatura y luz», y fórmula de la recta en las gráficas de puntos. Esquema 18. Probada con tests y en Chromium a 400 y 1100 px con datos ficticios. Subida al hosting por el propietario (27 dic 2026); la estación ya envía la lluvia, también la de los días desde el 9 de noviembre.
+- v172: tarjeta «Gasto diario» en Gastos, con amortizaciones opcionales, y «Gastos por categoría» pasa de Informes a Gastos. Probada con tests y en Chromium a 400 y 1100 px con datos ficticios.
+- v171: lluvia en el calendario y en «Puestas, temperatura y luz», y fórmula de la recta en las gráficas de puntos. Esquema 18. Probada con tests y en Chromium a 400 y 1100 px con datos ficticios. Subida al hosting por el propietario (27 dic 2026); la estación ya envía la lluvia, también la de los días desde el 9 de noviembre, y el propietario ha comprobado que sale.
 - v170: cada persona cambia su nombre en Perfil. En main y subida al hosting por el propietario (27 dic 2026).
-- v169 (con las v162 a v168): temperatura media de todo el día. Subida al hosting por el propietario (27 dic 2026); la estación ya envía la media.
 
 BLOCK
 -----
