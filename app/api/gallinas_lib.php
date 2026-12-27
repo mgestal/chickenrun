@@ -44,6 +44,19 @@ function gallinas_en(?string $fecha = null): int
     return (int) $st->fetchColumn();
 }
 
+/** Gallos, los que siguen primero y por fecha de llegada: [{id, nombre, llegada, descripcion, baja, motivo_baja, motivo_txt}] (baja null = sigue). */
+function gallos(): array
+{
+    return array_map(fn($g) => ['id' => (int) $g['id'], 'motivo_txt' => $g['baja'] ? MOTIVOS_BAJA[$g['motivo_baja']] ?? 'Otra' : null] + $g,
+        db()->query('SELECT id, nombre, llegada, descripcion, baja, motivo_baja FROM gallos ORDER BY baja IS NOT NULL, llegada, id')->fetchAll());
+}
+
+/** Gallos de la lista $gallos al final del día $fecha (el día de la baja ya no cuenta, como en las gallinas). */
+function gallos_en(array $gallos, string $fecha): int
+{
+    return count(array_filter($gallos, fn($g) => $g['llegada'] <= $fecha && ($g['baja'] === null || $g['baja'] > $fecha)));
+}
+
 /**
  * Lotes con gallinas hoy, del más antiguo al más reciente: [{desde, compra (bool), llegaron, quedan, motivo_txt, descripcion}]. Cada alta es un lote.
  * desde: el día de su compra en Gastos (categoría Gallinas) o, si no hay, el del alta. El gasto puede no estar enlazado con el alta (el censo

@@ -207,6 +207,26 @@ async function ana() {
     contiene(x, 'Compra del', '1 año y 1 mes', '57 semanas', '8 semanas');
     igual(2, await p.n('.edad-gallinas tbody tr'));
   });
+  await t('F19-S6 Del formulario a las tarjetas', async () => {
+    await p.ir('puestas');
+    await p.pulsa('[data-accion="nuevo-gallo"]');
+    await p.espera(`document.querySelector('dialog[open] [name="nombre"]')`);
+    await p.ev(`document.querySelector('dialog[open] [name="nombre"]').value = 'Bruno'`);
+    await p.repinta(() => p.pulsa('dialog[open] [type="submit"]'));
+    contiene(await p.texto('.gallos'), 'Bruno', 'Desde hoy');
+    await p.sana('gallo');
+    await p.ir('gallinas');
+    contiene(await p.texto('.edad-gallinas'), 'Bruno', 'gallo');
+    await p.sana('gallo-edad');
+    await p.ir('puestas');
+    await p.pulsa('[data-accion="editar-gallo"]');
+    await p.espera(`document.querySelector('dialog[open] [name="motivo_baja"]')`);
+    igual(true, await p.ev(`document.querySelector('dialog[open] [data-baja]').hidden`));
+    await p.sana('gallo-dialogo');
+    await p.ev('window.confirm = () => true');
+    await p.repinta(() => p.pulsa('dialog[open] [data-d="borrar"]'));
+    igual(false, (await p.texto('.gallinas')).includes('Bruno'));
+  });
   await t('F16-S5 Imprimir los informes', async () => {
     await p.ir('huevos');
     await p.pulsa('[data-accion="imprimir"]');

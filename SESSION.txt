@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir de la v176 a la v188 al hosting (propietario).
+- Subir de la v176 a la v189 al hosting (propietario).
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v189: gallos aparte en el censo (esquema 21): fuera de la puesta, dentro del pienso por ave. Probada con tests en Chromium.
 - v188: edad de las gallinas por lotes en Informes → Gallinas. Probada con tests en Chromium.
 - v187: en Gastos, Almacén va primero y tiene el gasto diario; la otra pestaña se llama Compras. Probada con tests en Chromium.
-- v186: ficha del comprador más ancha, temperatura y luz otra vez en Puestas para todos, con la temperatura media en la gráfica, y pestaña Autoconsumo en Informes. Probada con tests, también a 1100 px.
 
 BLOCK
 -----

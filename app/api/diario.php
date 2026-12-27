@@ -26,7 +26,7 @@ switch (metodo()) {
         $desde = fecha_opcional('desde') ?? date('Y-m-01');
         $hasta = fecha_opcional('hasta') ?? date('Y-m-t');
         if ($desde > $hasta) error_json("'desde' es posterior a 'hasta'");
-        $primera = db()->query("SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM diario UNION ALL SELECT MIN(fecha) FROM gallinas
+        $primera = db()->query("SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM diario UNION ALL SELECT MIN(fecha) FROM gallinas UNION ALL SELECT MIN(llegada) FROM gallos
                                 UNION ALL SELECT MIN(apertura) FROM gastos WHERE categoria_id IN (SELECT id FROM categorias WHERE sacos = 1)
                                 UNION ALL SELECT MIN(fecha) FROM tareas_hechas WHERE tarea = 'limpieza'
                                 UNION ALL SELECT MIN(fecha) FROM ventas WHERE comprador_id IN (SELECT id FROM compradores WHERE descarte = 1))")

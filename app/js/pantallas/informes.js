@@ -565,7 +565,7 @@ export async function vistaInformes(el, todo = false) {
     </section>` : ''}
 
     ${ver('gallinas') ? `${parte('gallinas')}
-    ${htmlEdadGallinas(gal.lotes)}
+    ${htmlEdadGallinas(gal)}
     ${htmlConversion(bal.conversion, B?.conversion, varCard)}` : ''}`;
 }
 
@@ -583,6 +583,7 @@ function htmlConversion(cv, ant, varCard) {
   if (!cv.dias) {
     return `<section class="tarjeta bloque conversion">${titulo}${sinKg || '<p class="pequeno suave">Para calcularlo, apunta los kg de cada saco de pienso en <a href="#compras">Gastos → Compras</a>.</p>'}</section>`;
   }
+  const ave = cv.gallo_dias ? 'ave' : 'gallina';
   const [i0, i1] = CONVERSION_REF.intensiva, [c0, c1] = CONVERSION_REF.casera;
   const v = cv.kg_docena;
   const juicio = v === null ? '' : v <= i1 ? '🟢 Como una línea comercial intensiva.' : v < c0 ? '🟢 Mejor que lo habitual en un gallinero casero.'
@@ -595,15 +596,15 @@ function htmlConversion(cv, ant, varCard) {
           <div class="val">${v === null ? '—' : kgTxt(v)}</div>
           <div class="det">${kgTxt(cv.kg, 1)} ÷ ${dec(cv.huevos / 12)} doc. recogidas</div>
           ${v === null ? '' : varCard(v, ant?.kg_docena ?? null, (x) => kgTxt(x))}</div>
-        <div class="tarjeta cifra"><div class="etq">Por gallina y día</div>
+        <div class="tarjeta cifra"><div class="etq">Por ${ave} y día</div>
           <div class="val">${cv.g_gallina_dia === null ? '—' : `${Math.round(cv.g_gallina_dia)} g`}</div>
-          <div class="det">${cv.gallina_dias ? `${kgTxt(cv.kg, 1)} ÷ ${fmtNum(cv.gallina_dias)} gallina-días` : 'Sin gallinas en el censo'}</div></div>
+          <div class="det">${cv.gallina_dias ? `${kgTxt(cv.kg, 1)} ÷ ${fmtNum(cv.gallina_dias + cv.gallo_dias)} ${ave}-días` : 'Sin gallinas en el censo'}</div></div>
       </div>
       ${juicio ? `<p class="pequeno"><b>${juicio}</b></p>` : ''}
       ${sinKg}
       <ul class="explica-fija pequeno suave">
         <li><b>Por docena de huevos:</b> los kilos de pienso consumidos ÷ las docenas recogidas. En líneas comerciales intensivas suele situarse entre ${dec(i0)} y ${dec(i1)} kg por docena; en gallinas camperas, razas autóctonas o lotes caseros de autoconsumo sube habitualmente a ${dec(c0)}-${dec(c1)} kg por docena.</li>
-        <li><b>Por gallina y día:</b> los gramos de pienso ÷ los días de cada gallina del censo. Una gallina ponedora suele comer de 110 a 130 g de pienso al día; con restos de cocina o pasto, menos.</li>
+        <li><b>Por ${ave} y día:</b> los gramos de pienso ÷ los días de cada gallina del censo${cv.gallo_dias ? ' y de cada gallo, que también come' : ''}. Una gallina ponedora suele comer de 110 a 130 g de pienso al día; con restos de cocina o pasto, menos.</li>
         <li>El peso de cada saco se reparte por igual entre los días que dura, como su precio (ver <a href="#almacen">Almacén</a>). Cuenta la categoría Pienso${parcial}.</li>
       </ul>
     </section>`;

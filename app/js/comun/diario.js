@@ -5,6 +5,7 @@ import { refrescar } from '../nucleo/router.js';
 import { aviso, esc, hoy } from '../nucleo/util.js';
 import { extrasDia } from './dia.js';
 import { dialogoGallinas } from './gallinas.js';
+import { dialogoGallo } from './gallos.js';
 import { dialogoGasto } from './gastos.js';
 import { abrirResumen } from './resumen.js';
 import { dialogoVenta } from './salidas.js';
@@ -15,6 +16,7 @@ export function abrirEntradaDiario(e) {
   if (!e) return null;
   if (e.tipo === 'nota') return dialogoNota(e);
   if (e.tipo === 'gallinas') return dialogoGallinas(e.mov);
+  if (e.tipo === 'gallo') return dialogoGallo(e.gallo);
   if (e.tipo === 'descarte') return dialogoVenta(e.venta);
   if (e.tipo === 'limpieza') return dialogoLimpieza(e.limpieza);
   if (e.tipo === 'mes') return abrirResumen(e.mes);

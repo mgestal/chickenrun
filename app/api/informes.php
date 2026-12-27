@@ -523,6 +523,11 @@ switch ($_GET['tipo'] ?? '') {
             $n = (int) $r['cantidad'];
             $filas[] = [$r['fecha'], $n > 0 ? 'Alta de gallinas' : 'Baja de gallinas', $r['motivo'], $n, '', '', $r['descripcion'], $r['autor']];
         }
+        foreach (['llegada' => 'Llegada de un gallo', 'baja' => 'Baja de un gallo'] as $col => $tipo) {
+            foreach ($q("SELECT t.$col AS fecha, t.nombre, t.descripcion, u.nombre AS autor FROM gallos t $autor WHERE t.$col BETWEEN ? AND ? ORDER BY t.$col, t.id") as $r) {
+                $filas[] = [$r['fecha'], $tipo, $r['nombre'], $col === 'baja' ? -1 : 1, '', '', $r['descripcion'], $r['autor']];
+            }
+        }
         foreach ($q("SELECT t.fecha, t.texto, u.nombre AS autor FROM diario t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.fecha, t.id") as $r) {
             $filas[] = [$r['fecha'], 'Nota del diario', '', '', '', '', $r['texto'], $r['autor']];
         }

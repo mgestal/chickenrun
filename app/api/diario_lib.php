@@ -1,7 +1,7 @@
 <?php
 // Diario del gallinero: las notas que se apuntan a mano (tabla diario) más las entradas automáticas, que se
 // calculan al leer a partir de sus datos (así siempre cuadran si se corrigen):
-//   - altas y bajas de gallinas (tabla gallinas);
+//   - altas y bajas de gallinas (tabla gallinas), y llegada y baja de los gallos (tabla gallos);
 //   - apertura de sacos de las categorías que se reparten (gastos.apertura): pienso, saneamiento…
 //   - descartes de huevos (ventas al comprador interno de descartes);
 //   - limpiezas del gallinero (tareas_hechas; las demás tareas son solo recordatorios);
@@ -63,7 +63,7 @@ function diario_cierres(string $desde, string $hasta): array
     return $out;
 }
 
-/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | saco | descarte | limpieza | mes. */
+/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | gallo (con baja: bool) | saco | descarte | limpieza | mes. */
 function diario_entradas(string $desde, string $hasta): array
 {
     $out = [];
@@ -75,6 +75,13 @@ function diario_entradas(string $desde, string $hasta): array
     }
     foreach (movimientos_gallinas($desde, $hasta) as $m) {
         $out[] = ['tipo' => 'gallinas', 'orden' => 0, 'clave' => (int) $m['id'], 'fecha' => $m['fecha'], 'mov' => $m];
+    }
+    foreach (gallos() as $g) {
+        foreach (['llegada', 'baja'] as $que) {
+            if ($g[$que] !== null && $g[$que] >= $desde && $g[$que] <= $hasta) {
+                $out[] = ['tipo' => 'gallo', 'orden' => 0, 'clave' => $g['id'], 'fecha' => $g[$que], 'baja' => $que === 'baja', 'gallo' => $g];
+            }
+        }
     }
     $st = db()->prepare('SELECT g.*, c.nombre AS categoria, c.sacos FROM gastos g JOIN categorias c ON c.id = g.categoria_id
                          WHERE c.sacos = 1 AND g.apertura BETWEEN ? AND ?');
@@ -125,6 +132,11 @@ function hitos_puesta(string $desde, string $hasta): array
         $n = abs($m['cantidad']);
         $out[] = ['fecha' => $m['fecha'], 'tipo' => 'gallinas',
                   'texto' => ($m['cantidad'] > 0 ? '+' : '−') . $n . ($n === 1 ? ' gallina' : ' gallinas') . ' (' . $m['motivo_txt'] . ')'];
+    }
+    foreach (gallos() as $g) {
+        foreach (['llegada' => '+1 gallo', 'baja' => '−1 gallo'] as $que => $txt) {
+            if ($g[$que] !== null && $g[$que] >= $desde && $g[$que] <= $hasta) $out[] = ['fecha' => $g[$que], 'tipo' => 'gallinas', 'texto' => $txt];
+        }
     }
     usort($out, fn($a, $b) => strcmp($a['fecha'], $b['fecha']));
     return $out;

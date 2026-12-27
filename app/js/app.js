@@ -14,6 +14,7 @@ import { abrirEntradaDiario, dialogoNota } from './comun/diario.js';
 import { abrirTodosPedidos, avisarEncargos, dialogoPedido } from './comun/encargos.js';
 import { abrirEnlaceHuevera } from './comun/enlace.js';
 import { dialogoGallinas } from './comun/gallinas.js';
+import { dialogoGallo } from './comun/gallos.js';
 import { dialogoGasto } from './comun/gastos.js';
 import { dialogoEntrada } from './comun/recibidos.js';
 import { dialogoPuesta } from './comun/recogidas.js';
@@ -140,6 +141,8 @@ async function accion(btn) {
       case 'gallinas-alta': return await dialogoGallinas(null, 'alta');
       case 'gallinas-baja': return await dialogoGallinas(null, 'baja');
       case 'editar-gallinas': return await dialogoGallinas(estado.cache.gallinas.get(id));
+      case 'nuevo-gallo': return await dialogoGallo();
+      case 'editar-gallo': return await dialogoGallo(estado.cache.gallos.get(id));
       case 'nuevo-usuario': return dialogoUsuario();
       case 'editar-usuario': return dialogoUsuario(estado.cache.usuarios?.get(id));
       case 'ajustes-ventana': estado.ajustesVentana = btn.dataset.ventana; return refrescar();

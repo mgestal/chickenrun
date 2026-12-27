@@ -709,6 +709,60 @@ test('F18-S3 Dos lotes y una baja', function () {
     igual([[D(-52), true, 3, 3]], lotes());
 });
 
+// ---------------------------------------------------------------- F19 Gallos
+
+function bruno(array $mas = []): array { return bien(201, 'POST', 'gallos.php', $mas + ['nombre' => 'Bruno', 'llegada' => D(-9)]); }
+function pienso_por_ave(): array
+{
+    $c = bien(200, 'GET', 'informes.php?tipo=balance&desde=' . D(-9) . '&hasta=' . HOY)['conversion'];
+    return [$c['gallina_dias'], $c['gallo_dias'], (float) $c['g_gallina_dia']];
+}
+function saco_10_kg(): void
+{
+    $GLOBALS['P']->exec("UPDATE categorias SET saco_dias = 10 WHERE nombre = 'Pienso'");
+    gasto($GLOBALS['P'], D(-9), 'Pienso', 1000, ['apertura' => D(-9), 'kg' => 10]);
+}
+test('F19-S1 Apuntar un gallo', function () {
+    censo(-20, 8, 'compra');
+    puestas($GLOBALS['P'], D(-5), 6);
+    $url = 'gallinas.php?desde=' . D(-9) . '&hasta=' . HOY;
+    $antes = bien(200, 'GET', $url);
+    bruno(['llegada' => D(-10)]);
+    $r = bien(200, 'GET', $url);
+    igual([8, $antes['tasa'], $antes['dias']], [$r['hoy'], $r['tasa'], $r['dias']]);
+    igual([['Bruno', D(-10), null]], array_map(fn($g) => [$g['nombre'], $g['llegada'], $g['baja']], $r['gallos']));
+    igual(['Bruno'], array_column(bien(200, 'GET', 'gallinas.php?lotes=1')['gallos'], 'nombre'));
+});
+test('F19-S2 Gramos de pienso por ave', function () {
+    censo(-20, 9, 'compra');
+    saco_10_kg();
+    igual([90, 0, 111.1], pienso_por_ave());
+    bruno();
+    igual([90, 10, 100.0], pienso_por_ave());
+});
+test('F19-S3 Un gallo que ya no está', function () {
+    censo(-20, 9, 'compra');
+    saco_10_kg();
+    $id = bruno()['id'];
+    bien(200, 'PUT', 'gallos.php', ['id' => $id, 'nombre' => 'Bruno', 'llegada' => D(-9), 'baja' => D(-4), 'motivo_baja' => 'regalo']);
+    igual([90, 5, 105.3], pienso_por_ave());
+    $e = array_filter(bien(200, 'GET', 'diario.php?desde=' . D(-9) . '&hasta=' . HOY)['entradas'], fn($e) => $e['tipo'] === 'gallo');
+    igual([[D(-9), false], [D(-4), true]], array_values(array_map(fn($e) => [$e['fecha'], $e['baja']], $e)));
+    igual([], bien(200, 'GET', 'gallinas.php?lotes=1')['gallos']);
+});
+test('F19-S4 Fechas imposibles', function () {
+    bien(400, 'POST', 'gallos.php', ['nombre' => 'Bruno', 'llegada' => D(1)]);
+    bien(400, 'POST', 'gallos.php', ['nombre' => 'Bruno', 'llegada' => D(-3), 'baja' => D(-4), 'motivo_baja' => 'muerte']);
+    igual([], bien(200, 'GET', 'gallos.php')['gallos']);
+});
+test('F19-S5 Un usuario que no es administrador', function () {
+    $id = bruno()['id'];
+    igual(['Bruno'], array_column(bien(200, 'GET', 'gallinas.php', null, 'Leo')['gallos'], 'nombre'));
+    bien(403, 'POST', 'gallos.php', ['nombre' => 'Otro', 'llegada' => HOY], 'Leo');
+    bien(403, 'PUT', 'gallos.php', ['id' => $id, 'nombre' => 'Otro', 'llegada' => HOY], 'Leo');
+    bien(403, 'DELETE', "gallos.php?id=$id", null, 'Leo');
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {
@@ -902,7 +956,7 @@ test('F09-S3 Un día sin huevos corta la racha', function () {
 
 ejecutar('API', function () {
     global $P, $VECINA;
-    foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'predicciones', 'predicciones_bot',
+    foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'gallos', 'predicciones', 'predicciones_bot',
               'predicciones_semana', 'arcade_partidas', 'oro_tiradas', 'tareas_hechas', 'revisiones', 'enlaces', 'diario'] as $t) $P->exec("DELETE FROM $t");
     $P->exec("UPDATE ajustes SET valor = '3' WHERE clave = 'adivina_exacto'");
     $P->exec("UPDATE ajustes SET valor = '5' WHERE clave = 'tarea_comida_dias'");

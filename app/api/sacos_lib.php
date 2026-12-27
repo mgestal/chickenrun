@@ -9,6 +9,7 @@
 // El resto de categorías cuentan el día de la compra. El balance de dinero siempre usa la fecha de compra;
 // el reparto solo cambia el coste por docena.
 declare(strict_types=1);
+require_once __DIR__ . '/gallinas_lib.php';   // gallos()
 
 const SQL_GASTO_DIRECTO = 'c.sacos = 0 AND c.amortiza = 0';   // cuenta entero el día de la compra (c: categorias)
 const SACOS_AVISO_DIAS = 7;   // con lo que queda para estos días o menos, toca comprar (prevision_sacos)
@@ -139,7 +140,7 @@ function coste_sacos(array $linea, string $desde, string $hasta): int
  * Índice de conversión del pienso en [desde, hasta] (desde el primer día del censo y sin pasar de hoy). Los kg de cada saco de la categoría
  * CATEGORIA_PIENSO se reparten por igual entre sus días, como su precio (sacos_linea). Solo cuentan los días cubiertos por
  * sacos con peso, y los huevos y las gallinas de esos mismos días, para que un saco sin kg no falsee la cifra.
- * → {kg, dias, dias_periodo, huevos, gallina_dias, kg_docena, g_gallina_dia, sin_kg (sacos del periodo sin peso)}
+ * → {kg, dias, dias_periodo, huevos, gallina_dias, gallo_dias, kg_docena, g_gallina_dia (por ave: los gallos también comen), sin_kg (sacos del periodo sin peso)}
  *   o null si no hay categoría de pienso que vaya en sacos, ni censo ni recogidas.
  */
 function conversion_pienso(string $desde, string $hasta): ?array
@@ -169,7 +170,7 @@ function conversion_pienso(string $desde, string $hasta): ?array
         }
     }
     $out = ['kg' => 0.0, 'dias' => count($kgDia), 'dias_periodo' => dias_entre($desde, $hasta) + 1, 'huevos' => 0,
-            'gallina_dias' => 0, 'kg_docena' => null, 'g_gallina_dia' => null, 'sin_kg' => $sinKg];
+            'gallina_dias' => 0, 'gallo_dias' => 0, 'kg_docena' => null, 'g_gallina_dia' => null, 'sin_kg' => $sinKg];
     if (!$kgDia) return $out;
     ksort($kgDia);
     $primero = array_key_first($kgDia);
@@ -183,16 +184,18 @@ function conversion_pienso(string $desde, string $hasta): ?array
     $st = db()->prepare('SELECT COALESCE(SUM(cantidad), 0) FROM gallinas WHERE fecha <= ?');
     $st->execute([$primero]);
     $n = (int) $st->fetchColumn();
+    $gallos = gallos();
     for ($d = $primero; $d <= $ultimo; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
         if ($d !== $primero) $n += $cambios[$d] ?? 0;
         if (!isset($kgDia[$d])) continue;
         $out['kg'] += $kgDia[$d];
         $out['huevos'] += $huevos[$d] ?? 0;
         $out['gallina_dias'] += max(0, $n);
+        $out['gallo_dias'] += gallos_en($gallos, $d);
     }
     $out['kg'] = round($out['kg'], 2);
     if ($out['huevos']) $out['kg_docena'] = round($out['kg'] / ($out['huevos'] / 12), 3);
-    if ($out['gallina_dias']) $out['g_gallina_dia'] = round($out['kg'] * 1000 / $out['gallina_dias'], 1);
+    if ($out['gallina_dias']) $out['g_gallina_dia'] = round($out['kg'] * 1000 / ($out['gallina_dias'] + $out['gallo_dias']), 1);
     return $out;
 }
 

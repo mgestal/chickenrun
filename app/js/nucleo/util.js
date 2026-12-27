@@ -73,3 +73,12 @@ export const cadaDias = (d) => (d === null || d === undefined ? '—' : `${d.toL
 export const kgTxt = (v, d = 2) => `${v.toLocaleString('es-ES', { maximumFractionDigits: d, minimumFractionDigits: d })} kg`;
 
 export const diasEntre = (a, b) => Math.round((deIso(b) - deIso(a)) / 864e5);
+
+/** Tiempo desde un día: «1 año y 3 meses», «8 meses» o, con menos de dos meses, en días. */
+export function edadTexto(desde) {
+  const a = deIso(desde), b = deIso(hoy());
+  const meses = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
+  if (meses < 2) return fmtDias(diasEntre(desde, hoy()));
+  const an = Math.floor(meses / 12), m = meses % 12;
+  return [an && `${an} ${an === 1 ? 'año' : 'años'}`, m && `${m} ${m === 1 ? 'mes' : 'meses'}`].filter(Boolean).join(' y ');
+}

@@ -34,6 +34,11 @@ export function textoDiario(e) {
     if (m.motivo === 'inicial' && m.cantidad > 0) return `🐔 Censo inicial: ${g}${m.descripcion ? ` · ${m.descripcion}` : ''}`;
     return `🐔 ${m.cantidad > 0 ? 'Alta' : 'Baja'} de ${g} (${m.motivo_txt.toLowerCase()})${desc}`;
   }
+  if (e.tipo === 'gallo') {
+    const g = e.gallo;
+    const quien = g.nombre ? `el gallo ${g.nombre}` : 'un gallo';
+    return e.baja ? `🐓 Ya no está ${quien} (${g.motivo_txt.toLowerCase()})` : `🐓 Llega ${quien}${g.descripcion ? `: ${g.descripcion}` : ''}`;
+  }
   if (e.tipo === 'descarte') {
     const v = e.venta;
     return `🗑️ Descartados ${huevosTxt(v.huevos)}${v.origen === 'recibidos' ? ' recibidos' : v.origen === 'mixto' && v.propios_fijos != null ? ` (${fmtNum(v.propios_fijos)} propios y ${fmtNum(v.huevos - v.propios_fijos)} recibidos)` : ''} (${e.motivo_txt.toLowerCase()})${v.nota ? `: ${v.nota}` : ''}`;

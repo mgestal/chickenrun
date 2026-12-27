@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v189 - 2026-12-27
+
+### Añadido
+
+- Puestas: gallos aparte de las gallinas, con su nombre, su llegada y su baja. No cuentan en la puesta, pero sí en el pienso por ave. Salen también en el diario y en Informes, Gallinas.
+
 ## v188 - 2026-12-27
 
 ### Añadido
