@@ -9,7 +9,7 @@
 declare(strict_types=1);
 
 // Escenarios que solo dependen del navegador: se comprueban a mano (ver «Verificar» en el Playbook).
-const SOLO_INTERFAZ = ['F02-S5', 'F11-S3', 'F11-S11', 'F13-S6', 'F13-S7'];
+const SOLO_INTERFAZ = ['F02-S5', 'F02-S17', 'F11-S3', 'F11-S11', 'F13-S6', 'F13-S7'];
 
 $app = realpath($argv[1] ?? dirname(__DIR__) . '/app') ?: exit("No existe la carpeta de la app\n");
 $raiz = sys_get_temp_dir() . '/ponedero-tests-' . bin2hex(random_bytes(6));

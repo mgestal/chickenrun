@@ -89,7 +89,15 @@ Feature: Coste de los huevos propios por docena
     Scenario: Sin ventas no hay precio medio
       Given las gallinas ponen 48 huevos y este año no hay ventas
       When el administrador abre «Acumulado del año»
-      Then la línea «Si se vendiera todo» no se muestra
+      Then el bloque «Si se vendieran todos los huevos» y su línea en la gráfica no se muestran
+
+    @F02-S17
+    Scenario: El equilibrio se explica en dos bloques
+      Given este año los ingresos no cubren el coste y hay ventas
+      When el administrador abre «Acumulado del año»
+      Then «Con las ventas reales» dice cuánto falta hasta hoy y cuándo se cubriría al ritmo de los últimos 30 días
+      And «Si se vendieran todos los huevos» dice lo mismo como si se hubieran vendido todos los huevos del año al precio medio
+      And si a ese ritmo entra menos de lo que se gasta, el bloque dice que no se alcanza
 
   Rule: El ahorro frente al supermercado debe ser lo que costaría comprar los huevos propios comidos en casa menos su coste, visto de dos maneras: lo que costó producirlos y lo que costó todo el gallinero menos las ventas
 

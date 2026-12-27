@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v173 - 2026-12-27
+
+### Cambiado
+
+- Informes, Acumulado del año: el punto de equilibrio se explica en dos bloques, «Con las ventas reales» y «Si se vendieran todos los huevos», cada uno con lo que falta hasta hoy y cuándo se cubriría.
+
 ## v172 - 2026-12-27
 
 ### Añadido

@@ -852,10 +852,10 @@ dialog.stock-graf:not([open]) { display: none; }
 /* Informes: acumulado del año */
 .nav-anio { display: flex; align-items: center; gap: .5rem; }
 .nav-anio .btn { min-width: 34px; justify-content: center; }
-.acum-cruce { margin: .4rem 0 .6rem; }
-.acum-prev-tit { margin: 0 0 .2rem; }
-.acum-prev { margin: 0 0 .6rem; padding-left: 1.2rem; list-style: none; }
-.acum-prev li { margin: .15rem 0; }
+.acum-equilibrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: .6rem; margin: .5rem 0 .8rem; }
+.acum-bloque { border: 1px solid var(--borde); border-radius: 10px; padding: .6rem .75rem; }
+.acum-bloque h3 { margin: 0 0 .3rem; font-size: .95rem; }
+.acum-bloque p { margin: .25rem 0 0; }
 .grafico.acumulado .g-linea { stroke: var(--c-venta); }
 .grafico.acumulado .g-mk { fill: var(--c-venta); }
 .grafico.acumulado .g-area { fill: var(--c-venta); opacity: .08; }
@@ -868,7 +868,6 @@ dialog.stock-graf:not([open]) { display: none; }
 .g-leyenda.acumulado .m3 { background: #A39A8E; }
 .g-leyenda.acumulado .m4 { height: 0; border-top: 3px dashed var(--c-venta); border-radius: 0; vertical-align: 3px; width: 1.2rem; }
 .g-leyenda.acumulado { flex-wrap: wrap; gap: .2rem .9rem; }
-.acum-ideal { margin: 0 0 .6rem; }
 /* Informes: exportar (a la derecha de los atajos de fechas; en el móvil, solo el icono) */
 .presets-fila { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
 .presets-fila .presets { flex: 1 1 auto; min-width: 0; }

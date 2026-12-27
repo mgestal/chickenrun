@@ -128,41 +128,43 @@ async function htmlAcumulado() {
       if (k < 7) return '';
       const ref = D[D.length - 1 - k] ?? [null, 0, 0, 0, 0];   // antes del 1 de enero, todo a cero
       const ritmoIng = (ult[col] - ref[col]) / k, ritmoCoste = (coste - ref[3]) / k;
-      const ritmo = `+${euros(Math.round(ritmoIng))}/día de ingresos y ${euros(Math.round(ritmoCoste))}/día de coste`;
+      const [entran, gastan] = col === 1 ? ['entran', 'se gastan'] : ['entrarían', 'se gastarían'];
       let r = 'no se alcanza';
       if (ritmoIng > ritmoCoste) {
         const f = sumarDias(hoy(), Math.ceil((coste - ult[col]) / (ritmoIng - ritmoCoste)));
         const saltos = +f.slice(0, 4) - anio, anios = Math.max(1, Math.round(diasEntre(hoy(), f) / 365.25));
         const cuando = saltos < 1 ? '' : saltos === 1 ? ' (ya el año que viene)' : ` (dentro de ${anios === 1 ? 'un año' : `unos ${anios} años`})`;
-        r = `hacia el <b>${esc(fmtFecha(f))}</b>${cuando}`;
+        r = `se cubriría hacia el <b>${esc(fmtFecha(f))}</b>${cuando}`;
       }
-      return `<li>${ritmoIng > ritmoCoste ? '📈' : '📉'} ${nombre}: ${r} <span class="suave">(${ritmo})</span></li>`;
+      return `<p>${ritmoIng > ritmoCoste ? '📈' : '📉'} ${nombre}, ${r}: ${entran} ${euros(Math.round(ritmoIng))} al día y ${gastan} ${euros(Math.round(ritmoCoste))}.</p>`;
     };
     const k30 = Math.min(RITMO_EQUILIBRIO, D.length - 1);
+    const ritmo30 = `Al ritmo de los últimos ${k30} días`;
     let previsiones = '';
     if (bal < 0 && enCurso) {
       const diaMesHoy = deIso(hoy()).getDate();
       const mes = deIso(hoy()).toLocaleDateString('es-ES', { month: 'long' });
-      const items = prevision(k30, `Con el ritmo de los últimos ${k30} días`)
+      previsiones = prevision(k30, ritmo30)
         // Del día 21 en adelante, el mes ya se parece a los últimos 30 días: solo esa medida.
-        + (diaMesHoy <= 20 ? prevision(diaMesHoy, `Con el ritmo de lo que va de ${mes} (${diaMesHoy} días)`) : '');
-      if (items) previsiones = `<p class="pequeno acum-prev-tit"><b>Punto de equilibrio previsto</b></p><ul class="pequeno acum-prev">${items}</ul>`;
+        + (diaMesHoy <= 20 ? prevision(diaMesHoy, `Al ritmo de lo que va de ${mes} (${diaMesHoy} días)`) : '');
     }
     const cruce = bal >= 0
       ? `✅ Los ingresos cubren el coste ${cubreDesde(1)}.`
-      : enCurso
-        ? `⏳ Hasta hoy, a los ingresos les faltan <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`
-        : `⏳ Al terminar el año, a los ingresos les faltaron <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`;
+      : `⏳ ${enCurso ? 'Hasta hoy faltan' : 'Al terminar el año faltaron'} <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`;
     // Punto de equilibrio ideal: el mismo cálculo si se vendieran todos los huevos del año al precio medio de lo vendido.
     let txtIdeal = '';
     if (hayIdeal) {
       const dif = ideal - ing;
-      const prev = ideal < coste && enCurso ? prevision(k30, `Vendiendo todo, con el ritmo de los últimos ${k30} días`, 4) : '';
-      txtIdeal = `<p class="pequeno acum-ideal">🥚 <b>Si se vendiera todo</b> (${solo ? 'los huevos propios' : a.dias.at(-1)[5] === a.dias.at(-1)[6] ? 'todos los huevos' : 'los huevos propios y los recibidos'} del año, a ${euros(a.precio_medio_cent[solo ? 'propios' : 'todos'])}/docena, el precio medio de lo vendido), los ingresos serían <b>${euros(ideal)}</b> y ${ideal >= coste
-        ? `cubrirían el coste ${cubreDesde(4)}.`
-        : `aun así faltarían <b class="negativo">${euros(coste - ideal)}</b> para cubrir el coste.`} ${dif > 0
-        ? `Son ${euros(dif)} más que lo ingresado: huevos consumidos en casa, regalados, descartados o en stock.`
-        : dif < 0 ? `Son ${euros(-dif)} menos que lo ingresado, porque también se vendieron huevos del año anterior.` : ''}</p>${prev ? `<ul class="pequeno acum-prev">${prev}</ul>` : ''}`;
+      txtIdeal = `<div class="acum-bloque">
+        <h3>🥚 Si se vendieran todos los huevos</h3>
+        <p>${ideal >= coste
+          ? `✅ Los ingresos cubrirían el coste ${cubreDesde(4)}.`
+          : `⏳ ${enCurso ? 'Hasta hoy faltarían' : 'Al terminar el año habrían faltado'} <b class="negativo">${euros(coste - ideal)}</b> para cubrir el coste.`}</p>
+        ${ideal < coste && enCurso ? prevision(k30, ritmo30, 4) : ''}
+        <p class="suave">Cuenta ${solo ? 'los huevos propios' : a.dias.at(-1)[5] === a.dias.at(-1)[6] ? 'todos los huevos' : 'los huevos propios y los recibidos'} del año, vendidos o no, a ${euros(a.precio_medio_cent[solo ? 'propios' : 'todos'])}/docena, el precio medio de lo vendido. En total, ${euros(ideal)}${dif > 0
+          ? `: ${euros(ing)} ya ingresados por los vendidos y ${euros(dif)} más por los que no se han vendido.`
+          : dif < 0 ? `, ${euros(-dif)} menos que lo ingresado, porque también se vendieron huevos del año anterior.` : '.'}</p>
+      </div>`;
     }
     const puntos = D.map(([f, i, g, c, x]) => {
       const d = deIso(f);
@@ -178,7 +180,10 @@ async function htmlAcumulado() {
         <span>${a.hay_sacos ? 'Coste según consumo' : 'Gastos'} <b class="negativo">${euros(coste)}</b></span>
         <span>Balance <b class="${clase(bal)}">${firmado(bal)}</b></span>
       </div>
-      <p class="pequeno acum-cruce">${cruce}</p>${previsiones}${txtIdeal}
+      <div class="acum-equilibrio pequeno">
+        <div class="acum-bloque"><h3>🧾 Con las ventas reales</h3><p>${cruce}</p>${previsiones}</div>
+        ${txtIdeal}
+      </div>
       ${htmlGrafico({
         titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
