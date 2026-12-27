@@ -33,17 +33,18 @@ function diasClima(dias, desde, hasta) {
 }
 
 const grados = (v) => `${v.toLocaleString('es-ES', { maximumFractionDigits: 1 })} °C`;
-const TEMPERATURA = { fmt: grados, fmtEje: (v) => `${v}°`, salto: 5, saltoTxt: '5 grados más' };
+const horaEje = (v) => { const m = Math.round(v * 60); return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };   // 9,25 → 9 h 15
+const TEMPERATURA = { fmt: grados, fmtEje: (v) => `${v}°`, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 grados más' };
 /**
  * Factores que se comparan con la puesta. La temperatura media es (máxima + mínima) ÷ 2, como en los partes meteorológicos.
  * El resto de los campos son para la gráfica de puntos (dispersion.js).
  */
 const CLIMA_FACTORES = [
-  { nombre: '☀️ Horas de luz', eje: 'Horas de luz', texto: 'las horas de luz', valor: (d) => d.luz, fmt: (v) => fmtLuz(v * 3600), fmtEje: (v) => `${v} h`, salto: 1, saltoTxt: 'hora más de luz' },
+  { nombre: '☀️ Horas de luz', eje: 'Horas de luz', texto: 'las horas de luz', valor: (d) => d.luz, fmt: (v) => fmtLuz(v * 3600), fmtEje: horaEje, pasos: [1 / 12, 1 / 6, 1 / 4, 1 / 2, 1, 2], salto: 1, saltoTxt: 'hora más de luz' },
   { nombre: '🌡️ Temp. máxima', eje: 'Temperatura máxima (°C)', texto: 'la temperatura máxima', valor: (d) => d.max, ...TEMPERATURA },
   { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: (d) => (d.max === null || d.min === null ? null : (d.max + d.min) / 2), ...TEMPERATURA },
   { nombre: '🌡️ Temp. mínima', eje: 'Temperatura mínima (°C)', texto: 'la temperatura mínima', valor: (d) => d.min, ...TEMPERATURA },
-  { nombre: '🥵 ITH máximo', eje: 'ITH máximo', texto: 'el ITH máximo', valor: (d) => d.ith, fmt: (v) => String(Math.round(v)), fmtEje: String, salto: 5, saltoTxt: '5 puntos más de ITH' },
+  { nombre: '🥵 ITH máximo', eje: 'ITH máximo', texto: 'el ITH máximo', valor: (d) => d.ith, fmt: (v) => String(Math.round(v)), fmtEje: String, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 puntos más de ITH' },
 ];
 const CLIMA_MIN_DIAS = 14;
 

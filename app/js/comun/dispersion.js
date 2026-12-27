@@ -8,7 +8,7 @@ const num = (v, d = 2) => v.toLocaleString('es-ES', { maximumFractionDigits: d }
 const num2 = (v) => v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace('-', '−');
 
 /**
- * factor: {nombre, eje, texto (con artículo, para la explicación), fmt(v), fmtEje(v), salto (cuánto cambia el factor en la frase de la recta), saltoTxt};
+ * factor: {nombre, eje, texto (con artículo, para la explicación), fmt(v), fmtEje(v), pasos (separaciones posibles entre las marcas del eje), salto (cuánto cambia el factor en la frase de la recta), saltoTxt};
  * puntos: [{fecha, x, tasa, huevos, gallinas}], los mismos días que la correlación c; claro: si c es concluyente.
  */
 export function abrirDispersion({ factor, puntos, c, claro, tramo }) {
@@ -39,12 +39,12 @@ export function abrirDispersion({ factor, puntos, c, claro, tramo }) {
 
 function dibujar(cont, { factor, puntos, recta, claro }) {
   const W = Math.max(240, cont.clientWidth || 320), H = 290;
-  const m = { l: 36, r: 12, t: 22, b: 40 };
+  const m = { l: 36, r: 16, t: 22, b: 40 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const xs = puntos.map((p) => p.x), xMin = Math.min(...xs), xMax = Math.max(...xs);
   const { paso: pY, tope } = escalaNice(Math.max(0.1, ...puntos.map((p) => p.tasa)), 5, 0.05);
-  const { paso: pX } = escalaNice(xMax - xMin, Math.max(3, Math.floor(pw / 60)), 1);
-  const x0 = Math.floor(xMin / pX) * pX, x1 = Math.max(x0 + pX, Math.ceil(xMax / pX) * pX);
+  const margen = (xMax - xMin) * 0.04, x0 = xMin - margen, x1 = xMax + margen;   // el eje se ajusta a los datos, sin redondear
+  const pX = factor.pasos.find((p) => (x1 - x0) / p <= pw / 46) ?? factor.pasos.at(-1);
   const x = (v) => m.l + ((v - x0) / (x1 - x0)) * pw;
   const y = (v) => m.t + ph - (v / tope) * ph;
 
@@ -55,7 +55,8 @@ function dibujar(cont, { factor, puntos, recta, claro }) {
     s += `<line class="${v === 0 ? 'g-base' : 'g-grid'}" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`
       + `<text class="g-eje" x="${m.l - 5}" y="${y(v) + 4}" text-anchor="end">${esc(num(v))}</text>`;
   }
-  for (let v = x0; v <= x1 + 1e-9; v += pX) {
+  for (let i = Math.ceil(x0 / pX); i * pX <= x1; i++) {
+    const v = i * pX;
     s += `<line class="g-grid" x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${y(0)}"/>`
       + `<text class="g-eje" x="${x(v)}" y="${H - m.b + 15}" text-anchor="middle">${esc(factor.fmtEje(v).replace('-', '−'))}</text>`;
   }

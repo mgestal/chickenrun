@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v168 - 2026-12-27
+
+### Arreglado
+
+- Puestas, temperatura y luz: el eje horizontal de la gráfica de puntos se ajusta a los datos, sin huecos vacíos a los lados.
+
 ## v167 - 2026-12-27
 
 ### Añadido
