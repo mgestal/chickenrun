@@ -1,0 +1,416 @@
+// Escenarios que dependen del navegador, en Chromium sin ventana y a 400 px. Lo lanza ejecutar.php. Uso: node --experimental-websocket tests/pantallas.mjs CARPETA CHROMIUM
+// CARPETA: copia temporal de app/ sin datos. Sin dependencias (protocolo de Chrome) y sin red: Open-Meteo está bloqueado.
+// Tres hilos en paralelo: las pantallas de Ana (administradora), sus Escenarios y Leo. Dentro de cada uno, los tests van seguidos y en orden.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import path from 'node:path';
+
+const [, , DIR, CHROMIUM] = process.argv;
+if (!DIR?.includes('/ponedero-tests-') || !CHROMIUM) { console.log('Usa: php tests/ejecutar.php'); process.exit(1); }
+const CAPTURAS = process.env.CAPTURAS;   // carpeta donde guardar una imagen de cada pantalla, para mirarlas
+const aqui = import.meta.dirname;
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const libre = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+const D = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+const datos = spawnSync('php', [path.join(aqui, 'pantallas_datos.php'), DIR], { encoding: 'utf8' });
+if (datos.status !== 0 || !datos.stdout.startsWith('{')) { console.log(`FALLA datos de las pantallas: ${datos.stdout}${datos.stderr}`); process.exit(1); }
+const ID = JSON.parse(datos.stdout);
+
+const [web, cdp] = [await libre(), await libre()];
+const BASE = `http://127.0.0.1:${web}/`;
+const hijos = [
+  spawn('php', ['-d', 'display_errors=0', '-d', 'log_errors=1', '-d', `error_log=${DIR}/errores`, '-S', `127.0.0.1:${web}`, '-t', DIR], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '3' }, detached: true }),
+  spawn(CHROMIUM, ['--headless=new', '--disable-gpu', '--password-store=basic', '--no-first-run', '--disable-extensions', '--disable-background-networking', `--remote-debugging-port=${cdp}`, `--user-data-dir=${DIR}/perfil`], { stdio: 'ignore', detached: true }),
+];
+const cerrar = async () => {
+  for (const h of hijos) { try { process.kill(-h.pid, 'SIGKILL'); } catch { /* ya había terminado */ } }   // con sus procesos hijos
+  await pausa(200);   // que suelten la carpeta antes de borrarla
+};
+let ok = 0, mal = 0;
+
+async function hasta(f, que, ms = 6000) {
+  for (const fin = Date.now() + ms; Date.now() < fin; await pausa(30)) { const v = await f(); if (v) return v; }
+  throw new Error(`no llega: ${que}`);
+}
+const conecta = async (url) => { try { const r = await fetch(url); return r.ok; } catch { return false; } };
+
+/** Una página con su propia sesión. */
+async function pagina(usuario) {
+  const info = await (await fetch(`http://127.0.0.1:${cdp}/json/version`)).json();
+  const nav = await enlazar(info.webSocketDebuggerUrl);
+  const { browserContextId } = await nav.c('Target.createBrowserContext');
+  const { targetId } = await nav.c('Target.createTarget', { url: 'about:blank', browserContextId });
+  const { c, oye } = await enlazar(`ws://127.0.0.1:${cdp}/devtools/page/${targetId}`);
+  const errores = [];
+  oye((m) => {
+    if (m.method === 'Runtime.exceptionThrown') errores.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/open-meteo/.test(m.params.entry.url ?? '')) errores.push(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
+  });
+  for (const d of ['Runtime', 'Log', 'Page', 'Network']) await c(`${d}.enable`);
+  await c('Network.setBypassServiceWorker', { bypass: true });
+  await c('Network.setBlockedURLs', { urls: ['*open-meteo.com*'] });
+  await c('Emulation.setDeviceMetricsOverride', { width: 400, height: 900, deviceScaleFactor: 1, mobile: true });
+  await c('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.confirm = (t) => { window.pregunta = t; return false; };
+    window.print = () => { const i = document.querySelector('.impresion'); window.impreso = { texto: i.textContent, imagenes: i.querySelectorAll('img').length, graficas: i.querySelectorAll('svg').length }; dispatchEvent(new Event('afterprint')); };` });
+  const ev = async (x) => {
+    const r = await c('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(`${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text} en ${x.slice(0, 90)}`);
+    return r.result.value;
+  };
+  const js = JSON.stringify;
+  const p = {
+    ev, errores,
+    espera: (x, que = x) => hasta(() => ev(`!!(${x})`), que),
+    hay: (sel) => ev(`!!document.querySelector(${js(sel)})`),
+    n: (sel) => ev(`document.querySelectorAll(${js(sel)}).length`),
+    texto: (sel) => ev(`document.querySelector(${js(sel)})?.innerText.replace(/\\s+/g, ' ').trim() ?? ''`),
+    textos: (sel) => ev(`[...document.querySelectorAll(${js(sel)})].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())`),
+    pulsa: async (sel) => { if (!await ev(`(() => { const b = document.querySelector(${js(sel)}); b?.click(); return !!b; })()`)) throw new Error(`no está ${sel}`); },
+    /** Pulsa algo que repinta la pantalla y espera a que lo haga. */
+    repinta: async (hacer) => {
+      await ev(`document.querySelectorAll('#vista > *').forEach((e) => e.setAttribute('data-viejo', ''))`);
+      await hacer();
+      await p.espera(`document.querySelector('#vista > :not(.cargando)') && !document.querySelector('#vista > [data-viejo], #vista > .cargando')`, 'la pantalla');
+      const error = await p.texto('#vista > .tarjeta > .error');
+      if (error) throw new Error(error);
+    },
+    ir: (hash) => p.repinta(() => ev(`location.hash === ${js(`#${hash}`)} ? void dispatchEvent(new Event('hashchange')) : void (location.hash = ${js(hash)})`)),
+    cierra: () => ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`),
+    /** Ni errores ni nada que se salga a lo ancho, en la página o en la ventana abierta. */
+    sana: async (que) => {
+      if (CAPTURAS) {
+        const alto = await ev(`document.querySelector('dialog[open]') ? 900 : Math.min(9000, document.documentElement.scrollHeight)`);
+        const { data } = await c('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: 400, height: alto, scale: 1 } });
+        writeFileSync(path.join(CAPTURAS, `${usuario ?? 'publica'}-${que.replace(/[^\p{L}\d]+/gu, '-')}.png`), Buffer.from(data, 'base64'));
+      }
+      igual([], errores.splice(0), `${que}: errores`);
+      const sobra = await ev(`[document.documentElement, ...document.querySelectorAll('dialog[open], dialog[open] .sg-cuerpo, dialog[open] .ventana-cuerpo')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => \`\${e.tagName}.\${e.className} \${e.scrollWidth} > \${e.clientWidth}\`)`);
+      igual([], sobra, `${que}: se sale a lo ancho`);
+    },
+    api: (metodo, ruta, cuerpo) => ev(`fetch('api/${ruta}', { method: '${metodo}', headers: { 'X-Ponedero': '1', 'Content-Type': 'application/json' }${cuerpo ? `, body: ${js(js(cuerpo))}` : ''} }).then((r) => r.json())`),
+    /** Carga la app desde cero en una pantalla. Entra por un acceso directo, que no abre los avisos de bienvenida. */
+    arranca: async (hash = 'inicio') => {
+      await p.abre('index.html#apuntar');
+      await p.espera(`window.ponederoListo && document.querySelector('dialog[open] form')`, 'la app');
+      await p.cierra();
+      await p.espera(`document.querySelector('#vista').dataset.vista === 'inicio'`, 'Inicio');
+      if (hash !== 'inicio') await p.ir(hash);
+    },
+    abre: async (url) => { await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: BASE + url }); },
+  };
+  if (usuario) {
+    await p.abre('manifest.webmanifest');
+    await p.espera(`location.href.startsWith('${BASE}') && document.readyState === 'complete'`);
+    contiene(JSON.stringify(await p.api('POST', 'auth.php?accion=login', { usuario, password: 'prueba' })), usuario);
+    await p.arranca();
+  }
+  return p;
+}
+/** Conexión con el navegador: c(método, parámetros) y oye(función) para sus avisos. */
+async function enlazar(url) {
+  const ws = new WebSocket(url);
+  await new Promise((r, f) => { ws.onopen = r; ws.onerror = () => f(new Error('Chromium no responde')); });
+  let id = 0;
+  const esperan = new Map(), oyen = [];
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (!m.id) { oyen.forEach((f) => f(m)); return; }
+    const [r, f] = esperan.get(m.id);
+    esperan.delete(m.id);
+    m.error ? f(new Error(m.error.message)) : r(m.result);
+  };
+  return { oye: (f) => oyen.push(f), c: (method, params = {}) => new Promise((r, f) => { esperan.set(++id, [r, f]); ws.send(JSON.stringify({ id, method, params })); }) };
+}
+
+function igual(esperado, real, que = '') {
+  const [a, b] = [JSON.stringify(esperado), JSON.stringify(real)];
+  if (a !== b) throw new Error(`${que ? `${que}: ` : ''}esperado ${a}, sale ${b}`);
+}
+const contiene = (texto, ...trozos) => { for (const t of trozos) if (!texto.includes(t)) throw new Error(`falta «${t}» en «${texto.slice(0, 400)}»`); };
+async function prueba(nombre, f, p) {
+  try { await f(); ok++; console.log(`ok    ${nombre}`); } catch (e) {
+    mal++;
+    console.log(`FALLA ${nombre}\n      ${e.message}`);
+    p?.errores.splice(0);
+  }
+  await p?.cierra().catch(() => {});
+}
+
+// ---------------------------------------------------------------- Ana, administradora
+
+const TITULOS = '#vista h2';
+async function anaPantallas() {
+  const p = await pagina('Ana');
+  const t = (nombre, f) => prueba(nombre, f, p);
+  const PANTALLAS = ['inicio', 'calendario', 'diario', 'puestas', 'ventas', 'compras', 'almacen', 'dinero', 'huevos', 'gallinas', 'apuestas', 'arcade', 'ranking', 'ajustes'];
+  for (const h of PANTALLAS) await t(`Pantalla ${h} (administradora): sin errores y sin salirse a lo ancho`, async () => { await p.ir(h); await pausa(60); await p.sana(h); });
+}
+
+async function ana() {
+  const p = await pagina('Ana');
+  const t = (nombre, f) => prueba(nombre, f, p);
+  await t('F16-S1 Almacén dentro de Gastos', async () => {
+    await p.ir('gastos');
+    await p.ir('compras');
+    igual(['Inicio', 'Calendario', 'Puestas', 'Salidas', 'Gastos', 'Informes', 'Juegos', 'Ajustes'], await p.textos('.menu a span:last-child'));
+    for (const abrir of [() => p.pulsa('.pestanas a[href="#almacen"]'), () => p.ev(`location.hash = 'sacos'`)]) {
+      await p.repinta(abrir);
+      contiene((await p.textos(TITULOS)).join(), 'Pienso: en uso');
+      igual(['Gastos', '#gastos', '🏪 Almacén'], [await p.texto('.menu a.activo span:last-child'), await p.ev('location.hash'), await p.texto('.pestanas .activo')]);
+      await p.repinta(() => p.pulsa('.pestanas a[href="#compras"]'));
+      contiene((await p.textos(TITULOS)).join(), 'Gasto diario');
+    }
+  });
+  await t('F16-S2 Diario dentro de Calendario', async () => {
+    await p.ir('calendario');
+    await p.repinta(() => p.pulsa('[data-modo="mes"]'));
+    const hoy = (await p.texto('.cal-nav h2')).toLowerCase();
+    await p.repinta(() => p.pulsa('.cal-nav [data-dir="-1"]'));
+    const mes = (await p.texto('.cal-nav h2')).toLowerCase();
+    if (mes === hoy) throw new Error('el calendario no cambia de mes');
+    await p.repinta(() => p.pulsa('[data-modo="diario"]'));
+    igual([mes, 'Calendario'], [(await p.texto('.libreta h2')).toLowerCase(), await p.texto('.menu a.activo span:last-child')]);
+    await p.repinta(() => p.pulsa('[data-modo="mes"]'));
+    igual(mes, (await p.texto('.cal-nav h2')).toLowerCase());
+    await p.repinta(() => p.pulsa('[data-modo="diario"]'));
+    await p.repinta(() => p.pulsa('.libreta [data-dir="1"]'));
+    await p.repinta(() => p.pulsa('[data-modo="mes"]'));
+    igual(hoy, (await p.texto('.cal-nav h2')).toLowerCase());
+  });
+  await t('F16-S4 Dinero, Huevos y Gallinas', async () => {
+    const titulos = async (h) => { await p.ir(h); return (await p.textos(TITULOS)).join(); };
+    const dinero = await titulos('dinero');
+    contiene(dinero, 'Balance', 'Acumulado del año', 'Coste huevos propios por docena', 'supermercado');
+    igual([false, false], [dinero.includes('Autoconsumo'), dinero.includes('conversión')]);
+    await p.repinta(() => p.pulsa('[data-preset="mes"], [data-preset]'));
+    const fechas = await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value).join()`);
+    const huevos = await titulos('huevos');
+    contiene(huevos, 'Autoconsumo');
+    igual(false, huevos.includes('Balance'));
+    contiene(await titulos('gallinas'), 'Índice de conversión', 'Puestas, temperatura y luz');
+    igual(fechas, await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value).join()`));
+  });
+  await t('F16-S5 Imprimir los informes', async () => {
+    await p.ir('huevos');
+    await p.pulsa('[data-accion="imprimir"]');
+    await p.espera('window.impreso', 'la impresión');
+    const { texto, graficas } = await p.ev('window.impreso');
+    contiene(texto, 'Balance', 'Acumulado del año', 'Autoconsumo', 'Índice de conversión', 'Horas de luz');
+    igual([true, 0, false], [graficas >= 2, await p.n('.impresion, .vista.fuera'), await p.ev(`document.body.classList.contains('imprimiendo')`)]);
+    await p.sana('imprimir');
+  });
+  await t('F02-S5 Las explicaciones están plegadas', async () => {
+    const visibles = () => p.ev(`[...document.querySelectorAll('.coste-docena .explica, .coste-docena .explica-det')].filter((e) => e.offsetParent).length`);
+    await p.ir('dinero');
+    igual(0, await visibles());
+    await p.pulsa('[data-accion="coste-explica"]');
+    if (!await visibles()) throw new Error('no se despliegan');
+    await p.arranca('dinero');
+    if (!await visibles()) throw new Error('no se recuerda');
+  });
+  await t('F02-S17 El equilibrio se explica en dos bloques', async () => {
+    await p.ir('dinero');
+    const b = await p.textos('.acum-bloque');
+    igual(2, b.length);
+    contiene(b[0], 'Con las ventas reales', 'Hasta hoy faltan');
+    contiene(b[1], 'Si se vendieran todos los huevos', 'Hasta hoy faltarían');
+    if (new Date().getMonth() || new Date().getDate() > 8) for (const x of b) contiene(x, 'Al ritmo de los últimos', 'no se alcanza');   // con menos de 7 días de año no hay ritmo
+  });
+  await t('F11-S3 Abrir la gráfica de cada factor', async () => {
+    await p.ir('gallinas');
+    await p.espera(`document.querySelector('[data-factor]')`, 'los factores');
+    const dias = Number((await p.texto('[data-clima]')).match(/(\d+) días/)[1]);
+    await p.pulsa('[data-clima-tramo]:not([hidden]) [data-factor]');
+    await p.espera(`document.querySelector('dialog.dispersion .d-punto')`);
+    igual([dias, 1], [await p.n('dialog.dispersion circle.d-punto'), await p.n('dialog.dispersion line.d-recta')]);
+    contiene(await p.texto('dialog.dispersion'), 'R de Pearson', 'R²');
+    await p.sana('dispersión');
+  });
+  await t('F11-S11 La lluvia en el calendario', async () => {
+    const dia = async (d) => {
+      await p.ir('inicio');
+      await p.ir('calendario');
+      if (!await p.hay(`[data-t="${d}"]`)) await p.repinta(() => p.pulsa('.cal-nav [data-dir="-1"]'));
+      await p.espera(`document.querySelector('[data-t="${d}"]').dataset.tiempo`, 'el tiempo');
+      return p.ev(`document.querySelector('[data-t="${d}"]').dataset.tiempo`);
+    };
+    contiene(await dia(D(-1)), '🌧️ 12,4 mm');
+    igual(false, (await dia(D(-2))).includes('🌧️'));
+  });
+  await t('F13-S6 La app recuerda el interruptor', async () => {
+    await p.ir('compras');
+    igual(false, await p.ev(`document.querySelector('[data-gasto-con-amort]').checked`));
+    await p.repinta(() => p.pulsa('[data-gasto-con-amort]'));
+    await p.arranca('compras');
+    igual(true, await p.ev(`document.querySelector('[data-gasto-con-amort]').checked`));
+    contiene(await p.texto('.gasto-diario'), 'Inmovilizado');
+  });
+  await t('F13-S7 Gastos por categoría en la pantalla Gastos', async () => {
+    await p.ir('compras');
+    await p.repinta(() => p.ev(`(() => { const f = document.querySelector('[data-filtro]'); f.desde.value = '${D(-60)}'; f.hasta.value = '${D(0)}'; f.requestSubmit(); })()`));
+    const tarjeta = await p.ev(`[...document.querySelectorAll('#vista section')].find((s) => s.innerText.includes('Gastos por categoría')).innerText.replace(/\\s+/g, ' ')`);
+    contiene(tarjeta, 'Pienso 2 41,00', 'Medicamentos 1 9,00');
+    for (const h of ['dinero', 'huevos', 'gallinas']) { await p.ir(h); igual(false, (await p.textos(TITULOS)).includes('Gastos por categoría')); }
+  });
+  await t('F15-S2 La tarjeta Encargos solo tiene los pendientes', async () => {
+    await p.ir('ventas');
+    igual(1, await p.n('.encargos .fila'));
+    contiene(await p.texto('.encargos'), 'Sin prisa');
+    await p.pulsa('[data-accion="todos-pedidos"]');
+    await p.espera(`document.querySelector('dialog[open] .fila')`);
+    igual(2, await p.n('dialog[open] .fila'));
+    await p.sana('encargos');
+  });
+
+  const enlace = '[data-enlace]';
+  await t('F14-S14 Abrir el enlace desde el listado de Salidas', async () => {
+    await p.ir('ventas');
+    for (const k of ['regalo', 'autoconsumo']) await p.repinta(() => p.pulsa(`[data-tipo-salida="${k}"]`));
+    const boton = (id) => `li[data-id="${id}"] [data-accion="enlace-huevera"]`;
+    igual([true, true, true, false], [await p.hay(boton(ID.hoy)), await p.hay(boton(ID.regalo)), await p.hay(`li[data-id="${ID.casa}"]`), await p.hay(boton(ID.casa))]);
+    await p.pulsa(boton(ID.hoy));
+    await p.espera(`document.querySelector('${enlace} button')`);
+    igual([1, false], [await p.n('dialog[open]'), await p.hay('dialog[open] form')]);
+  });
+  await t('F14-S16 Los días que tenían al entregarlos', async () => {
+    const { entrega, lotes } = await p.api('GET', `enlaces.php?venta_id=${ID.hace3}&huevera=1`);
+    igual(D(-3), entrega);
+    await p.ir('ventas');
+    await p.pulsa(`li[data-id="${ID.hace3}"] [data-accion="enlace-huevera"]`);
+    await p.espera(`document.querySelector('${enlace} [data-e="entregada"]')`);
+    await p.pulsa(`${enlace} [data-e="entregada"]`);
+    await p.espera(`document.querySelector('.hv-caja')`);
+    const esperados = lotes.flatMap(([f, n]) => Array(n).fill(String(Math.round((Date.parse(entrega) - Date.parse(f)) / 864e5))));
+    igual(esperados.toSorted(), (await p.textos('.hv-huevo')).toSorted());
+    await p.sana('entregada');
+  });
+  await t('F14-S13 El QR de una venta', async () => {
+    await p.ir('ventas');
+    await p.pulsa(`li[data-id="${ID.hoy}"] [data-accion="enlace-huevera"]`);
+    await p.espera(`document.querySelector('${enlace} [data-e="crear"]')`);
+    await p.pulsa(`${enlace} [data-e="crear"]`);
+    await p.espera(`document.querySelector('.enlace-qr svg')`);
+    const url = await p.ev(`document.querySelector('.enlace-url').value`);
+    igual(true, url.startsWith(`${BASE}huevera.html?c=`));
+    igual(true, await p.ev(`import('./js/comun/etiqueta.js').then((m) => { const d = document.createElement('div'); d.innerHTML = m.svgQr(${JSON.stringify(url)}); return d.innerHTML === document.querySelector('.enlace-qr').innerHTML; })`));
+    igual(true, await p.hay(`${enlace} [data-e="qr"]`));
+    await p.sana('enlace');
+  });
+  await t('F14-S25 Imprimir la etiqueta de una venta', async () => {
+    await p.ir('ventas');
+    await p.pulsa(`li[data-id="${ID.hoy}"] [data-accion="enlace-huevera"]`);
+    await p.espera(`document.querySelector('${enlace} [data-e="etiqueta"]')`);
+    await p.ev(`(() => { window.escrito = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { window.escrito.push(t); return f.call(this, t, ...r); }; })()`);
+    await p.pulsa(`${enlace} [data-e="etiqueta"]`);
+    await p.espera(`document.querySelector('img.etiqueta')?.naturalWidth === 840`, 'la etiqueta');
+    contiene((await p.ev('window.escrito')).join(' | '), '¡Gracias, Carmen!', '18 huevos', 'Entregados el', 'Funciona hasta el');
+    igual('2', await p.ev(`document.querySelector('[name="copias"]').value`));
+    await p.sana('etiqueta');
+    await p.ev(`document.querySelector('[name="copias"]').value = 3; window.impreso = null`);
+    await p.pulsa('[data-t="imprimir"]');
+    await p.espera('window.impreso');
+    igual([3, true], [await p.ev('window.impreso.imagenes'), await p.hay('[data-t="png"]')]);
+  });
+  await t('F14-S23 Confirmar antes de anular', async () => {
+    await p.ir('ajustes');
+    await p.repinta(() => p.pulsa('[data-ventana="ventas"]'));
+    igual(['Elige un comprador', 'Todos los compradores (1)', 'Carmen Pérez (1)'], await p.textos('[data-form="enlaces-anular"] option'));
+    await p.ev(`(() => { const f = document.querySelector('[data-form="enlaces-anular"]'); f.comprador.value = '${ID.carmen}'; f.requestSubmit(); })()`);
+    await p.espera('window.pregunta');
+    contiene(await p.ev('window.pregunta'), 'Carmen Pérez');
+    igual(1, (await p.api('GET', 'enlaces.php?resumen=1')).compradores.length);
+    await p.sana('ajustes de ventas');
+    await p.pulsa('[data-accion="ajustes-cerrar"]');
+  });
+  await t('F17-S6 Venta y encargo ya rellenados', async () => {
+    await p.ir('ventas');
+    await p.pulsa(`[data-accion="ficha-comprador"][data-id="${ID.carmen}"]`);
+    await p.espera(`document.querySelector('[data-ficha] .cifras')`);
+    contiene((await p.texto('[data-ficha]')).toLowerCase(), 'suele llevarse 12 huevos', 'enlaces en vigor');
+    igual(3, await p.n('[data-ficha] li[data-accion="editar-venta"]'));
+    await p.sana('ficha');
+    const relleno = () => p.ev(`(() => { const f = [...document.querySelectorAll('dialog[open] form')].at(-1); return [Number(f.comprador.value), f.cant_n.value * f.cant_u.value]; })()`);
+    const cancela = () => p.pulsa('dialog[open] [data-d="cancelar"]');
+    await p.pulsa('[data-f="venta"]');
+    await p.espera(`document.querySelector('dialog[open] form')`);
+    igual([ID.carmen, 12], await relleno());
+    await cancela();
+    await p.espera(`!document.querySelector('dialog[open] form')`);
+    await p.pulsa('[data-f="encargo"]');
+    await p.espera(`document.querySelector('dialog[open] form')`);
+    igual([ID.carmen, 12], await relleno());
+    await p.ev(`document.querySelector('dialog[open] form').requestSubmit()`);
+    await p.espera(`document.querySelector('[data-ficha] [data-f="entregar"]')`, 'el encargo nuevo en la ficha');
+  });
+
+  // Los enlaces de tres ventas, vistos por quien los recibe, sin usuario.
+  const codigo = {};
+  for (const k of ['hace3', 'ayer', 'hoy']) codigo[k] = (await p.api('POST', 'enlaces.php', { venta_id: ID[k] })).codigo;
+  const lotes = (await p.api('GET', `enlaces.php?venta_id=${ID.hace3}&huevera=1`)).lotes;
+  await publica(codigo, lotes);
+}
+
+// ---------------------------------------------------------------- La página del enlace, sin usuario
+
+async function publica(codigo, lotes) {
+  const p = await pagina(null);
+  const t = (nombre, f) => prueba(nombre, f, p);
+  const abre = async (k) => { await p.abre(`huevera.html?c=${codigo[k]}`); await p.espera(`document.querySelector('.hv-caja')`, 'la huevera'); };
+  const edades = lotes.flatMap(([f, n]) => Array(n).fill(Math.round((Date.parse(D(0)) - Date.parse(f)) / 864e5)));
+  await t('F14-S10 Una docena en la huevera', async () => {
+    await abre('hace3');
+    // Por posición en la pantalla: de izquierda a derecha y, en cada columna, de arriba abajo.
+    const orden = await p.ev(`[...document.querySelectorAll('.hv-huevo')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Number(e.innerText)]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2])`);
+    igual(edades, orden);
+    igual(true, edades[0] > edades.at(-1));
+    await p.sana('enlace público');
+  });
+  await t('F14-S11 Frescura de cada huevo', async () => {
+    const grado = (d) => (d <= 2 ? 'Extrafrescos (recién puestos)' : d <= 9 ? 'Extrafrescos' : d <= 21 ? 'Frescos estándar' : d <= 28 ? 'Consumir pronto' : 'Fuera de fecha preferente');
+    const etiquetas = await p.ev(`[...document.querySelectorAll('.hv-caja li[aria-label]')].map((e) => e.getAttribute('aria-label').split(': ')[1])`);
+    igual(edades.map((d) => grado(d).toLowerCase()).toSorted(), etiquetas.map((x) => x.toLowerCase()).toSorted());
+    igual(edades.map(String).toSorted(), (await p.textos('.hv-caja li[aria-label]')).toSorted(), 'solo los días');
+    // La etiqueta y su frase, en la misma línea.
+    igual(true, await p.ev(`[...document.querySelectorAll('.hv-resumen li')].every((l) => { const [a, b] = [...l.children].map((e) => e.getBoundingClientRect()); return a.right <= b.left && a.top < b.bottom && b.top < a.bottom; })`));
+  });
+  await t('F14-S18 Qué significa cada etiqueta', async () => {
+    igual(['0-2', '3-9', '10-21', '22-28', 'más de 28'], await p.textos('.hv-leyenda td:nth-child(2)'));
+    await p.ev(`document.querySelector('.hv-norma').open = true`);
+    contiene(await p.texto('.hv-norma'), '9 días', '21 días', '28 días', '2023/2465');
+  });
+  await t('F14-S24 Cuándo se entregaron', async () => {
+    for (const [k, x] of [['hace3', '(hace 3 días)'], ['ayer', '(ayer)'], ['hoy', '(hoy)']]) { await abre(k); contiene(await p.texto('main'), 'Entregados el', x); }
+  });
+}
+
+// ---------------------------------------------------------------- Leo, sin permisos de administrador
+
+async function leo() {
+  const p = await pagina('Leo');
+  const t = (nombre, f) => prueba(nombre, f, p);
+  for (const h of ['inicio', 'calendario', 'puestas', 'apuestas', 'arcade', 'ranking', 'ajustes']) await t(`Pantalla ${h} (sin ser administrador): sin errores y sin salirse a lo ancho`, async () => { await p.ir(h); await pausa(60); await p.sana(h); });
+  await t('F16-S3 Quien no es administrador', async () => {
+    await p.ir('inicio');
+    await p.ir('diario');
+    igual([['Mes', 'Semana'], false, true], [await p.textos('[data-accion="cal-modo"]'), await p.hay('.libreta'), await p.hay('.cal.mes')]);
+    for (const h of ['almacen', 'gallinas']) { await p.ir('calendario'); await p.ir(h); igual(['#inicio', false], [await p.ev('location.hash'), await p.hay('.pestanas')]); }
+  });
+  await t('F16-S6 La temperatura y la luz, para toda la familia', async () => {
+    await p.ir('puestas');
+    await p.espera(`document.querySelector('[data-clima] [data-factor]')`, 'los factores');
+  });
+}
+
+try {
+  if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
+  await hasta(() => conecta(`${BASE}huevera.html`), 'el servidor de PHP');
+  await hasta(() => conecta(`http://127.0.0.1:${cdp}/json/version`), 'Chromium', 20000);
+  for (const r of await Promise.allSettled([anaPantallas(), ana(), leo()])) if (r.status === 'rejected') { mal++; console.log(`FALLA pantallas: ${r.reason.stack}`); }
+} catch (e) { mal++; console.log(`FALLA pantallas: ${e.message}`); }
+await cerrar();
+if (existsSync(`${DIR}/errores`)) { mal++; console.log(`FALLA errores de PHP:\n${readFileSync(`${DIR}/errores`, 'utf8').slice(0, 1500)}`); }
+console.log(`Pantallas: ${ok + mal} tests, ${mal} fallos\n`);
+process.exit(mal ? 1 : 0);

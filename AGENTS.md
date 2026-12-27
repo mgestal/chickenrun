@@ -38,6 +38,6 @@ php tests/ejecutar.php
 
   `node --check` no detecta errores en los módulos ES. Los comprueba `tests/modulos.js`, que lanza `ejecutar.php`.
 
-- Cada Escenario que cambió tiene un test con su ID. Los que solo dependen del navegador se comprueban en la copia aislada.
+- Cada Escenario que cambió tiene un test con su ID. Los que dependen del navegador van en `tests/pantallas.mjs`; si falta Chromium, se comprueban en la copia aislada.
 - Los documentos coinciden con el código: la Feature, `CHANGELOG.md`, `SESSION.txt` y `FINDINGS.md`.
 - Tu informe dice qué cambió, las pruebas, qué no comprobaste y cada decisión que el propietario tiene que confirmar.

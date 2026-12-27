@@ -19,6 +19,21 @@ export function abrirVentana({ titulo, sub = '', html }) {
   return dlg;
 }
 
+/** Pestañas de una pantalla: enlaces #clave que atiende el router. tabs: {clave: texto}. */
+export const htmlPestanas = (tabs, activa) => `<div class="chips pestanas">${Object.entries(tabs).map(([k, t]) =>
+  `<a class="chip ${k === activa ? 'activo' : ''}" href="#${k}" ${k === activa ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>`;
+
+/** Imprime solo `caja` (un nodo suelto) y lo quita al terminar. */
+export async function imprimirCaja(caja) {
+  $('.impresion')?.remove();
+  caja.classList.add('impresion');
+  document.body.append(caja);
+  document.body.classList.add('imprimiendo');
+  window.addEventListener('afterprint', () => { caja.remove(); document.body.classList.remove('imprimiendo'); }, { once: true });
+  await Promise.all($$('img', caja).map((i) => i.decode().catch(() => {})));
+  window.print();
+}
+
 /**
  * Abre un diálogo con formulario. `guardar(form, dlg)` puede lanzar; el error se muestra dentro.
  * `borrar` (opcional) muestra un botón de borrar con confirmación.

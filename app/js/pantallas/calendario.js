@@ -105,6 +105,7 @@ function activarTipTiempo(b) {
   }, true);
 }
 
+/** Mes o semana. La tercera vista, Diario, es otra pantalla: las junta app.js. */
 export async function vistaCalendario(el) {
   const c = estado.cal;
   let desde, hasta, titulo;
@@ -146,10 +147,6 @@ export async function vistaCalendario(el) {
   const hayDespues = !!datos.ultima_puesta && hasta < datos.ultima_puesta;
 
   el.innerHTML = `
-    <div class="chips">
-      <button class="chip ${c.modo === 'mes' ? 'activo' : ''}" data-accion="cal-modo" data-modo="mes">Mes</button>
-      <button class="chip ${c.modo === 'semana' ? 'activo' : ''}" data-accion="cal-modo" data-modo="semana">Semana</button>
-    </div>
     <div class="tarjeta">
       <div class="cal-nav">
         <button class="btn btn-icono" data-accion="cal-mover" data-dir="-1" aria-label="Anterior" ${hayAntes ? '' : 'disabled title="No hay puestas anteriores"'}>‹</button>

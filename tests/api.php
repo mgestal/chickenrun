@@ -632,6 +632,59 @@ test('F15-S1 Entregar un encargo', function () {
     igual([[], 1, false], [$e['pendientes'], $e['n_entregados'], isset($e['entregados'])]);
 });
 
+// ---------------------------------------------------------------- F17 Ficha del comprador
+
+function carmen(): int { return alta($GLOBALS['P'], 'compradores', ['nombre' => 'Carmen Pérez', 'precio_docena_cent' => 300]); }
+function ficha(int $id): array { return bien(200, 'GET', "compradores.php?ficha=$id"); }
+test('F17-S1 Resumen de un comprador', function () {
+    puestas($GLOBALS['P'], D(-21), 60);
+    $c = carmen();
+    $v = fn(int $n, int $h, array $mas = []) => vende(201, $h, $mas + ['fecha' => D($n), 'comprador_id' => $c, 'precio_docena_cent' => 300]);
+    $v(-20, 12); $v(-10, 12);
+    $id = (int) $v(0, 6, ['gratis' => true])['id'];
+    vende(201, 12);
+    crea_enlace($id);
+    $p = bien(201, 'POST', 'pedidos.php', ['comprador_id' => $c, 'huevos' => 12])['id'];
+    bien(201, 'POST', 'pedidos.php', ['comprador_id' => $GLOBALS['VECINA'], 'huevos' => 6]);
+    $f = ficha($c);
+    igual(['entregas' => 3, 'huevos' => 30, 'huevos_gratis' => 6, 'ingresos_cent' => 600, 'primera' => D(-20), 'ultima' => HOY], array_slice($f['resumen'], 0, 6));
+    igual([10.0, 1], [(float) $f['resumen']['frecuencia_dias'], $f['resumen']['ultima_gratis']]);
+    igual([$p], array_column($f['pendientes'], 'id'));
+    igual([['venta_id' => $id, 'fecha' => HOY, 'huevos' => 6, 'caduca' => D(21)]], $f['enlaces']);
+});
+test('F17-S2 Cantidad habitual', function () {
+    puestas($GLOBALS['P'], D(-30), 200);
+    $c = carmen();
+    igual([null, null, 0], [ficha($c)['resumen']['habitual'], ficha($c)['resumen']['frecuencia_dias'], ficha($c)['resumen']['entregas']]);
+    foreach ([-20 => 12, -19 => 6, -18 => 12, -17 => 18] as $n => $h) vende(201, $h, ['fecha' => D($n), 'comprador_id' => $c]);
+    igual(12, ficha($c)['resumen']['habitual']);
+    vende(201, 18, ['fecha' => D(-16), 'comprador_id' => $c]);   // 12 y 18, dos veces cada una
+    igual(18, ficha($c)['resumen']['habitual']);
+    foreach ([-15 => 6, -14 => 6, -13 => 6] as $n => $h) vende(201, $h, ['fecha' => D($n), 'comprador_id' => $c]);
+    foreach ([-12 => 10, -11 => 10, -10 => 10] as $n => $h) vende(201, $h, ['fecha' => D($n), 'comprador_id' => $c]);
+    igual(10, ficha($c)['resumen']['habitual']);   // en total hay más de 6 (4), pero en las 6 últimas empatan
+});
+test('F17-S3 Notas del comprador', function () {
+    puestas($GLOBALS['P'], D(-3), 12);
+    $c = carmen();
+    bien(200, 'PUT', 'compradores.php', ['id' => $c, 'nota' => 'Prefiere los sábados']);
+    bien(200, 'PUT', 'compradores.php', ['id' => $c, 'precio_docena_cent' => 250]);
+    igual(['Prefiere los sábados', 250], [ficha($c)['comprador']['nota'], ficha($c)['comprador']['precio_docena_cent']]);
+    $cod = crea_enlace((int) vende(201, 6, ['comprador_id' => $c])['id']);
+    igual(false, str_contains(json_encode(huevera($cod)[1], JSON_UNESCAPED_UNICODE), 'sábados'));
+    bien(400, 'PUT', 'compradores.php', ['id' => $c, 'nota' => str_repeat('a', 301)]);
+});
+test('F17-S4 Solo para administradores', function () {
+    bien(403, 'GET', 'compradores.php?ficha=' . $GLOBALS['VECINA'], null, 'Leo');
+});
+test('F17-S5 Un comprador que no existe', function () {
+    bien(404, 'GET', 'compradores.php?ficha=999');
+    puestas($GLOBALS['P'], HOY, 6);
+    vende(201, 1, ['descarte' => true, 'motivo' => 'roto']);
+    $d = (int) $GLOBALS['P']->query('SELECT id FROM compradores WHERE descarte = 1')->fetchColumn();
+    bien(404, 'GET', "compradores.php?ficha=$d");
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {

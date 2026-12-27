@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: huevera_lib.php, enlaces.php (administradores), huevera.php (público), huevera.html, js/huevera.js, js/comun/cartones.js (dibujo), js/comun/enlace.js y js/nucleo/qr.js (código QR).
+# Código: huevera_lib.php, enlaces.php (administradores), huevera.php (público), huevera.html, js/huevera.js, js/comun/cartones.js (dibujo), js/comun/enlace.js, js/comun/etiqueta.js (etiqueta para imprimir) y js/nucleo/qr.js (código QR).
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F14
@@ -157,6 +157,16 @@ Feature: Enlace de la huevera
       When Ana abre la ventana del enlace
       Then ve su código QR, que lleva a la misma página, y lo puede descargar como imagen
 
+  Rule: La etiqueta para la huevera debe llevar el QR, la fecha de entrega y el número de huevos
+
+    @F14-S25
+    Scenario: Imprimir la etiqueta de una venta
+      Given una venta de 18 huevos con enlace
+      When Ana pulsa «Etiqueta» en la ventana del enlace
+      Then ve la etiqueta con el QR, el saludo, los 18 huevos, la fecha de entrega y hasta cuándo funciona el enlace
+      And la app propone 2 copias, una por huevera, y se puede cambiar
+      And la puede imprimir o descargar como imagen
+
   Rule: Los huevos se deben colocar del más antiguo al más reciente, por columnas
 
     @F14-S10
@@ -171,7 +181,14 @@ Feature: Enlace de la huevera
       Given una venta con un huevo que hoy lleva 5 días en casa y otro que lleva 12
       When alguien abre su enlace
       Then el primero sale como extrafresco y el segundo como fresco
-      And la página dice que los días se cuentan desde que el huevo está en casa
+      And cada huevo lleva solo su número de días, sin fecha
+      And la etiqueta del más antiguo va en la misma línea que sus días
+
+    @F14-S24
+    Scenario: Cuándo se entregaron
+      Given una venta entregada hace 3 días, otra ayer y otra hoy
+      When alguien abre sus enlaces
+      Then junto a la fecha de entrega lee «hace 3 días», «ayer» y «hoy»
 
     @F14-S18
     Scenario: Qué significa cada etiqueta

@@ -48,13 +48,14 @@ Las reglas de negocio están en las Features, en `docs/product/features/`. Los t
 
 ### Capa de dominio (`app/api/*_lib.php`)
 - Responsabilidad: las reglas de negocio. Cada regla se define una sola vez aquí y los ficheros de la API la usan. Solo definen funciones.
-- Stock: `stock_lib.php` (`stock_total()`, `stock_simular()`). Coste, sacos y amortización: `sacos_lib.php` (`coste_segun_consumo()` tiene la fórmula; la usan `costes_periodo()` y `coste_acumulado()`). Precio de supermercado: `super_lib.php`. Previsiones: `prevision_lib.php`. Censo: `gallinas_lib.php`. Diario: `diario_lib.php`. Tareas periódicas: `tareas_lib.php`. Revisión de stock: `revision_lib.php`. Compradores internos: `compradores_lib.php`. Juego: `juego_lib.php`.
+- Stock: `stock_lib.php` (`stock_total()`, `stock_simular()`). Coste, sacos y amortización: `sacos_lib.php` (`coste_segun_consumo()` tiene la fórmula; la usan `costes_periodo()` y `coste_acumulado()`). Precio de supermercado: `super_lib.php`. Previsiones: `prevision_lib.php`. Censo: `gallinas_lib.php`. Diario: `diario_lib.php`. Tareas periódicas: `tareas_lib.php`. Revisión de stock: `revision_lib.php`. Compradores internos y ficha del comprador: `compradores_lib.php`. Juego: `juego_lib.php`.
 - Interfaz: `comprobar_origen()` y `apertura_valida()` lanzan `ErrorRegla(mensaje, código)` si la regla no se cumple. `comun.php` la convierte en la respuesta JSON.
 
 ### Tests (`tests/`)
 - Responsabilidad: comprueban las reglas de negocio y los Escenarios de las Features. No se suben al hosting.
 - Cálculos de la interfaz: `calculos.js` prueba `js/nucleo/estadistica.js` con Node, con resultados calculados a mano.
 - Interfaz de la app: `modulos.js` comprueba los `import`, las capas, los ciclos y las listas de `index.html` y `sw.js`. Usa el analizador interno de Node (`--expose-internals`), para no instalar nada.
+- Pantallas: `pantallas.mjs` abre la app en Chromium a 400 px, con los datos ficticios de `pantallas_datos.php` y sin salir a Internet. Comprueba que ninguna pantalla da errores ni se sale a lo ancho, y los Escenarios de la interfaz. Decisión: habla con Chromium por su protocolo, sin Playwright ni otras dependencias. Sin Chromium no se comprueban, y el resultado lo dice.
 - Interfaz: `php tests/ejecutar.php`. Copia `app/api` a una carpeta temporal con su propia base de datos y falla si un Escenario no tiene test.
 - Decisión: un script PHP propio, sin PHPUnit. Así el proyecto sigue sin Composer ni dependencias. A cambio, solo hay las aserciones básicas.
 

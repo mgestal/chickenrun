@@ -1,9 +1,8 @@
 // Dibujo de los huevos de una venta en sus hueveras: lo usan la página pública (huevera.js) y la ventana del enlace (enlace.js).
-import { deIso, esc } from '../nucleo/util.js';
+import { esc } from '../nucleo/util.js';
 import { gradoFrescura, edadHuevo, edadTxt, FRESCURA } from './frescura.js';
 
 const HUEVERA = 12;   // 6 columnas × 2 filas
-const corta = (f) => deIso(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 /** Días de un grado: «0-2», «más de 28». */
 const rango = (g) => { const i = FRESCURA.indexOf(g), desde = i ? FRESCURA[i - 1].hasta + 1 : 0; return g.hasta === Infinity ? `más de ${desde - 1}` : `${desde}-${g.hasta}`; };
 
@@ -15,7 +14,7 @@ const NORMA = `<details class="hv-norma pequeno"><summary>¿De dónde salen esto
           <li><b>21 días:</b> era el plazo máximo de venta hasta diciembre de 2022, cuando el Reglamento Delegado (UE) 2022/2258 lo amplió a 28. Aquí separa los «frescos estándar» de los de «consumir pronto».</li>
         </ul></details>`;
 
-/** Grado del huevo que entró en casa el día f, visto el día ref. */
+/** Etiqueta del huevo que entró en casa el día f, visto el día ref; en .hv-resumen, delante de su frase. */
 export const chipHuevo = (f, ref) => `<span class="chip-fr ${gradoFrescura(f, ref).clase}">${esc(gradoFrescura(f, ref).txt)}</span>`;
 
 /** Hueveras con los días y la frescura de cada huevo el día `ref`. lotes: [[día en que entraron en casa, huevos], …], los más antiguos primero. */
@@ -24,9 +23,9 @@ export function htmlCartones(lotes, ref, cuando) {
   const cajas = Array.from({ length: Math.ceil(huevos.length / HUEVERA) }, (_, i) => huevos.slice(i * HUEVERA, (i + 1) * HUEVERA));
   const cuenta = FRESCURA.map((g) => [g, huevos.filter((f) => gradoFrescura(f, ref) === g).length]);
   // Por columnas: el huevo i va en la columna ⌊i / 2⌋ y la fila i mod 2 (grid-auto-flow: column en el CSS).
-  const celda = (f) => (f ? `<li class="${gradoFrescura(f, ref).clase}" aria-label="${esc(`En casa desde el ${corta(f)}, ${cuando} ${edadTxt(edadHuevo(f, ref))}: ${gradoFrescura(f, ref).txt}`)}">
-        <span class="hv-huevo">${edadHuevo(f, ref)}</span><span class="hv-fecha">${esc(corta(f))}</span></li>` : '<li class="hv-vacio" aria-hidden="true"></li>');
-  return `<p class="pequeno suave">En cada huevo, los días que ${cuando === 'hoy' ? 'tiene hoy' : 'tenía al entregarlo'}. Debajo, el día desde el que ${cuando === 'hoy' ? 'está' : 'estaba'} en casa.</p>
+  const celda = (f) => (f ? `<li class="${gradoFrescura(f, ref).clase}" aria-label="${esc(`${cuando}, ${edadTxt(edadHuevo(f, ref))}: ${gradoFrescura(f, ref).txt}`)}">
+        <span class="hv-huevo">${edadHuevo(f, ref)}</span></li>` : '<li class="hv-vacio" aria-hidden="true"></li>');
+  return `<p class="pequeno suave">En cada huevo, los días que ${cuando === 'hoy' ? 'tiene hoy' : 'tenía al entregarlo'}.</p>
       ${cajas.map((c, i) => `${cajas.length > 1 ? `<h3>Huevera ${i + 1} de ${cajas.length}</h3>` : ''}
       <ol class="hv-caja">${Array.from({ length: HUEVERA }, (_, k) => celda(c[k])).join('')}</ol>`).join('')}
       <table class="hv-leyenda"><thead><tr><th>Etiqueta</th><th>Días</th><th>Huevos</th></tr></thead>

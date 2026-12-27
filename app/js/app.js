@@ -1,13 +1,14 @@
 // Chicken Run (por dentro, «ponedero»): arranque, acciones y eventos. Une las pantallas; ningún otro módulo lo importa.
 import { alCaducarSesion, api, ErrorApi } from './nucleo/api.js';
-import { rangoPreset, verMas } from './nucleo/componentes.js';
+import { htmlPestanas, rangoPreset, verMas } from './nucleo/componentes.js';
 import { estado } from './nucleo/estado.js';
 import { configurarRutas, refrescar } from './nucleo/router.js';
 import { cambiarIdentidad, fijarSesion, mostrarLogin, pintarYo } from './nucleo/sesion.js';
-import { $, $$, aviso, sumarDias, sumarMeses } from './nucleo/util.js';
+import { $, $$, aviso, hoy, inicioMes, sumarDias, sumarMeses } from './nucleo/util.js';
 import { anunciarAdivina, anunciarSemana, preguntarApuesta } from './comun/apuestas.js';
 import { jugarArcade } from './comun/arcade.js';
 import { celebracion, comprobarCampeones } from './comun/celebraciones.js';
+import { abrirFichaComprador, dialogoComprador } from './comun/comprador.js';
 import { abrirDia, registrarDialogosDia } from './comun/dia.js';
 import { abrirEntradaDiario, dialogoNota } from './comun/diario.js';
 import { abrirTodosPedidos, avisarEncargos, dialogoPedido } from './comun/encargos.js';
@@ -22,12 +23,12 @@ import { abrirParticipantes } from './comun/participantes.js';
 import { abrirRecords } from './comun/records.js';
 import { abrirStock } from './comun/stock.js';
 import { deshacerTarea, marcarTarea } from './comun/tareas.js';
-import { dialogoComprador, dialogoUsuario, enviarAjustes, trasRestaurar, vistaAjustes } from './pantallas/ajustes.js';
+import { dialogoUsuario, enviarAjustes, trasRestaurar, vistaAjustes } from './pantallas/ajustes.js';
 import { vistaAlmacen } from './pantallas/almacen.js';
 import { vistaCalendario } from './pantallas/calendario.js';
 import { vistaDiario } from './pantallas/diario.js';
 import { vistaGastos } from './pantallas/gastos.js';
-import { imprimirVista, repintarAcumulado, vistaInformes } from './pantallas/informes.js';
+import { imprimirInformes, INFORMES_TABS, repintarAcumulado, vistaInformes } from './pantallas/informes.js';
 import { vistaInicio } from './pantallas/inicio.js';
 import { JUEGOS_TABS, vistaJuegos } from './pantallas/juegos.js';
 import { pintarMapa, vistaPuestas } from './pantallas/puestas.js';
@@ -63,14 +64,47 @@ function verCreditos() {
   });
 }
 
+const GASTOS_TABS = { compras: '🧾 Gastos', almacen: '🏪 Almacén' };
+
+/** Gastos y Almacén, en dos pestañas. */
+async function vistaGastosAlmacen(el) {
+  await (estado.gastosTab === 'almacen' ? vistaAlmacen : vistaGastos)(el);
+  el.insertAdjacentHTML('afterbegin', htmlPestanas(GASTOS_TABS, estado.gastosTab));
+}
+
+/** Calendario por mes o por semana y, para los administradores, el diario del mes. */
+async function vistaCalendarioDiario(el) {
+  if (!estado.admin && estado.cal.modo === 'diario') estado.cal.modo = 'mes';
+  const { modo } = estado.cal;
+  await (modo === 'diario' ? vistaDiario : vistaCalendario)(el);
+  const chips = [['mes', 'Mes'], ['semana', 'Semana'], ...(estado.admin ? [['diario', '📓 Diario']] : [])];
+  el.insertAdjacentHTML('afterbegin', `<div class="chips">${chips.map(([k, t]) =>
+    `<button type="button" class="chip ${k === modo ? 'activo' : ''}" data-accion="cal-modo" data-modo="${k}" aria-pressed="${k === modo}">${t}</button>`).join('')}</div>`);
+}
+
+/** Cambia entre mes, semana y diario sin perder el mes que se estaba viendo. */
+function modoCalendario(modo) {
+  const { cal } = estado;
+  if (modo === 'diario') estado.diarioMes = inicioMes(cal.ref > hoy() ? hoy() : cal.ref);
+  else if (cal.modo === 'diario' && inicioMes(cal.ref) !== estado.diarioMes) cal.ref = estado.diarioMes === inicioMes(hoy()) ? hoy() : estado.diarioMes;
+  cal.modo = modo;
+}
+
+/** #hash → [pantalla, función que deja elegida su pestaña]. */
+const PESTANAS = {
+  ...Object.fromEntries(Object.keys(JUEGOS_TABS).map((k) => [k, ['juegos', () => { estado.juegosTab = k; }]])),
+  ...Object.fromEntries(Object.keys(GASTOS_TABS).map((k) => [k, ['gastos', () => { estado.gastosTab = k; }]])),
+  ...Object.fromEntries(Object.keys(INFORMES_TABS).map((k) => [k, ['informes', () => { estado.informesTab = k; }]])),
+  sacos: ['gastos', () => { estado.gastosTab = 'almacen'; }],   // Almacén se llamaba Sacos
+  diario: ['calendario', () => modoCalendario('diario')],
+};
+
 const VISTAS = {
   inicio: { titulo: 'Inicio', render: vistaInicio },
-  calendario: { titulo: 'Calendario', render: vistaCalendario },
+  calendario: { titulo: 'Calendario', render: vistaCalendarioDiario },
   puestas: { titulo: 'Puestas', render: vistaPuestas },
   ventas: { titulo: 'Salidas', render: vistaVentas, admin: true },   // ventas, regalos y autoconsumo
-  gastos: { titulo: 'Gastos', render: vistaGastos, admin: true },
-  almacen: { titulo: 'Almacén', render: vistaAlmacen, admin: true },   // sacos (pienso, saneamiento) e inmovilizado
-  diario: { titulo: 'Diario', render: vistaDiario, admin: true },
+  gastos: { titulo: 'Gastos', render: vistaGastosAlmacen, admin: true },   // y Almacén: sacos (pienso, saneamiento) e inmovilizado
   informes: { titulo: 'Informes', render: vistaInformes, admin: true },
   juegos: { titulo: 'Juegos', render: vistaJuegos },   // apuestas, arcade y ranking (#ranking y #apuestas abren su pestaña)
   ajustes: { titulo: 'Ajustes', render: vistaAjustes },
@@ -139,7 +173,7 @@ async function accion(btn) {
       case 'nuevo-comprador': return await dialogoComprador();
       case 'editar-venta': return await dialogoVenta(estado.cache.ventas.get(id));
       case 'editar-gasto': return await dialogoGasto(estado.cache.gastos.get(id));
-      case 'editar-comprador': return await dialogoComprador(estado.compradores.find((c) => c.id === id));
+      case 'ficha-comprador': return await abrirFichaComprador(id);
       case 'dia': return await abrirDia(btn.dataset.fecha);
       case 'ver-mas': return verMas(btn.dataset.lista);
       case 'ver-nota': return aviso(`📝 ${btn.dataset.nota}`);
@@ -167,7 +201,7 @@ async function accion(btn) {
         estado.acumAnio += d;
         return await repintarAcumulado(btn.closest('.acumulado'), () => { estado.acumAnio -= d; });
       }
-      case 'imprimir': return imprimirVista(btn.dataset.titulo ?? '');
+      case 'imprimir': btn.disabled = true; try { return await imprimirInformes(btn.dataset.titulo ?? ''); } finally { btn.disabled = false; }
       case 'clima-tramo': {   // en el sitio, sin repintar
         const sec = btn.closest('[data-clima]');
         estado.climaTramo = btn.dataset.tramo;
@@ -179,7 +213,7 @@ async function accion(btn) {
         return;
       }
       case 'ventas-medida': estado.ventasMedida = btn.dataset.medida; return refrescar();
-      case 'cal-modo': estado.cal.modo = btn.dataset.modo; return refrescar();
+      case 'cal-modo': modoCalendario(btn.dataset.modo); return refrescar();
       case 'cal-mover': {
         const dir = Number(btn.dataset.dir);
         estado.cal.ref = estado.cal.modo === 'mes' ? sumarMeses(estado.cal.ref, dir) : sumarDias(estado.cal.ref, 7 * dir);
@@ -223,6 +257,7 @@ async function accion(btn) {
 
 function filtroActual() {
   const v = $('#vista').dataset.vista;
+  if (v === 'gastos' && estado.gastosTab === 'almacen') return null;
   return { ventas: estado.filtroVentas, gastos: estado.filtroGastos, informes: estado.filtroInformes, puestas: estado.filtroPuestas }[v] ?? null;
 }
 
@@ -366,7 +401,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 }
 
 alCaducarSesion(mostrarLogin);
-configurarRutas({ vistas: VISTAS, atajos: ATAJOS, pestanasJuegos: JUEGOS_TABS });
+configurarRutas({ vistas: VISTAS, atajos: ATAJOS, pestanas: PESTANAS });
 registrarDialogosDia({ dialogoPuesta, dialogoAutoconsumo, dialogoVenta, dialogoEntrada, dialogoNota, abrirEntradaDiario });
 instalarEventos();
 window.ponederoListo = true;   // index.html deja de vigilar los fallos de carga

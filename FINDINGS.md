@@ -17,4 +17,4 @@
 > [!NOTE]
 > Funciona, pero cada cambio cuesta más.
 
-- La interfaz no tiene tests automáticos de comportamiento: `tests/modulos.js` solo comprueba cómo encajan los módulos, y las pantallas se comprueban a mano. **Encontrado por:** revisión externa.
+Nada por ahora.

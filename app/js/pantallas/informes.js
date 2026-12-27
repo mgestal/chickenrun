@@ -1,12 +1,13 @@
-// Pantalla Informes: balance, coste por docena, acumulado, supermercado, conversión y autoconsumo.
+// Pantalla Informes, en tres pestañas: Dinero (balance, acumulado, coste por docena, supermercado), Huevos (autoconsumo) y Gallinas (conversión del pienso, temperatura y luz).
 import { api } from '../nucleo/api.js';
-import { filtroInicial, htmlFiltroFechas, htmlListaPaginada, thCorto } from '../nucleo/componentes.js';
+import { filtroInicial, htmlFiltroFechas, htmlListaPaginada, htmlPestanas, imprimirCaja, thCorto } from '../nucleo/componentes.js';
 import { estado } from '../nucleo/estado.js';
 import { dibujarGraficos, fmtEurosEje, htmlGrafico } from '../nucleo/graficas.js';
 import {
   $, $$, cadaDias, dec, deIso, diaMes, diasEntre, docenas, esc, euros, eurosPlano, fechaTabla, fmtFecha, fmtNum, hoy,
   huevosTxt, inicioMes, kgTxt, nombreMes, sumarDias, sumarMeses,
 } from '../nucleo/util.js';
+import { htmlClima, rellenarClima } from '../comun/clima.js';
 import { chipEdad, chipRango } from '../comun/frescura.js';
 
 /** Informes: una fila por cada salida de autoconsumo del periodo (paginada), con su frescura al salir. */
@@ -205,21 +206,22 @@ async function htmlAcumulado() {
 }
 
 /**
- * Imprime (o guarda en PDF) la vista actual con el banner y `titulo` en la cabecera de cada página: una copia de la
- * vista dentro de una tabla cuyo <thead> repiten los navegadores en cada página; se quita al terminar.
+ * Imprime (o guarda en PDF) las tres pestañas con el banner y `titulo` en la cabecera de cada página: van dentro de una
+ * tabla cuyo <thead> repiten los navegadores. Se pintan aparte, con el ancho de la pantalla, porque las gráficas lo necesitan.
  */
-export function imprimirVista(titulo) {
-  $('.impresion')?.remove();
-  const caja = document.createElement('div');
-  caja.className = 'impresion';
-  caja.innerHTML = `<table><thead><tr><td><img src="img/banner-escritorio.jpg" alt="Chicken Run">${titulo ? `<div class="imp-titulo">${esc(titulo)}</div>` : ''}</td></tr></thead><tbody><tr><td></td></tr></tbody></table>`;
-  $('tbody td', caja).append(...[...$('#vista').children].map((n) => n.cloneNode(true)));
-  document.body.append(caja);
-  document.body.classList.add('imprimiendo');
-  const fin = () => { caja.remove(); document.body.classList.remove('imprimiendo'); };
-  window.addEventListener('afterprint', fin, { once: true });
-  const img = $('img', caja);
-  (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = r; })).then(() => window.print());
+export async function imprimirInformes(titulo) {
+  const hoja = document.createElement('div');
+  hoja.className = 'vista fuera';
+  hoja.style.width = `${$('#vista').clientWidth}px`;
+  document.body.append(hoja);
+  try {
+    await vistaInformes(hoja, true);
+    dibujarGraficos(hoja);
+    const caja = document.createElement('div');
+    caja.innerHTML = `<table><thead><tr><td><img src="img/banner-escritorio.jpg" alt="Chicken Run">${titulo ? `<div class="imp-titulo">${esc(titulo)}</div>` : ''}</td></tr></thead><tbody><tr><td></td></tr></tbody></table>`;
+    $('tbody td', caja).append(...hoja.childNodes);
+    await imprimirCaja(caja);
+  } finally { hoja.remove(); }
 }
 
 /**
@@ -270,17 +272,22 @@ function htmlSuper(bal) {
     </section>`;
 }
 
-export async function vistaInformes(el) {
+export const INFORMES_TABS = { dinero: '💶 Dinero', huevos: '🥚 Huevos', gallinas: '🐔 Gallinas' };
+
+/** Pinta la pestaña elegida; con todo = true, las tres seguidas y ya completas (para imprimir). */
+export async function vistaInformes(el, todo = false) {
+  const tab = INFORMES_TABS[estado.informesTab] ? estado.informesTab : 'dinero';
+  const ver = (k) => todo || k === tab;
   const f = estado.filtroInformes ??= filtroInicial();
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
   const ant = periodoAnterior(f.desde, f.hasta);
   const balDe = (p) => api(`informes.php?tipo=balance&desde=${p.desde}&hasta=${p.hasta}`).catch(() => null);
   const [comp, bal, balAnt, balCompleto, acum] = await Promise.all([
-    api(`informes.php?tipo=compradores&${q}`),
+    ver('huevos') ? api(`informes.php?tipo=compradores&${q}`) : null,
     api(`informes.php?tipo=balance&${q}`),
     ant ? balDe(ant) : null,
     ant?.tramo ? balDe(ant.completo) : null,
-    htmlAcumulado(),
+    ver('dinero') ? htmlAcumulado() : '',
   ]);
   // Comparación con el periodo anterior: variación en % (huevos, ingresos, gastos) o en euros (balances, costes por docena).
   // bueno: 1 si subir es bueno (verde), -1 si es malo (rojo), 0 neutro.
@@ -467,12 +474,15 @@ export async function vistaInformes(el) {
         </div>`;
   })();
 
+  const parte = (k) => (todo ? `<h2 class="imp-parte">${INFORMES_TABS[k]}</h2>` : '');
   el.innerHTML = `
+    ${htmlPestanas(INFORMES_TABS, tab)}
     <section class="tarjeta bloque filtro-informes">${htmlFiltroFechas(f, '', `
         <a class="btn btn-peq" href="api/informes.php?tipo=exportar&${q}" download title="Movimientos del periodo en CSV, para abrirlos con una hoja de cálculo" aria-label="Movimientos en CSV">⬇️<span class="txt"> Movimientos CSV</span></a>
         <button type="button" class="btn btn-peq" data-accion="imprimir" data-titulo="${esc(`Informes · ${fmtFecha(f.desde)} – ${fmtFecha(f.hasta)}`)}" title="Imprime los informes del periodo o guárdalos como PDF" aria-label="Imprimir o PDF">🖨️<span class="txt"> Imprimir / PDF</span></button>`)}
     </section>
 
+    ${ver('dinero') ? `${parte('dinero')}
     <section class="tarjeta bloque">
       <div class="balance-cab"><h2>Balance</h2><div class="interruptores">
         ${hayRecibidosReal || soloProp ? `<label class="interruptor" title="Cuentas solo con los huevos de vuestras gallinas: sin los recibidos, lo que salió de ellos, su stock ni lo cobrado por venderlos">
@@ -507,8 +517,6 @@ export async function vistaInformes(el) {
     </section>
 
     ${acum}
-
-    ${htmlConversion(bal.conversion, B?.conversion, varCard)}
 
     <section class="tarjeta bloque coste-docena ${estado.costeExplica ? 'ver-explica' : ''}">
       <div class="balance-cab"><h2>Coste huevos propios por docena</h2>
@@ -545,13 +553,21 @@ export async function vistaInformes(el) {
         <li><b>Costes autoconsumo:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
       </ul>`}
     </section>
-${htmlSuper(bal)}
+    ${htmlSuper(bal)}` : ''}
 
+    ${ver('huevos') ? `${parte('huevos')}
     <section class="tarjeta bloque">
       <h2>🍳 Autoconsumo</h2>
       ${comp.autoconsumo.veces ? htmlAutoconsumoInforme(comp.autoconsumo) : ''}${comp.autoconsumo.veces ? `
       <p class="pequeno suave">${huevosTxt(comp.autoconsumo.huevos)} para casa en el periodo${costeConsumido === null ? '' : costeConsumido > 0 ? ` · cada docena propia os sale a ${euros(costeConsumido)} (costes autoconsumo)` : ' · lo vendido cubre los gastos'}.</p>` : '<p class="vacio">Sin autoconsumo en este periodo.</p>'}
-    </section>`;
+    ${todo ? '' : '<p class="pequeno suave">Lo vendido y regalado, por comprador, con su frescura y la rotación del stock, está en <a href="#ventas">Salidas</a>.</p>'}
+    </section>` : ''}
+
+    ${ver('gallinas') ? `${parte('gallinas')}
+    ${htmlConversion(bal.conversion, B?.conversion, varCard)}
+    ${htmlClima()}` : ''}`;
+  const clima = $('[data-clima]', el);
+  if (clima) { const listo = rellenarClima(clima, f); if (todo) await listo; }   // el tiempo llega aparte: no retrasa la pantalla
 }
 
 // Referencias por docena (kg de pienso): líneas comerciales intensivas y gallinas camperas, autóctonas o caseras.
@@ -564,9 +580,9 @@ const CONVERSION_REF = { intensiva: [1.3, 1.6], casera: [1.8, 2.5] };
 function htmlConversion(cv, ant, varCard) {
   if (!cv) return '';
   const titulo = '<h2>🌾 Índice de conversión del pienso</h2>';
-  const sinKg = cv.sin_kg ? `<p class="pequeno aviso-linea">⚠️ ${cv.sin_kg === 1 ? 'Un saco de pienso del periodo no tiene' : `${cv.sin_kg} sacos de pienso del periodo no tienen`} el peso apuntado: sus días no cuentan. Apúntalo en <a href="#gastos">Gastos</a>.</p>` : '';
+  const sinKg = cv.sin_kg ? `<p class="pequeno aviso-linea">⚠️ ${cv.sin_kg === 1 ? 'Un saco de pienso del periodo no tiene' : `${cv.sin_kg} sacos de pienso del periodo no tienen`} el peso apuntado: sus días no cuentan. Apúntalo en <a href="#compras">Gastos</a>.</p>` : '';
   if (!cv.dias) {
-    return `<section class="tarjeta bloque conversion">${titulo}${sinKg || '<p class="pequeno suave">Para calcularlo, apunta los kg de cada saco de pienso en <a href="#gastos">Gastos</a>.</p>'}</section>`;
+    return `<section class="tarjeta bloque conversion">${titulo}${sinKg || '<p class="pequeno suave">Para calcularlo, apunta los kg de cada saco de pienso en <a href="#compras">Gastos</a>.</p>'}</section>`;
   }
   const [i0, i1] = CONVERSION_REF.intensiva, [c0, c1] = CONVERSION_REF.casera;
   const v = cv.kg_docena;

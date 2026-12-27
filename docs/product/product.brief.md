@@ -35,6 +35,11 @@ Lo que hace Chicken Run hoy. Sin enlace, el comportamiento aún no está especif
 - [Notas del diario en el calendario](features/F10.notas-en-el-calendario.feature)
 - [Relación de la puesta con el tiempo](features/F11.puesta-y-tiempo.feature)
 - [Cambiar el nombre propio](features/F12.nombre-de-usuario.feature)
+- [Gasto diario](features/F13.gasto-diario.feature)
+- [Enlace y etiqueta de la huevera](features/F14.enlace-de-la-huevera.feature)
+- [Ventas que vienen de un encargo](features/F15.ventas-de-un-encargo.feature)
+- [Pantallas con pestañas](features/F16.pantallas-con-pestanas.feature)
+- [Ficha del comprador](features/F17.ficha-del-comprador.feature)
 - Recogidas con autor, hora y observaciones. Censo de gallinas y tasa de puesta.
 - Huevos recibidos de otras personas, separados de los propios.
 - Salidas: ventas, regalos, autoconsumo y descartes. Encargos con previsión.

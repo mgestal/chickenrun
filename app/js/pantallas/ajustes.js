@@ -2,37 +2,12 @@
 import { api, ErrorApi } from '../nucleo/api.js';
 import { abrirDialogo, porPagina } from '../nucleo/componentes.js';
 import {
-  cargarAjustes, cargarCategorias, cargarCompradores, estado, opcionesPrecio, preciosPosibles,
+  cargarAjustes, cargarCategorias, cargarCompradores, estado, preciosPosibles,
 } from '../nucleo/estado.js';
 import { refrescar } from '../nucleo/router.js';
 import { fijarSesion } from '../nucleo/sesion.js';
 import { $$, aviso, esc, euros, eurosPlano, fmtAnios, fmtDias, fmtFecha, hoy, parseEuros, sumarDias } from '../nucleo/util.js';
 import { emojiSaco } from '../comun/gastos.js';
-
-export async function dialogoComprador(c = null) {
-  await cargarAjustes();
-  abrirDialogo({
-    titulo: c ? 'Editar comprador' : 'Nuevo comprador',
-    tono: 'venta',
-    html: `
-      <label>Nombre <input name="nombre" maxlength="60" required value="${esc(c?.nombre ?? '')}" autocomplete="off"></label>
-      <label>Precio por defecto <select name="precio">${opcionesPrecio(c ? c.precio_docena_cent : +estado.ajustes.precio_min_cent)}</select></label>
-      <label class="check"><input type="checkbox" name="autoconsumo" ${c?.autoconsumo ? 'checked' : ''}> Autoconsumo (los huevos que comemos nosotros)</label>
-      <p class="pequeno suave">Sus «ventas» no generan ingresos y en los informes cuentan como autoconsumo.</p>`,
-    async guardar(form) {
-      const body = { nombre: form.nombre.value, precio_docena_cent: Number(form.precio.value), autoconsumo: form.autoconsumo.checked };
-      if (c) await api('compradores.php', { method: 'PUT', body: { ...body, id: c.id } });
-      else await api('compradores.php', { method: 'POST', body });
-      aviso('Comprador guardado');
-      refrescar();
-    },
-    borrar: c && !c.ventas ? async () => {
-      await api(`compradores.php?id=${c.id}`, { method: 'DELETE' });
-      aviso('Comprador borrado');
-      refrescar();
-    } : null,
-  });
-}
 
 // Ajustes: una tarjeta con secciones; cada una abre su ventana (estado.ajustesVentana). La ventana es un <dialog>
 // dentro de la vista, así que comparte los manejadores de #vista (data-accion, data-form…) y, al refrescar tras
@@ -331,11 +306,11 @@ async function ventanaVentas() {
     <section class="seccion-ventana">
       <div class="cabecera-bloque"><h3>Compradores</h3><button class="btn btn-peq" data-accion="nuevo-comprador">+ Añadir</button></div>
       ${estado.compradores.length ? `<ul class="lista">${estado.compradores.map((c) => `
-        <li class="fila pulsable" data-accion="editar-comprador" data-id="${c.id}" tabindex="0" role="button">
+        <li class="fila pulsable" data-accion="ficha-comprador" data-id="${c.id}" tabindex="0" role="button">
           <div class="princ"><strong>${esc(c.nombre)}</strong><span class="sub">${c.ventas} ${c.ventas === 1 ? 'venta' : 'ventas'}${c.autoconsumo || c.ultima_gratis ? '' : c.ventas ? ' · precio de la última' : ' · precio por defecto'}</span></div>
           <div class="der">${c.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : c.ultima_gratis ? '<span class="estado gratis">Gratis</span>' : `<span class="importe">${euros(c.ultimo_precio_cent ?? c.precio_docena_cent)}/doc.</span>`}</div>
         </li>`).join('')}</ul>` : '<p class="vacio">Sin compradores todavía.</p>'}
-      <p class="pequeno suave">A la derecha, el precio por docena de su última venta (o «Gratis» si se le regalaron). Solo se pueden borrar compradores sin ventas ni encargos.</p>
+      <p class="pequeno suave">Pulsa un comprador para ver su ficha o cambiar sus datos. A la derecha, el precio por docena de su última venta (o «Gratis» si se le regalaron). Solo se pueden borrar compradores sin ventas ni encargos.</p>
     </section>
 
     <section class="seccion-ventana">

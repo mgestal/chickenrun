@@ -51,7 +51,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 19;
+const ESQUEMA_VERSION = 20;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -302,6 +302,9 @@ function crear_esquema(PDO $pdo): void
     if (!in_array('lluvia', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN lluvia REAL');
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
+    }
+    if (!in_array('nota', columnas($pdo, 'compradores'), true)) {          // v20: notas de la ficha del comprador
+        $pdo->exec("ALTER TABLE compradores ADD COLUMN nota TEXT NOT NULL DEFAULT ''");
     }
     if (!in_array('motivo', columnas($pdo, 'ventas'), true)) {             // motivo del descarte ('' en las demás salidas)
         $pdo->exec("ALTER TABLE ventas ADD COLUMN motivo TEXT NOT NULL DEFAULT ''");

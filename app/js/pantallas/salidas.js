@@ -170,7 +170,7 @@ function htmlCompradoresInforme(comp, bal) {
         ${comp.compradores.length ? `<div class="tabla-scroll"><table class="tabla-compacta">
           <thead><tr><th>Comprador</th><th class="col-ancho">Última</th><th>${thCorto('Docenas', 'Doc.')}</th><th class="col-ancho">Gratis</th><th class="col-ancho" title="Cada cuántos días recibe huevos de media (ventas y regalos del periodo)">Cada</th><th title="Precio medio por docena de lo vendido (sin regalos)">€/doc.</th><th>${thCorto('Ingresos', 'Ingr.')}</th><th title="Ingresos − lo que costaron sus huevos propios">Neto</th></tr></thead>
           <tbody>${comp.compradores.map((c) => `<tr>
-            <td>${esc(c.comprador)}<span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span>${c.frecuencia_dias === null ? '' : `<span class="solo-estrecho sub">cada ${cadaDias(c.frecuencia_dias)}</span>`}</td>
+            <td><button type="button" class="nombre-ficha" data-accion="ficha-comprador" data-id="${c.comprador_id}" title="Ver su ficha">${esc(c.comprador)}</button><span class="solo-estrecho sub">${fechaTabla(c.ultima)}</span>${c.frecuencia_dias === null ? '' : `<span class="solo-estrecho sub">cada ${cadaDias(c.frecuencia_dias)}</span>`}</td>
             <td class="col-ancho" title="Última compra o entrega gratuita">${fechaTabla(c.ultima)}</td><td>${docenas(c.huevos)}${c.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(c.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${c.huevos_gratis ? docenas(c.huevos_gratis) : '—'}</td>
             <td class="col-ancho" title="${c.entregas} ${c.entregas === 1 ? 'entrega' : 'entregas'} en el periodo">${cadaDias(c.frecuencia_dias)}</td>
             <td>${c.precio_medio_cent === null ? '—' : euros(c.precio_medio_cent)}</td>
@@ -178,7 +178,7 @@ function htmlCompradoresInforme(comp, bal) {
           </tbody>
           <tfoot><tr><td>Total</td><td class="col-ancho"></td><td>${docenas(t.huevos)}${t.huevos_gratis ? `<span class="solo-estrecho sub">🎁 ${docenas(t.huevos_gratis)}</span>` : ''}</td><td class="col-ancho">${t.huevos_gratis ? docenas(t.huevos_gratis) : '—'}</td><td class="col-ancho"></td><td>${t.precio_medio_cent === null ? '—' : euros(t.precio_medio_cent)}</td><td class="positivo">${euros(t.ingresos_cent)}</td>${celdaNeto(t)}</tr></tfoot>
         </table></div>
-        <p class="pequeno suave">«Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.${costeHuevo === null ? '' : ` «Neto»: ingresos menos lo que costaron sus huevos propios (vendidos y regalados), a ${euros(Math.round(costeHuevo * 12))} la docena, el coste según consumo del periodo. Los recibidos no cuentan como coste. Con los regalos, el neto es negativo.`}</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
+        <p class="pequeno suave">Pulsa un nombre para ver su ficha. «Cada»: días que pasan de media entre una entrega y la siguiente (ventas y regalos del periodo). «€/doc.»: precio medio cobrado por docena, sin contar los regalos.${costeHuevo === null ? '' : ` «Neto»: ingresos menos lo que costaron sus huevos propios (vendidos y regalados), a ${euros(Math.round(costeHuevo * 12))} la docena, el coste según consumo del periodo. Los recibidos no cuentan como coste. Con los regalos, el neto es negativo.`}</p>` : '<p class="vacio">Sin ventas ni regalos en este periodo.</p>'}
       </section>`;
 }
 

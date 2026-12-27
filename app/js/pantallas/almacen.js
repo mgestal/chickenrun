@@ -53,7 +53,7 @@ export async function vistaAlmacen(el) {
         ${cifra(`${cat} por docena`, uso.coste_docena_cent === null ? '—' : euros(uso.coste_docena_cent), `${euros(uso.consumido_cent)} consumidos hasta hoy (estimado)`, 'negativo')}
         ${cifra('Se acabará', quedan < 0 ? '¿Ya?' : fmtFechaCorta(uso.fin_previsto), quedan < 0 ? `se esperaba hacia el ${fmtFechaCorta(uso.fin_previsto)}` : quedan === 0 ? 'hoy, según lo previsto' : `en ${fmtDias(quedan)} (unos ${fmtDias(uso.dias_previstos)} en total)`)}
       </div>
-      ${kgDoc(uso) !== null ? `<p class="pequeno">🌾 Hasta hoy, unos <b>${kgTxt(kgDoc(uso))}</b> de ${catMin} por docena (${kgTxt(kgUsados(uso), 1)} estimados para ${docenas(uso.huevos)}). Ver el índice de conversión en <a href="#informes">Informes</a>.</p>` : ''}
+      ${kgDoc(uso) !== null ? `<p class="pequeno">🌾 Hasta hoy, unos <b>${kgTxt(kgDoc(uso))}</b> de ${catMin} por docena (${kgTxt(kgUsados(uso), 1)} estimados para ${docenas(uso.huevos)}). Ver el índice de conversión en <a href="#gallinas">Informes</a>.</p>` : ''}
       ${quedan !== null && quedan <= 3 ? `<p class="nota-saco">⚠️ ${quedan < 0 ? 'Ya dura más de lo previsto. Cuando se acabe, abrid el siguiente para que el reparto sea exacto.' : L.reserva.length ? 'Queda poco: pronto habrá que abrir el siguiente.' : 'Queda poco: toca tener otro a mano.'}</p>` : ''}
       ${L.reserva.length ? `<p class="pequeno">🛒 Con lo que hay sin abrir queda ${catMin} para unos <b>${fmtDias(L.prevision.dias)}</b>, hasta el ${fmtFechaCorta(L.prevision.hasta)}.</p>` : ''}
       <p class="pequeno suave">${uso.fuente === 'historial'

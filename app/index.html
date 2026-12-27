@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/favicon-2-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="icons/icon-2-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=183">
+  <link rel="stylesheet" href="css/styles.css?v=185">
   <script>
     // Si falta un módulo (p. ej., sin subir al hosting) o no cuadra con los demás, la app no arranca:
     // se dice cuál en la pantalla de carga, en vez de quedarse en «Cargando…». app.js pone window.ponederoListo.
@@ -35,7 +35,7 @@
       document.addEventListener('DOMContentLoaded', decir);
     })();
   </script>
-  <script src="js/app.js?v=183" type="module"></script>
+  <script src="js/app.js?v=185" type="module"></script>
   <!-- Los módulos que importa app.js, para bajarlos a la vez. Sin ?v=N: el navegador comprueba siempre si han cambiado. -->
   <link rel="modulepreload" href="js/nucleo/api.js">
   <link rel="modulepreload" href="js/nucleo/componentes.js">
@@ -50,6 +50,7 @@
   <link rel="modulepreload" href="js/comun/arcade.js">
   <link rel="modulepreload" href="js/comun/celebraciones.js">
   <link rel="modulepreload" href="js/comun/clima.js">
+  <link rel="modulepreload" href="js/comun/comprador.js">
   <link rel="modulepreload" href="js/comun/curiosidades.js">
   <link rel="modulepreload" href="js/comun/dia.js">
   <link rel="modulepreload" href="js/comun/diario.js">
@@ -58,6 +59,7 @@
   <link rel="modulepreload" href="js/comun/encargos.js">
   <link rel="modulepreload" href="js/comun/cartones.js">
   <link rel="modulepreload" href="js/comun/enlace.js">
+  <link rel="modulepreload" href="js/comun/etiqueta.js">
   <link rel="modulepreload" href="js/comun/frescura.js">
   <link rel="modulepreload" href="js/comun/gallinas.js">
   <link rel="modulepreload" href="js/comun/gastos.js">
@@ -121,8 +123,6 @@
       <a href="#puestas" data-vista="puestas"><span class="ico" aria-hidden="true">🥚</span><span>Puestas</span></a>
       <a href="#ventas" data-vista="ventas" data-admin hidden><span class="ico" aria-hidden="true">📦</span><span>Salidas</span></a>
       <a href="#gastos" data-vista="gastos" data-admin hidden><span class="ico" aria-hidden="true">🧾</span><span>Gastos</span></a>
-      <a href="#almacen" data-vista="almacen" data-admin hidden><span class="ico" aria-hidden="true">🏪</span><span>Almacén</span></a>
-      <a href="#diario" data-vista="diario" data-admin hidden><span class="ico" aria-hidden="true">📓</span><span>Diario</span></a>
       <a href="#informes" data-vista="informes" data-admin hidden><span class="ico" aria-hidden="true">📊</span><span>Informes</span></a>
       <a href="#juegos" data-vista="juegos"><span class="ico" aria-hidden="true">🏆</span><span>Juegos</span></a>
       <a href="#ajustes" data-vista="ajustes"><span class="ico" aria-hidden="true">⚙️</span><span>Ajustes</span></a>

@@ -45,14 +45,15 @@ function textoPrevision(pd, huevos, antes, nAntes) {
   return `${txt}. ${salen}, tardaría ${neta}.`;
 }
 
-export async function dialogoPedido(p = null) {
+/** p: el encargo que se corrige. ini: valores de uno nuevo ({comprador, huevos}), desde la ficha del comprador. */
+export async function dialogoPedido(p = null, ini = null) {
   const [, , pd] = await Promise.all([cargarAjustes(), cargarCompradores(), api('pedidos.php')]);
   // Encargos que van antes que este: todos los pendientes si es nuevo; si se edita, los anteriores en la cola.
   const cola = pd.pendientes;
   const previos = p ? cola.slice(0, Math.max(0, cola.findIndex((x) => x.id === p.id))) : cola;
   const antes = previos.reduce((a, x) => a + x.huevos, 0);
   const comps = estado.compradores.filter((c) => !c.autoconsumo || c.id === p?.comprador_id);
-  const sel = p ? p.comprador_id : comps[0]?.id;
+  const sel = p?.comprador_id ?? ini?.comprador ?? comps[0]?.id;
   abrirDialogo({
     titulo: p ? 'Editar encargo' : 'Nuevo encargo',
     tono: 'venta',
@@ -64,7 +65,7 @@ export async function dialogoPedido(p = null) {
         </select>
       </label>
       <label data-nuevo hidden>Nombre del nuevo comprador <input name="nuevo_nombre" maxlength="60" autocomplete="off"></label>
-      <label>Cantidad ${campoCantidad(p ? p.huevos : 12)}</label>
+      <label>Cantidad ${campoCantidad(p?.huevos ?? ini?.huevos ?? 12)}</label>
       <p class="prevision-encargo pequeno" data-prevision aria-live="polite"></p>
       <label>Nota (opcional) <input name="nota" maxlength="200" autocomplete="off" placeholder="Para el sábado…" value="${esc(p?.nota ?? '')}"></label>
       <label>Encargado el <input type="date" name="fecha" value="${p ? p.fecha : hoy()}" max="${hoy()}" required></label>

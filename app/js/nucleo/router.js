@@ -4,7 +4,7 @@ import { dibujarGraficos, GRAF } from './graficas.js';
 import { $, $$, aviso, esc } from './util.js';
 
 let renderId = 0;
-const rutas = { vistas: {}, atajos: {}, pestanasJuegos: {} };
+const rutas = { vistas: {}, atajos: {}, pestanas: {} };   // pestanas: {hash: [pantalla, función que la deja elegida]}
 
 /** Las pantallas y los accesos directos los pone app.js al arrancar: así el router no depende de ninguna pantalla. */
 export const configurarRutas = (r) => { Object.assign(rutas, r); };
@@ -12,8 +12,12 @@ export const configurarRutas = (r) => { Object.assign(rutas, r); };
 /** Pinta la pantalla de la dirección (#inicio, #ventas…). La llaman los diálogos después de guardar. */
 export async function refrescar() {
   let nombre = (location.hash.slice(1) || 'inicio').split('?')[0];
-  if (nombre === 'sacos') { nombre = 'almacen'; history.replaceState(null, '', '#almacen'); }   // la pantalla se llamaba Sacos
-  if (rutas.pestanasJuegos[nombre]) { estado.juegosTab = nombre; nombre = 'juegos'; history.replaceState(null, '', '#juegos'); }   // #ranking, #apuestas, #arcade
+  if (rutas.pestanas[nombre]) {   // #almacen abre Gastos por su pestaña Almacén; #ranking, Juegos por Ranking…
+    const [vista, elegir] = rutas.pestanas[nombre];
+    elegir();
+    nombre = vista;
+    history.replaceState(null, '', `#${vista}`);
+  }
   // Accesos directos del icono («Apuntar huevos», «Añadir autoconsumo»): Inicio con su ventana abierta.
   if (rutas.atajos[nombre]) {
     const abrir = rutas.atajos[nombre];

@@ -181,7 +181,7 @@ function avisoOrigenServidor(form, e) {
 // Con `pedido`, la venta entrega ese encargo: comprador y cantidad vienen del encargo.
 // `modo` ('regalo' | 'autoconsumo' | 'descarte') abre el mismo formulario ya preparado: regalo = gratis a un comprador normal;
 // autoconsumo = al comprador de autoconsumo (si no existe, se crea); descarte = huevos tirados, con motivo y sin comprador.
-// `ini`: valores iniciales de una salida nueva ({huevos, origen, motivo}), p. ej. «Descartar N fuera de fecha preferente».
+// `ini`: valores iniciales de una salida nueva ({comprador, huevos, origen, motivo}), p. ej. «Descartar N fuera de fecha preferente» o la ficha del comprador.
 export async function dialogoVenta(v = null, fecha = null, dia = false, pedido = null, modo = null, ini = null) {
   const [, , stockHoy, extra] = await Promise.all([cargarAjustes(), cargarCompradores(), api('informes.php?tipo=stock'),
     dia ? extrasDia(fecha, modo === 'regalo' || modo === 'descarte' ? modo : 'venta') : null]);
@@ -199,6 +199,7 @@ export async function dialogoVenta(v = null, fecha = null, dia = false, pedido =
   const ultimoNormal = comps.find((c) => c.id === estado.ultimoComprador && normal(c));
   const compSel = v ? v.comprador_id : pedido ? pedido.comprador_id
     : modo === 'autoconsumo' ? comps.find((c) => c.autoconsumo).id
+    : ini?.comprador ? ini.comprador
     : (ultimoNormal ?? comps.find(normal) ?? comps[0])?.id;   // venta o regalo: el último comprador normal (no autoconsumo)
   const precioIni = v ? v.precio_docena_cent : (comps.find((c) => c.id === compSel)?.precio_docena_cent ?? +estado.ajustes.precio_min_cent);
   const origenIni = v ? { antiguedad: v.antiguedad, origen: v.origen, completar: !!v.completar, propios: v.propios_fijos }

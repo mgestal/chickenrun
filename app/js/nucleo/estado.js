@@ -11,17 +11,19 @@ export const estado = {
   avatares: [],
   rankingModo: 'semana',
   juegosTab: 'apuestas',   // Juegos: pestaña abierta (apuestas | arcade | ranking)
+  gastosTab: 'compras',    // Gastos: compras | almacen
+  informesTab: 'dinero',   // Informes: dinero | huevos | gallinas
   rankingDesp: 0,   // periodos hacia atrás en el ranking (0 = el actual; ‹ › en el podio)
   ajustes: null,
   compradores: [],
   categorias: [],
-  cal: { modo: 'mes', ref: hoy() },
+  cal: { modo: 'mes', ref: hoy() },   // modo: mes | semana | diario (solo administradores)
   filtroVentas: null,
   filtroGastos: null,
   filtroInformes: null,
   filtroPuestas: null,
   ventasMedida: 'docenas',
-  climaTramo: 'anual',      // Puestas → temperatura y luz: tramo de las barras de relación ('anual' o 'periodo')
+  climaTramo: 'anual',      // Temperatura y luz: tramo de las barras de relación ('anual' o 'periodo')
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización

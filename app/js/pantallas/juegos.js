@@ -1,5 +1,6 @@
 // Pantalla Juegos: apuestas, Arcade y ranking.
 import { api } from '../nucleo/api.js';
+import { htmlPestanas } from '../nucleo/componentes.js';
 import { estado } from '../nucleo/estado.js';
 import {
   docenas, esc, fmtFecha, hoy, huevosTxt, inicioMes, lunesDe, nombreMes, sumarDias, sumarMeses,
@@ -11,8 +12,7 @@ export const JUEGOS_TABS = { apuestas: '🔮 Apuestas', arcade: '🕹️ Arcade'
 
 export async function vistaJuegos(el) {
   const tab = JUEGOS_TABS[estado.juegosTab] ? estado.juegosTab : 'apuestas';
-  const chips = `<div class="chips juegos-tabs">${Object.entries(JUEGOS_TABS).map(([k, t]) =>
-    `<a class="chip ${k === tab ? 'activo' : ''}" href="#${k}">${t}</a>`).join('')}</div>`;
+  const chips = htmlPestanas(JUEGOS_TABS, tab);
   if (tab === 'ranking') {
     await vistaRanking(el);
     el.insertAdjacentHTML('afterbegin', chips);

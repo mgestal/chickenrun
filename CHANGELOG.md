@@ -6,6 +6,26 @@
 
 - Nada todavía.
 
+## v185 - 2026-12-27
+
+### Añadido
+
+- Etiqueta para la huevera: en la ventana del enlace, «🏷️ Etiqueta» prepara una de 7 × 4 cm con el código QR, el saludo, el número de huevos y la fecha de entrega. Se imprimen las copias que se elijan o se descarga como imagen.
+- Ficha del comprador: cantidad habitual, cada cuánto se lleva huevos, totales, encargos pendientes, enlaces en vigor, entregas y notas. Se abre desde «Por comprador» en Salidas y desde Ajustes → Ventas, y desde ella se apunta su próxima venta o encargo ya rellenado.
+
+### Cambiado
+
+- El menú pasa de 10 a 8 secciones: Almacén es ahora una pestaña de Gastos y Diario, una vista de Calendario. Los enlaces antiguos siguen funcionando.
+- Informes se divide en tres pestañas: Dinero, Huevos y Gallinas. «Imprimir / PDF» saca las tres.
+- «Puestas, temperatura y luz» pasa a Informes → Gallinas para los administradores. El resto de la familia la sigue viendo en Puestas.
+- Enlace de la huevera y huevera entregada: cada huevo lleva solo sus días, sin fecha, y la etiqueta del más antiguo va en la misma línea que su frase.
+
+## v184 - 2026-12-27
+
+### Añadido
+
+- Enlace de la huevera: junto a la fecha de entrega, cuántos días hace.
+
 ## v183 - 2026-12-27
 
 ### Cambiado

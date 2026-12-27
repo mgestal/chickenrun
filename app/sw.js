@@ -3,12 +3,12 @@
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v183';
+const CACHE = 'ponedero-v185';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=183',
-  'js/app.js?v=183',
+  'css/styles.css?v=185',
+  'js/app.js?v=185',
   'js/nucleo/api.js',
   'js/nucleo/componentes.js',
   'js/nucleo/estadistica.js',
@@ -22,6 +22,7 @@ const SHELL = [
   'js/comun/arcade.js',
   'js/comun/celebraciones.js',
   'js/comun/clima.js',
+  'js/comun/comprador.js',
   'js/comun/curiosidades.js',
   'js/comun/dia.js',
   'js/comun/diario.js',
@@ -30,6 +31,7 @@ const SHELL = [
   'js/comun/encargos.js',
   'js/comun/cartones.js',
   'js/comun/enlace.js',
+  'js/comun/etiqueta.js',
   'js/comun/frescura.js',
   'js/comun/gallinas.js',
   'js/comun/gastos.js',
@@ -54,9 +56,9 @@ const SHELL = [
   'js/pantallas/juegos.js',
   'js/pantallas/puestas.js',
   'js/pantallas/salidas.js',
-  'js/arcade.js?v=183',
-  'js/arcade-granja.js?v=183',
-  'js/matter.min.js?v=183',
+  'js/arcade.js?v=185',
+  'js/arcade-granja.js?v=185',
+  'js/matter.min.js?v=185',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',
