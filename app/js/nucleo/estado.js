@@ -11,7 +11,7 @@ export const estado = {
   avatares: [],
   rankingModo: 'semana',
   juegosTab: 'apuestas',   // Juegos: pestaña abierta (apuestas | arcade | ranking)
-  gastosTab: 'compras',    // Gastos: compras | almacen
+  gastosTab: 'almacen',    // Gastos: almacen | compras
   informesTab: 'dinero',   // Informes: dinero | huevos | gallinas
   rankingDesp: 0,   // periodos hacia atrás en el ranking (0 = el actual; ‹ › en el podio)
   ajustes: null,
@@ -29,7 +29,7 @@ export const estado = {
   acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización
   costeSinAmort: localStorage.getItem('ponedero-coste-sin-amort') === '1',
   superSinAmort: localStorage.getItem('ponedero-super-sin-amort') === '1',   // Informes → Frente al supermercado: sin la amortización
-  gastoConAmort: localStorage.getItem('ponedero-gasto-con-amort') === '1',   // Gastos → Gasto diario: con las amortizaciones
+  gastoConAmort: localStorage.getItem('ponedero-gasto-con-amort') === '1',   // Gastos → Almacén → Gasto diario: con las amortizaciones
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas

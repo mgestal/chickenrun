@@ -1,6 +1,6 @@
-// Escenarios que dependen del navegador, en Chromium sin ventana y a 400 px. Lo lanza ejecutar.php. Uso: node --experimental-websocket tests/pantallas.mjs CARPETA CHROMIUM
+// Escenarios que dependen del navegador, en Chromium sin ventana, a 400 px y las pantallas también a 1100. Lo lanza ejecutar.php. Uso: node --experimental-websocket tests/pantallas.mjs CARPETA CHROMIUM
 // CARPETA: copia temporal de app/ sin datos. Sin dependencias (protocolo de Chrome) y sin red: Open-Meteo está bloqueado.
-// Tres hilos en paralelo: las pantallas de Ana (administradora), sus Escenarios y Leo. Dentro de cada uno, los tests van seguidos y en orden.
+// Cuatro hilos en paralelo: las pantallas de Ana (administradora) en el móvil y en el ordenador, sus Escenarios y Leo. Dentro de cada uno, los tests van seguidos y en orden.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -79,15 +79,17 @@ async function pagina(usuario) {
     },
     ir: (hash) => p.repinta(() => ev(`location.hash === ${js(`#${hash}`)} ? void dispatchEvent(new Event('hashchange')) : void (location.hash = ${js(hash)})`)),
     cierra: () => ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`),
+    /** Ancho de la ventana: 400, el móvil; 1100, el ordenador. */
+    ancho: (width) => c('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 820 }),
     /** Ni errores ni nada que se salga a lo ancho, en la página o en la ventana abierta. */
     sana: async (que) => {
       if (CAPTURAS) {
         const alto = await ev(`document.querySelector('dialog[open]') ? 900 : Math.min(9000, document.documentElement.scrollHeight)`);
-        const { data } = await c('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: 400, height: alto, scale: 1 } });
+        const { data } = await c('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: await ev('innerWidth'), height: alto, scale: 1 } });
         writeFileSync(path.join(CAPTURAS, `${usuario ?? 'publica'}-${que.replace(/[^\p{L}\d]+/gu, '-')}.png`), Buffer.from(data, 'base64'));
       }
       igual([], errores.splice(0), `${que}: errores`);
-      const sobra = await ev(`[document.documentElement, ...document.querySelectorAll('dialog[open], dialog[open] .sg-cuerpo, dialog[open] .ventana-cuerpo')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => \`\${e.tagName}.\${e.className} \${e.scrollWidth} > \${e.clientWidth}\`)`);
+      const sobra = await ev(`[document.documentElement, ...document.querySelectorAll('.pestanas, .pestanas .chip, dialog[open], dialog[open] .sg-cuerpo, dialog[open] .ventana-cuerpo')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => \`\${e.tagName}.\${e.className} \${e.scrollWidth} > \${e.clientWidth}\`)`);
       igual([], sobra, `${que}: se sale a lo ancho`);
     },
     api: (metodo, ruta, cuerpo) => ev(`fetch('api/${ruta}', { method: '${metodo}', headers: { 'X-Ponedero': '1', 'Content-Type': 'application/json' }${cuerpo ? `, body: ${js(js(cuerpo))}` : ''} }).then((r) => r.json())`),
@@ -142,11 +144,11 @@ async function prueba(nombre, f, p) {
 // ---------------------------------------------------------------- Ana, administradora
 
 const TITULOS = '#vista h2';
-async function anaPantallas() {
+const PANTALLAS = ['inicio', 'calendario', 'diario', 'puestas', 'ventas', 'compras', 'almacen', 'dinero', 'huevos', 'gallinas', 'apuestas', 'arcade', 'ranking', 'ajustes'];
+async function anaPantallas(donde, ancho) {
   const p = await pagina('Ana');
-  const t = (nombre, f) => prueba(nombre, f, p);
-  const PANTALLAS = ['inicio', 'calendario', 'diario', 'puestas', 'ventas', 'compras', 'almacen', 'dinero', 'huevos', 'gallinas', 'apuestas', 'arcade', 'ranking', 'ajustes'];
-  for (const h of PANTALLAS) await t(`Pantalla ${h} (administradora): sin errores y sin salirse a lo ancho`, async () => { await p.ir(h); await pausa(60); await p.sana(h); });
+  await p.ancho(ancho);
+  for (const h of PANTALLAS) await prueba(`Pantalla ${h} (administradora, ${donde}): sin errores y sin salirse a lo ancho`, async () => { await p.ir(h); await pausa(60); await p.sana(`${h} ${donde}`); }, p);
 }
 
 async function ana() {
@@ -154,14 +156,19 @@ async function ana() {
   const t = (nombre, f) => prueba(nombre, f, p);
   await t('F16-S1 Almacén dentro de Gastos', async () => {
     await p.ir('gastos');
+    igual(['🏪 Almacén', '🧾 Compras'], await p.textos('.pestanas a'));
+    igual('🏪 Almacén', await p.texto('.pestanas .activo'));
+    await p.repinta(() => p.pulsa('[data-preset="anio"]'));
     await p.ir('compras');
+    igual('Este año', await p.texto('.presets .activo'));
+    await p.repinta(() => p.pulsa('[data-preset="mes"]'));
     igual(['Inicio', 'Calendario', 'Puestas', 'Salidas', 'Gastos', 'Informes', 'Juegos', 'Ajustes'], await p.textos('.menu a span:last-child'));
     for (const abrir of [() => p.pulsa('.pestanas a[href="#almacen"]'), () => p.ev(`location.hash = 'sacos'`)]) {
       await p.repinta(abrir);
-      contiene((await p.textos(TITULOS)).join(), 'Pienso: en uso');
+      contiene((await p.textos(TITULOS)).join(), 'Gasto diario', 'Pienso: en uso');
       igual(['Gastos', '#gastos', '🏪 Almacén'], [await p.texto('.menu a.activo span:last-child'), await p.ev('location.hash'), await p.texto('.pestanas .activo')]);
       await p.repinta(() => p.pulsa('.pestanas a[href="#compras"]'));
-      contiene((await p.textos(TITULOS)).join(), 'Gasto diario');
+      igual(['Gastos por categoría'], await p.textos(TITULOS));
     }
   });
   await t('F16-S2 Diario dentro de Calendario', async () => {
@@ -180,7 +187,7 @@ async function ana() {
     await p.repinta(() => p.pulsa('[data-modo="mes"]'));
     igual(hoy, (await p.texto('.cal-nav h2')).toLowerCase());
   });
-  await t('F16-S4 Dinero, Huevos y Gallinas', async () => {
+  await t('F16-S4 Dinero, Autoconsumo y Gallinas', async () => {
     const titulos = async (h) => { await p.ir(h); return (await p.textos(TITULOS)).join(); };
     const dinero = await titulos('dinero');
     contiene(dinero, 'Balance', 'Acumulado del año', 'Coste huevos propios por docena', 'supermercado');
@@ -190,16 +197,23 @@ async function ana() {
     const huevos = await titulos('huevos');
     contiene(huevos, 'Autoconsumo');
     igual(false, huevos.includes('Balance'));
-    contiene(await titulos('gallinas'), 'Índice de conversión', 'Puestas, temperatura y luz');
+    contiene(await titulos('gallinas'), 'Edad de las gallinas', 'Índice de conversión');
+    igual(['💶 Dinero', '🍳 Autoconsumo', '🐔 Gallinas'], await p.textos('.pestanas a'));
     igual(fechas, await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value).join()`));
+  });
+  await t('F18-S4 La tarjeta en Informes', async () => {
+    await p.ir('gallinas');
+    const x = await p.texto('.edad-gallinas');
+    contiene(x, 'Compra del', '1 año y 1 mes', '57 semanas', '8 semanas');
+    igual(2, await p.n('.edad-gallinas tbody tr'));
   });
   await t('F16-S5 Imprimir los informes', async () => {
     await p.ir('huevos');
     await p.pulsa('[data-accion="imprimir"]');
     await p.espera('window.impreso', 'la impresión');
     const { texto, graficas } = await p.ev('window.impreso');
-    contiene(texto, 'Balance', 'Acumulado del año', 'Autoconsumo', 'Índice de conversión', 'Horas de luz');
-    igual([true, 0, false], [graficas >= 2, await p.n('.impresion, .vista.fuera'), await p.ev(`document.body.classList.contains('imprimiendo')`)]);
+    contiene(texto, 'Balance', 'Acumulado del año', 'Autoconsumo', 'Índice de conversión');
+    igual([true, 0, false], [graficas >= 1, await p.n('.impresion, .vista.fuera'), await p.ev(`document.body.classList.contains('imprimiendo')`)]);
     await p.sana('imprimir');
   });
   await t('F02-S5 Las explicaciones están plegadas', async () => {
@@ -220,7 +234,7 @@ async function ana() {
     if (new Date().getMonth() || new Date().getDate() > 8) for (const x of b) contiene(x, 'Al ritmo de los últimos', 'no se alcanza');   // con menos de 7 días de año no hay ritmo
   });
   await t('F11-S3 Abrir la gráfica de cada factor', async () => {
-    await p.ir('gallinas');
+    await p.ir('puestas');
     await p.espera(`document.querySelector('[data-factor]')`, 'los factores');
     const dias = Number((await p.texto('[data-clima]')).match(/(\d+) días/)[1]);
     await p.pulsa('[data-clima-tramo]:not([hidden]) [data-factor]');
@@ -241,14 +255,14 @@ async function ana() {
     igual(false, (await dia(D(-2))).includes('🌧️'));
   });
   await t('F13-S6 La app recuerda el interruptor', async () => {
-    await p.ir('compras');
+    await p.ir('almacen');
     igual(false, await p.ev(`document.querySelector('[data-gasto-con-amort]').checked`));
     await p.repinta(() => p.pulsa('[data-gasto-con-amort]'));
-    await p.arranca('compras');
+    await p.arranca('almacen');
     igual(true, await p.ev(`document.querySelector('[data-gasto-con-amort]').checked`));
     contiene(await p.texto('.gasto-diario'), 'Inmovilizado');
   });
-  await t('F13-S7 Gastos por categoría en la pantalla Gastos', async () => {
+  await t('F13-S7 Gastos por categoría en Compras', async () => {
     await p.ir('compras');
     await p.repinta(() => p.ev(`(() => { const f = document.querySelector('[data-filtro]'); f.desde.value = '${D(-60)}'; f.hasta.value = '${D(0)}'; f.requestSubmit(); })()`));
     const tarjeta = await p.ev(`[...document.querySelectorAll('#vista section')].find((s) => s.innerText.includes('Gastos por categoría')).innerText.replace(/\\s+/g, ' ')`);
@@ -332,6 +346,9 @@ async function ana() {
     contiene((await p.texto('[data-ficha]')).toLowerCase(), 'suele llevarse 12 huevos', 'enlaces en vigor');
     igual(3, await p.n('[data-ficha] li[data-accion="editar-venta"]'));
     await p.sana('ficha');
+    await p.ancho(1100);
+    await p.sana('ficha ancha');
+    await p.ancho(400);
     const relleno = () => p.ev(`(() => { const f = [...document.querySelectorAll('dialog[open] form')].at(-1); return [Number(f.comprador.value), f.cant_n.value * f.cant_u.value]; })()`);
     const cancela = () => p.pulsa('dialog[open] [data-d="cancelar"]');
     await p.pulsa('[data-f="venta"]');
@@ -401,6 +418,8 @@ async function leo() {
   await t('F16-S6 La temperatura y la luz, para toda la familia', async () => {
     await p.ir('puestas');
     await p.espera(`document.querySelector('[data-clima] [data-factor]')`, 'los factores');
+    igual([1, 1, 1], [await p.n('.clima-max'), await p.n('.clima-media'), await p.n('.clima-min')]);
+    contiene(await p.texto('.grafico-clima + .g-leyenda'), 'Máxima Media Mínima');
   });
 }
 
@@ -408,7 +427,7 @@ try {
   if (CAPTURAS) mkdirSync(CAPTURAS, { recursive: true });
   await hasta(() => conecta(`${BASE}huevera.html`), 'el servidor de PHP');
   await hasta(() => conecta(`http://127.0.0.1:${cdp}/json/version`), 'Chromium', 20000);
-  for (const r of await Promise.allSettled([anaPantallas(), ana(), leo()])) if (r.status === 'rejected') { mal++; console.log(`FALLA pantallas: ${r.reason.stack}`); }
+  for (const r of await Promise.allSettled([anaPantallas('móvil', 400), anaPantallas('ordenador', 1100), ana(), leo()])) if (r.status === 'rejected') { mal++; console.log(`FALLA pantallas: ${r.reason.stack}`); }
 } catch (e) { mal++; console.log(`FALLA pantallas: ${e.message}`); }
 await cerrar();
 if (existsSync(`${DIR}/errores`)) { mal++; console.log(`FALLA errores de PHP:\n${readFileSync(`${DIR}/errores`, 'utf8').slice(0, 1500)}`); }

@@ -12,8 +12,10 @@ Feature: Pantallas con pestañas
 
     @F16-S1
     Scenario: Almacén dentro de Gastos
-      When Ana abre Gastos y pulsa la pestaña «Almacén»
-      Then ve los sacos y el inmovilizado
+      When Ana abre Gastos por primera vez
+      Then está en «Almacén», la primera pestaña, y ve el gasto diario, los sacos y el inmovilizado
+      And en «Compras» ve la lista de gastos y los gastos por categoría
+      And las fechas elegidas valen para las dos
       And el menú marca Gastos
       And los enlaces antiguos a Almacén y a Sacos abren esa pestaña
 
@@ -32,21 +34,21 @@ Feature: Pantallas con pestañas
   Rule: Informes debe tener tres pestañas y salir entero al imprimir
 
     @F16-S4
-    Scenario: Dinero, Huevos y Gallinas
+    Scenario: Dinero, Autoconsumo y Gallinas
       When Ana recorre las pestañas de Informes
       Then en Dinero ve el balance, el acumulado del año, el coste por docena y la comparación con el supermercado
-      And en Huevos ve el autoconsumo
-      And en Gallinas ve el índice de conversión y «Puestas, temperatura y luz»
+      And en Autoconsumo ve los huevos que se comió la familia
+      And en Gallinas ve el índice de conversión del pienso
       And las fechas elegidas valen para las tres
 
     @F16-S5
     Scenario: Imprimir los informes
-      Given Ana está en la pestaña Huevos
+      Given Ana está en la pestaña Autoconsumo
       When pulsa «Imprimir / PDF»
       Then el documento lleva las tres pestañas
 
     @F16-S6
     Scenario: La temperatura y la luz, para toda la familia
-      When Leo abre Puestas
-      Then ve «Puestas, temperatura y luz», porque no tiene acceso a Informes
-      And Ana no la ve repetida en Puestas
+      When Leo o Ana abren Puestas
+      Then ven «Puestas, temperatura y luz»
+      And la gráfica tiene la temperatura máxima, la media y la mínima

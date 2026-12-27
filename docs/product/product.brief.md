@@ -40,6 +40,7 @@ Lo que hace Chicken Run hoy. Sin enlace, el comportamiento aún no está especif
 - [Ventas que vienen de un encargo](features/F15.ventas-de-un-encargo.feature)
 - [Pantallas con pestañas](features/F16.pantallas-con-pestanas.feature)
 - [Ficha del comprador](features/F17.ficha-del-comprador.feature)
+- [Edad de las gallinas por lotes](features/F18.edad-de-las-gallinas.feature)
 - Recogidas con autor, hora y observaciones. Censo de gallinas y tasa de puesta.
 - Huevos recibidos de otras personas, separados de los propios.
 - Salidas: ventas, regalos, autoconsumo y descartes. Encargos con previsión.

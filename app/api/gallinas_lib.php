@@ -45,6 +45,45 @@ function gallinas_en(?string $fecha = null): int
 }
 
 /**
+ * Lotes con gallinas hoy, del más antiguo al más reciente: [{desde, compra (bool), llegaron, quedan, motivo_txt, descripcion}]. Cada alta es un lote.
+ * desde: el día de su compra en Gastos (categoría Gallinas) o, si no hay, el del alta. El gasto puede no estar enlazado con el alta (el censo
+ * inicial, o una compra apuntada solo en Gastos): entonces vale el más cercano sin usar, hasta 31 días después del alta; si el alta es una
+ * compra, también como mucho 31 días antes. No se sabe qué gallina causa baja: se resta del lote más antiguo.
+ */
+function lotes_gallinas(): array
+{
+    $st = db()->prepare('SELECT gs.id, gs.fecha FROM gastos gs JOIN categorias c ON c.id = gs.categoria_id WHERE c.nombre = ? COLLATE NOCASE
+                         AND gs.id NOT IN (SELECT gasto_id FROM gallinas WHERE gasto_id IS NOT NULL) ORDER BY gs.fecha, gs.id');
+    $st->execute([CATEGORIA_GALLINAS]);
+    $sueltos = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    $lotes = [];
+    foreach (array_reverse(movimientos_gallinas(null, date('Y-m-d'))) as $m) {
+        if ($m['cantidad'] < 0) {
+            $quitar = -$m['cantidad'];
+            foreach ($lotes as &$l) { $n = min($quitar, $l['quedan']); $l['quedan'] -= $n; $quitar -= $n; }
+            unset($l);
+            continue;
+        }
+        $compra = $m['importe_cent'] !== null;
+        $desde = $m['fecha'];
+        if (!$compra && in_array($m['motivo'], ['inicial', 'compra'], true)) {
+            $mejor = null;
+            foreach ($sueltos as $id => $f) {
+                $d = (int) round((strtotime("$f 12:00") - strtotime("{$m['fecha']} 12:00")) / 86400);
+                if ($d > 31 || ($d < -31 && $m['motivo'] === 'compra')) continue;
+                if ($mejor === null || abs($d) < $mejor[1]) $mejor = [$id, abs($d)];
+            }
+            if ($mejor) { $desde = $sueltos[$mejor[0]]; $compra = true; unset($sueltos[$mejor[0]]); }
+        }
+        $lotes[] = ['desde' => $desde, 'compra' => $compra, 'llegaron' => $m['cantidad'], 'quedan' => $m['cantidad'],
+                    'motivo_txt' => $m['motivo_txt'], 'descripcion' => $m['descripcion']];
+    }
+    $lotes = array_values(array_filter($lotes, fn($l) => $l['quedan'] > 0));
+    usort($lotes, fn($a, $b) => $a['desde'] <=> $b['desde']);
+    return $lotes;
+}
+
+/**
  * Tasa de puesta de un periodo (hasta hoy como mucho), contando solo los días con censo (desde el primer
  * movimiento): ['dias', 'gallina_dias', 'puestos', 'media_gallinas'] o null si no hay días con gallinas.
  */

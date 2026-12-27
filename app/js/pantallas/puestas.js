@@ -136,7 +136,7 @@ export async function vistaPuestas(el) {
     ${htmlGallinas(gallinas)}
     <section class="tarjeta">${cuerpo}</section>
     ${htmlDiaSemana(gallinas.semana)}
-    ${estado.admin ? '<p class="pequeno suave">🌤️ La puesta comparada con la temperatura y la luz está en <a href="#gallinas">Informes → Gallinas</a>.</p>' : htmlClima()}
+    ${htmlClima()}
     <section class="tarjeta bloque" id="mapa-calor">
       <div class="cabecera-bloque"><h2>🗓️ Mapa del año</h2>
         <select data-mapa aria-label="De quién"><option value="">Todos</option></select></div>
@@ -156,7 +156,6 @@ export async function vistaPuestas(el) {
         : '<p class="vacio">No hay huevos recibidos en este periodo.</p>'}
     </section>`;
   pintarMapa($('#mapa-calor', el)).catch(() => {});
-  if (estado.admin) return;   // los administradores tienen esta tarjeta en Informes → Gallinas
   // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
   rellenarClima($('[data-clima]', el), f);
 }

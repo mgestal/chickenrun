@@ -18,6 +18,7 @@ Feature: Ficha del comprador
       Then ve 3 entregas, 30 huevos, 6 de ellos gratis, y una entrega cada 10 días
       And ve el encargo pendiente y el enlace con su último día
       And no ve nada de otros compradores
+      And la ficha cabe a lo ancho en el móvil y en el ordenador
 
     @F17-S2
     Scenario: Cantidad habitual

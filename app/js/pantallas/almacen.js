@@ -5,11 +5,17 @@ import { estado } from '../nucleo/estado.js';
 import {
   deIso, docenas, esc, euros, eurosPlano, fechaTabla, fmtAnios, fmtDias, fmtFecha, fmtFechaCorta, fmtNum, kgTxt,
 } from '../nucleo/util.js';
-import { emojiSaco } from '../comun/gastos.js';
+import { emojiSaco, tarjetaGastoDiario } from '../comun/gastos.js';
 
 // Almacén: una pestaña por categoría de sacos (Pienso, Saneamiento) y otra para el inmovilizado (estado.sacosLinea = 'inmov').
+// Encima, el gasto diario de todas las categorías.
 export async function vistaAlmacen(el) {
-  const d = await api('sacos.php');
+  const [d, gastoDiario] = await Promise.all([api('sacos.php'), tarjetaGastoDiario()]);
+  pintarAlmacen(el, d);
+  if (d.lineas.length || d.inmovilizado.categorias.length) el.insertAdjacentHTML('afterbegin', gastoDiario);
+}
+
+function pintarAlmacen(el, d) {
   const inm = d.inmovilizado;
   const hayInmov = inm.categorias.length > 0;
   if (!d.lineas.length && !hayInmov) {

@@ -64,9 +64,9 @@ function verCreditos() {
   });
 }
 
-const GASTOS_TABS = { compras: '🧾 Gastos', almacen: '🏪 Almacén' };
+const GASTOS_TABS = { almacen: '🏪 Almacén', compras: '🧾 Compras' };
 
-/** Gastos y Almacén, en dos pestañas. */
+/** Gastos, en dos pestañas: Almacén y Compras. */
 async function vistaGastosAlmacen(el) {
   await (estado.gastosTab === 'almacen' ? vistaAlmacen : vistaGastos)(el);
   el.insertAdjacentHTML('afterbegin', htmlPestanas(GASTOS_TABS, estado.gastosTab));
@@ -257,7 +257,6 @@ async function accion(btn) {
 
 function filtroActual() {
   const v = $('#vista').dataset.vista;
-  if (v === 'gastos' && estado.gastosTab === 'almacen') return null;
   return { ventas: estado.filtroVentas, gastos: estado.filtroGastos, informes: estado.filtroInformes, puestas: estado.filtroPuestas }[v] ?? null;
 }
 

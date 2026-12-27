@@ -685,6 +685,30 @@ test('F17-S5 Un comprador que no existe', function () {
     bien(404, 'GET', "compradores.php?ficha=$d");
 });
 
+// ---------------------------------------------------------------- F18 Edad de las gallinas
+
+function lotes(): array { return array_map(fn($l) => [$l['desde'], $l['compra'], $l['llegaron'], $l['quedan']], bien(200, 'GET', 'gallinas.php?lotes=1')['lotes']); }
+function censo(int $n, int $cantidad, string $motivo): void { alta($GLOBALS['P'], 'gallinas', ['fecha' => D($n), 'cantidad' => $cantidad, 'motivo' => $motivo]); }
+test('F18-S1 El censo inicial con su compra en Gastos', function () {
+    gasto($GLOBALS['P'], D(-100), 'Gallinas', 8000);
+    gasto($GLOBALS['P'], D(-101), 'Pienso', 2000);
+    censo(-60, 8, 'inicial');
+    igual([[D(-100), true, 8, 8]], lotes());
+});
+test('F18-S2 Un alta sin compra apuntada', function () {
+    censo(-60, 8, 'inicial');
+    igual([[D(-60), false, 8, 8]], lotes());
+});
+test('F18-S3 Dos lotes y una baja', function () {
+    bien(201, 'POST', 'gallinas.php', ['fecha' => D(-300), 'tipo' => 'alta', 'cantidad' => 6, 'motivo' => 'compra', 'importe_cent' => 6000]);
+    gasto($GLOBALS['P'], D(-52), 'Gallinas', 3000);   // apuntada en Gastos, sin enlazar
+    censo(-50, 3, 'compra');
+    censo(-10, -1, 'muerte');
+    igual([[D(-300), true, 6, 5], [D(-52), true, 3, 3]], lotes());
+    censo(-5, -5, 'venta');
+    igual([[D(-52), true, 3, 3]], lotes());
+});
+
 // ---------------------------------------------------------------- Permisos
 
 test('El dinero es solo para administradores', function () {

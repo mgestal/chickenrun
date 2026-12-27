@@ -32,6 +32,8 @@ function diasClima(dias, desde, hasta) {
   return out;
 }
 
+/** Temperatura media del día o, si no se conoce, la mitad entre la máxima y la mínima; null sin datos. */
+const tempMedia = (d) => d.media ?? (d.max === null || d.min === null ? null : (d.max + d.min) / 2);
 const grados = (v) => `${v.toLocaleString('es-ES', { maximumFractionDigits: 1 })} °C`;
 const horaEje = (v) => { const m = Math.round(v * 60); return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };   // 9,25 → 9 h 15
 const TEMPERATURA = { unidad: ' en °C', fmt: grados, fmtEje: (v) => `${v}°`, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 grados más' };
@@ -43,7 +45,7 @@ const TEMPERATURA = { unidad: ' en °C', fmt: grados, fmtEje: (v) => `${v}°`, p
 const CLIMA_FACTORES = [
   { nombre: '☀️ Horas de luz', eje: 'Horas de luz', texto: 'las horas de luz', valor: (d) => d.luz, fmt: (v) => fmtLuz(v * 3600), fmtEje: horaEje, pasos: [1 / 12, 1 / 6, 1 / 4, 1 / 2, 1, 2], salto: 1, saltoTxt: 'hora más de luz' },
   { nombre: '🌡️ Temp. máxima', eje: 'Temperatura máxima (°C)', texto: 'la temperatura máxima', valor: (d) => d.max, ...TEMPERATURA },
-  { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: (d) => d.media ?? (d.max === null || d.min === null ? null : (d.max + d.min) / 2), ...TEMPERATURA },
+  { nombre: '🌡️ Temp. media', eje: 'Temperatura media (°C)', texto: 'la temperatura media', valor: tempMedia, ...TEMPERATURA },
   { nombre: '🌡️ Temp. mínima', eje: 'Temperatura mínima (°C)', texto: 'la temperatura mínima', valor: (d) => d.min, ...TEMPERATURA },
   { nombre: '🥵 ITH máximo', eje: 'ITH máximo', texto: 'el ITH máximo', valor: (d) => d.ith, fmt: (v) => String(Math.round(v)), fmtEje: String, pasos: [1, 2, 5, 10], salto: 5, saltoTxt: '5 puntos más de ITH' },
   { nombre: '🌧️ Lluvia', eje: 'Lluvia del día (mm)', texto: 'la lluvia', unidad: ' en mm', valor: (d) => d.lluvia, fmt: fmtLluvia, fmtEje: (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 }), pasos: [0.2, 0.5, 1, 2, 5, 10, 20], salto: 10, saltoTxt: '10 mm más de lluvia' },
@@ -143,17 +145,17 @@ export async function rellenarClima(sec, f) {
     const grupos = new Map();
     for (const d of dias) {
       const k = claveGrupo(d.fecha, gran);
-      if (!grupos.has(k)) grupos.set(k, { k, huevos: 0, gdias: 0, n: 0, nt: 0, max: 0, min: 0, luz: 0, ni: 0, ith: 0, estres: 0 });
+      if (!grupos.has(k)) grupos.set(k, { k, huevos: 0, gdias: 0, n: 0, nt: 0, max: 0, min: 0, med: 0, luz: 0, ni: 0, ith: 0, estres: 0 });
       const g = grupos.get(k);
       g.n++; g.huevos += d.huevos; g.gdias += d.gallinas;
-      if (d.max !== null) { g.nt++; g.max += d.max; g.min += d.min; g.luz += d.luz; }
+      if (d.max !== null) { g.nt++; g.max += d.max; g.min += d.min; g.med += tempMedia(d); g.luz += d.luz; }
       if (d.ith !== null) { g.ni++; g.ith += d.ith; if (d.ith >= ITH_ALERTA) g.estres++; }
     }
     const media = gran !== 'dia';
     const puntos = [...grupos.values()].map((g) => ({
       ...etiquetasGrupo(g.k, gran, variosMeses, variosAnios),
       tasa: g.gdias ? g.huevos / g.gdias : null, huevos: g.huevos, gallinas: g.gdias / g.n,
-      max: g.nt ? g.max / g.nt : null, min: g.nt ? g.min / g.nt : null, luz: g.nt ? g.luz / g.nt : null,
+      max: g.nt ? g.max / g.nt : null, min: g.nt ? g.min / g.nt : null, med: g.nt ? g.med / g.nt : null, luz: g.nt ? g.luz / g.nt : null,
       ith: g.ni ? g.ith / g.ni : null, estres: g.estres,
     }));
 
@@ -183,9 +185,9 @@ export async function rellenarClima(sec, f) {
     const cfg = { puntos, media, dibujar: dibujarClima };
     const id = registrarGrafica(cfg);
     poner(`
-      <p class="g-sub">${media ? `Medias de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos por gallina (barras), horas de luz y temperaturas máxima y mínima (de la estación del gallinero; los días sin ella, de Open-Meteo), cada una con su escala.</p>
-      <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos por gallina, horas de luz y temperaturas máxima y mínima"></div>
-      <div class="g-leyenda"><span><i class="m1"></i>Huevos por gallina${media ? ' y día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-min"></i>Mínima</span></div>
+      <p class="g-sub">${media ? `Medias de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos por gallina (barras), horas de luz y temperaturas máxima, media y mínima (de la estación del gallinero; los días sin ella, de Open-Meteo), cada una con su escala.</p>
+      <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos por gallina, horas de luz y temperaturas máxima, media y mínima"></div>
+      <div class="g-leyenda"><span><i class="m1"></i>Huevos por gallina${media ? ' y día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-media"></i>Media</span><span><i class="m-min"></i>Mínima</span></div>
       ${relacion}
       ${htmlEstresCalor(estresCalor(dias), estresCalor(diasClima(cl.dias, an.desde, an.hasta)), tituloA)}`);
     const c = $('[data-grafico]', sec);
@@ -252,7 +254,7 @@ function dibujarClima(cont, cfg) {
     P.forEach((p, i) => { if (p[k] === null) { pluma = 'M'; return; } d += `${pluma}${xc(i).toFixed(1)},${y(p[k]).toFixed(1)}`; pluma = 'L'; });
     return d ? `<path class="${clase}" d="${d}"/>` : '';
   };
-  s += linea('max', yT, 'clima-max') + linea('min', yT, 'clima-min') + linea('luz', yL, 'clima-luz');
+  s += linea('max', yT, 'clima-max') + linea('med', yT, 'clima-media') + linea('min', yT, 'clima-min') + linea('luz', yL, 'clima-luz');
   s += '</svg><div class="g-tip" hidden></div>';
   cont.innerHTML = s;
 
@@ -268,7 +270,7 @@ function dibujarClima(cont, cfg) {
     const huevos = p.tasa === null ? '🥚 Sin gallinas en el censo'
       : `🥚 ${esc(num(p.tasa))} huevos por gallina${cfg.media ? ' y día' : ''}<br><span class="suave">${cfg.media ? `${esc(huevosTxt(p.huevos))} · ${esc(num(p.gallinas, 1))} gallinas de media` : `${esc(huevosTxt(p.huevos))} · ${p.gallinas} gallinas`}</span>`;
     tip.innerHTML = `<b>${esc(p.largo)}</b><br>${huevos}`
-      + (p.max === null ? '<br>Sin datos del tiempo' : `<br>🌡️ máx. ${esc(fmtTemp(p.max))} · mín. ${esc(fmtTemp(p.min))}<br>☀️ ${esc(fmtLuz(p.luz * 3600))} de luz`)
+      + (p.max === null ? '<br>Sin datos del tiempo' : `<br>🌡️ máx. ${esc(fmtTemp(p.max))} · media ${esc(fmtTemp(p.med))} · mín. ${esc(fmtTemp(p.min))}<br>☀️ ${esc(fmtLuz(p.luz * 3600))} de luz`)
       + (p.ith === null ? '' : cfg.media ? `<br>🥵 ITH máx. medio ${Math.round(p.ith)}${p.estres ? ` · ${p.estres} ${p.estres === 1 ? 'día' : 'días'} de estrés` : ''}` : `<br>${esc(textoIth({ ith: p.ith, estres: 0 }))}`);
     tip.hidden = false;
     tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2))}px`;

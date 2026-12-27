@@ -70,6 +70,7 @@ export async function abrirFichaComprador(id) {
   const pedir = () => Promise.all([api(`compradores.php?ficha=${id}`), api(`ventas.php?comprador_id=${id}&desde=2000-01-01`)]);
   let [ficha, ventas] = await pedir();
   const dlg = abrirVentana({ titulo: ficha.comprador.nombre, html: '<div data-ficha></div>' });
+  dlg.classList.add('ficha');
   const caja = $('[data-ficha]', dlg);
   const pintar = () => { $('h2', dlg).textContent = `👤 ${ficha.comprador.nombre}`; caja.innerHTML = htmlFicha(ficha, ventas); };
   pintar();

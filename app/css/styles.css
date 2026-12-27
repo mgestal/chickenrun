@@ -990,7 +990,7 @@ a.btn { text-decoration: none; }
 .recordatorio-apuesta { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .9rem;
   background: #F3ECFB; border-color: #D9C8EE; color: var(--tinta); text-decoration: none; line-height: 1.5; }
 .recordatorio-apuesta .btn { flex: none; }
-.pestanas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: #fff; }
+.pestanas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 0; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: #fff; }
 .pestanas .chip { justify-content: center; border: 0; border-radius: 0; min-height: 40px; white-space: nowrap; padding-inline: .3rem; }
 .pestanas .chip + .chip { border-left: 1px solid var(--borde); }
 
@@ -1115,12 +1115,14 @@ dialog.arcade.con-mando canvas { height: calc(100% - 150px); }
 @media (max-width: 480px) { .cr-lista .cr-fila { grid-template-columns: 8rem minmax(0, 1fr) 5.4rem; gap: .4rem; } .cr-nombre { font-size: .82rem; } .cr-lista small { font-size: .7rem; } }
 .clima-luz { fill: none; stroke: #7E57C2; stroke-width: 2.6; stroke-linejoin: round; }
 .clima-max { fill: none; stroke: #C0392B; stroke-width: 2; stroke-linejoin: round; }
+.clima-media { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-dasharray: 5 3; stroke-linejoin: round; }
 .clima-min { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; }
 .clima-banda { fill: rgba(224, 122, 31, .10); }
 .clima-cero { stroke: var(--azul); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
 .clima-luz-eje { fill: #5E35B1; }
 .g-leyenda .m-luz { background: #7E57C2; height: 3px; }
 .g-leyenda .m-max { background: #C0392B; height: 3px; }
+.g-leyenda .m-media { background: none; height: 0; border-top: 2px dashed var(--tinta); border-radius: 0; vertical-align: 3px; }
 .g-leyenda .m-min { background: var(--azul); height: 3px; }
 .grafico-clima + .g-leyenda { flex-wrap: wrap; margin-left: 0; gap: .3rem .9rem; }
 
@@ -1170,6 +1172,7 @@ line.d-recta.dudosa { stroke-dasharray: 6 5; }
 .g-leyenda i.d-recta.dudosa { border-top-style: dashed; }
 
 /* Gastos: gasto diario */
+.gasto-diario .balance-cab { margin-bottom: .7rem; }
 .gd-total { margin: .5rem 0 0; font-size: 1.1rem; }
 .gd-total b { font-size: 2rem; line-height: 1.1; }
 
@@ -1206,4 +1209,8 @@ img.etiqueta { display: block; width: 100%; max-width: 420px; margin: 0 auto; bo
 
 /* ---------- Ficha del comprador (comprador.js) ---------- */
 .nombre-ficha { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+dialog.ficha { width: min(760px, 94vw); }
+.ficha .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1rem; }
+.ficha .cifra .val { font-size: 1.5rem; }
+@media (min-width: 800px) { .ficha .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ficha-nota { white-space: pre-line; background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: .5rem .7rem; }

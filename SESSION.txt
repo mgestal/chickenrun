@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir de la v176 a la v185 al hosting (propietario).
+- Subir de la v176 a la v188 al hosting (propietario).
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
-- v185: Informes en tres pestañas, Almacén dentro de Gastos y Diario dentro de Calendario; etiqueta para imprimir y ficha del comprador (esquema 20). Las pantallas tienen tests automáticos en Chromium: los 120 Escenarios tienen test.
-- v184: el enlace de la huevera dice cuántos días hace que se entregaron los huevos. Probada con tests y en Chromium con datos ficticios.
-- v179 a v183: los enlaces de las hueveras caducan a los 21 días (se cambia en Ajustes → Ventas) y se pueden anular los de un comprador o todos; etiquetas de frescura nuevas: «Extrafrescos (recién puestos)» de 0 a 2 días y «Fuera de fecha preferente» en granate. Probada con tests y en Chromium a 400 px con datos ficticios.
+- v188: edad de las gallinas por lotes en Informes → Gallinas. Probada con tests en Chromium.
+- v187: en Gastos, Almacén va primero y tiene el gasto diario; la otra pestaña se llama Compras. Probada con tests en Chromium.
+- v186: ficha del comprador más ancha, temperatura y luz otra vez en Puestas para todos, con la temperatura media en la gráfica, y pestaña Autoconsumo en Informes. Probada con tests, también a 1100 px.
 
 BLOCK
 -----

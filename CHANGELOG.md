@@ -6,6 +6,37 @@
 
 - Nada todavía.
 
+## v188 - 2026-12-27
+
+### Añadido
+
+- Informes, Gallinas: edad de las gallinas por lotes, contada desde la compra apuntada en Gastos.
+
+### Corregido
+
+- El nombre de la pestaña Autoconsumo salía cortado en el móvil.
+
+## v187 - 2026-12-27
+
+### Cambiado
+
+- Gastos: Almacén es la primera pestaña, con la tarjeta «Gasto diario», y la otra se llama ahora Compras. Las fechas elegidas valen para las dos.
+
+## v186 - 2026-12-27
+
+### Añadido
+
+- Puestas, temperatura y luz: línea de la temperatura media en la gráfica.
+
+### Cambiado
+
+- «Puestas, temperatura y luz» vuelve a Puestas para todos los usuarios, también los administradores.
+- Informes: la pestaña Huevos se llama ahora Autoconsumo.
+
+### Corregido
+
+- Ficha del comprador: más ancha en el ordenador, sin barra de desplazamiento horizontal.
+
 ## v185 - 2026-12-27
 
 ### Añadido

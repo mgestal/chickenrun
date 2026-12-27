@@ -4,7 +4,7 @@ import { abrirDialogo, autorTxt, htmlListaPaginada } from '../nucleo/componentes
 import { estado } from '../nucleo/estado.js';
 import { refrescar } from '../nucleo/router.js';
 import {
-  $$, aviso, docenas, esc, euros, eurosPlano, fmtDias, fmtFecha, fmtNum, hoy, parseEuros,
+  $$, aviso, deIso, diasEntre, docenas, esc, euros, eurosPlano, fmtDias, fmtFecha, fmtNum, hoy, parseEuros,
 } from '../nucleo/util.js';
 
 /** Alta o baja de gallinas (solo administradores). m: movimiento existente para corregirlo o borrarlo. */
@@ -100,5 +100,31 @@ export function htmlGallinas(g) {
         ${htmlListaPaginada('gallinas', 'todo', g.movimientos, filaGallinas)}
       </details>`
       : `<p class="vacio">Aún no hay gallinas apuntadas.${estado.admin ? ' Pulsa «+ Alta» y apunta las que tenéis.' : ''}</p>`}
+    </section>`;
+}
+
+/** Tiempo desde un día: «1 año y 3 meses», «8 meses» o, con menos de dos meses, en días. */
+function edadTexto(desde) {
+  const a = deIso(desde), b = deIso(hoy());
+  const meses = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
+  if (meses < 2) return fmtDias(diasEntre(desde, hoy()));
+  const an = Math.floor(meses / 12), m = meses % 12;
+  return [an && `${an} ${an === 1 ? 'año' : 'años'}`, m && `${m} ${m === 1 ? 'mes' : 'meses'}`].filter(Boolean).join(' y ');
+}
+
+/** Tarjeta «Edad de las gallinas» de Informes: un lote por alta, contado desde su compra (gallinas.php?lotes=1). */
+export function htmlEdadGallinas(lotes) {
+  const dudas = lotes.length > 1 && lotes.some((l) => l.quedan < l.llegaron);
+  return `<section class="tarjeta bloque edad-gallinas">
+      <h2>🎂 Edad de las gallinas</h2>
+      ${lotes.length ? `<table class="tabla-compacta">
+        <thead><tr><th>Lote</th><th>Gallinas</th><th>Edad</th></tr></thead>
+        <tbody>${lotes.map((l) => `<tr>
+          <td>${l.compra ? 'Compra' : esc(l.motivo_txt)} del ${fmtFecha(l.desde)}${l.descripcion ? `<br><small class="suave">${esc(l.descripcion)}</small>` : ''}</td>
+          <td>${fmtNum(l.quedan)}${l.quedan < l.llegaron ? ` <small class="suave">de ${fmtNum(l.llegaron)}</small>` : ''}</td>
+          <td><b>${edadTexto(l.desde)}</b><br><small class="suave">${fmtNum(Math.floor(diasEntre(l.desde, hoy()) / 7))} semanas</small></td></tr>`).join('')}</tbody>
+      </table>
+      <p class="pequeno suave">Edad a día de hoy, contada desde la compra apuntada en Gastos${lotes.every((l) => l.compra) ? '' : ' o, si no la hay, desde el alta'}. No incluye los meses que tuvieran al llegar.${dudas ? ' Como no se sabe de qué lote era cada baja, se restan del más antiguo.' : ''}</p>`
+    : '<p class="vacio">No hay gallinas apuntadas. Se apuntan en <a href="#puestas">Puestas</a>, con «+ Alta».</p>'}
     </section>`;
 }

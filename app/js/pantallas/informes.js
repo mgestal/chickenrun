@@ -1,4 +1,4 @@
-// Pantalla Informes, en tres pestañas: Dinero (balance, acumulado, coste por docena, supermercado), Huevos (autoconsumo) y Gallinas (conversión del pienso, temperatura y luz).
+// Pantalla Informes, en tres pestañas: Dinero (balance, acumulado, coste por docena, supermercado), Autoconsumo (#huevos) y Gallinas (edad y conversión del pienso).
 import { api } from '../nucleo/api.js';
 import { filtroInicial, htmlFiltroFechas, htmlListaPaginada, htmlPestanas, imprimirCaja, thCorto } from '../nucleo/componentes.js';
 import { estado } from '../nucleo/estado.js';
@@ -7,8 +7,8 @@ import {
   $, $$, cadaDias, dec, deIso, diaMes, diasEntre, docenas, esc, euros, eurosPlano, fechaTabla, fmtFecha, fmtNum, hoy,
   huevosTxt, inicioMes, kgTxt, nombreMes, sumarDias, sumarMeses,
 } from '../nucleo/util.js';
-import { htmlClima, rellenarClima } from '../comun/clima.js';
 import { chipEdad, chipRango } from '../comun/frescura.js';
+import { htmlEdadGallinas } from '../comun/gallinas.js';
 
 /** Informes: una fila por cada salida de autoconsumo del periodo (paginada), con su frescura al salir. */
 function htmlAutoconsumoInforme(a) {
@@ -272,9 +272,9 @@ function htmlSuper(bal) {
     </section>`;
 }
 
-export const INFORMES_TABS = { dinero: '💶 Dinero', huevos: '🥚 Huevos', gallinas: '🐔 Gallinas' };
+export const INFORMES_TABS = { dinero: '💶 Dinero', huevos: '🍳 Autoconsumo', gallinas: '🐔 Gallinas' };
 
-/** Pinta la pestaña elegida; con todo = true, las tres seguidas y ya completas (para imprimir). */
+/** Pinta la pestaña elegida; con todo = true, las tres seguidas (para imprimir). */
 export async function vistaInformes(el, todo = false) {
   const tab = INFORMES_TABS[estado.informesTab] ? estado.informesTab : 'dinero';
   const ver = (k) => todo || k === tab;
@@ -282,12 +282,13 @@ export async function vistaInformes(el, todo = false) {
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
   const ant = periodoAnterior(f.desde, f.hasta);
   const balDe = (p) => api(`informes.php?tipo=balance&desde=${p.desde}&hasta=${p.hasta}`).catch(() => null);
-  const [comp, bal, balAnt, balCompleto, acum] = await Promise.all([
+  const [comp, bal, balAnt, balCompleto, acum, gal] = await Promise.all([
     ver('huevos') ? api(`informes.php?tipo=compradores&${q}`) : null,
     api(`informes.php?tipo=balance&${q}`),
     ant ? balDe(ant) : null,
     ant?.tramo ? balDe(ant.completo) : null,
     ver('dinero') ? htmlAcumulado() : '',
+    ver('gallinas') ? api('gallinas.php?lotes=1') : null,
   ]);
   // Comparación con el periodo anterior: variación en % (huevos, ingresos, gastos) o en euros (balances, costes por docena).
   // bueno: 1 si subir es bueno (verde), -1 si es malo (rojo), 0 neutro.
@@ -564,10 +565,8 @@ export async function vistaInformes(el, todo = false) {
     </section>` : ''}
 
     ${ver('gallinas') ? `${parte('gallinas')}
-    ${htmlConversion(bal.conversion, B?.conversion, varCard)}
-    ${htmlClima()}` : ''}`;
-  const clima = $('[data-clima]', el);
-  if (clima) { const listo = rellenarClima(clima, f); if (todo) await listo; }   // el tiempo llega aparte: no retrasa la pantalla
+    ${htmlEdadGallinas(gal.lotes)}
+    ${htmlConversion(bal.conversion, B?.conversion, varCard)}` : ''}`;
 }
 
 // Referencias por docena (kg de pienso): líneas comerciales intensivas y gallinas camperas, autóctonas o caseras.
@@ -580,9 +579,9 @@ const CONVERSION_REF = { intensiva: [1.3, 1.6], casera: [1.8, 2.5] };
 function htmlConversion(cv, ant, varCard) {
   if (!cv) return '';
   const titulo = '<h2>🌾 Índice de conversión del pienso</h2>';
-  const sinKg = cv.sin_kg ? `<p class="pequeno aviso-linea">⚠️ ${cv.sin_kg === 1 ? 'Un saco de pienso del periodo no tiene' : `${cv.sin_kg} sacos de pienso del periodo no tienen`} el peso apuntado: sus días no cuentan. Apúntalo en <a href="#compras">Gastos</a>.</p>` : '';
+  const sinKg = cv.sin_kg ? `<p class="pequeno aviso-linea">⚠️ ${cv.sin_kg === 1 ? 'Un saco de pienso del periodo no tiene' : `${cv.sin_kg} sacos de pienso del periodo no tienen`} el peso apuntado: sus días no cuentan. Apúntalo en <a href="#compras">Gastos → Compras</a>.</p>` : '';
   if (!cv.dias) {
-    return `<section class="tarjeta bloque conversion">${titulo}${sinKg || '<p class="pequeno suave">Para calcularlo, apunta los kg de cada saco de pienso en <a href="#compras">Gastos</a>.</p>'}</section>`;
+    return `<section class="tarjeta bloque conversion">${titulo}${sinKg || '<p class="pequeno suave">Para calcularlo, apunta los kg de cada saco de pienso en <a href="#compras">Gastos → Compras</a>.</p>'}</section>`;
   }
   const [i0, i1] = CONVERSION_REF.intensiva, [c0, c1] = CONVERSION_REF.casera;
   const v = cv.kg_docena;
