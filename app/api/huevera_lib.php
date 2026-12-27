@@ -1,5 +1,6 @@
 <?php
 // Enlace público con los huevos de una venta o un regalo (F14): qué día entró en casa cada uno, sin decir si son propios o recibidos.
+// Del comprador solo sale lo que da nombre_saludo().
 // La tabla enlaces guarda una copia fija de los huevos: corregir después una recogida u otra salida no cambia lo que ve quien lo recibió.
 declare(strict_types=1);
 require_once __DIR__ . '/stock_lib.php';
@@ -21,12 +22,46 @@ function huevera_lotes(int $venta): array
     return $lotes;
 }
 
+/**
+ * Cómo saludar a un comprador: el nombre de pila si parece «Nombre Apellido» («Carmen Pérez» → Carmen, «María José Pérez» → María José);
+ * el nombre entero si es un parentesco, un negocio o una descripción («Tía Carmen», «Bar La Plaza», «Vecina del 3»).
+ */
+function nombre_saludo(string $nombre): string
+{
+    $p = preg_split('/\s+/u', trim($nombre));
+    $resto = array_filter(array_slice($p, 1), fn($x) => !preg_match('/^(de|del|la|las|los|y|e|i|da|do|dos)$/u', $x));
+    $otro = '/^(t[ií][oa]s?|abuel[oa]s?|prim[oa]s?|cuñad[oa]s?|suegr[oa]s?|herman[oa]s?|padrin[oa]|madrina|mamá|papá|vecin[oa]s?|amig[oa]s?|compañer[oa]s?|famil(ia|iares)|casa|don|doña|d\.|dña\.|sr\.?|sra\.?|señora?|dra?\.?|bar|café|cafetería|restaurante|mesón|taberna|hotel|hostal|panadería|pastelería|frutería|carnicería|tienda|súper|supermercado|mercado|cooperativa|asociación|colegio|escuela|club|grupo|oficina|peluquería|farmacia|taller|el|la|los|las)$/iu';
+    if (!$resto || preg_match($otro, $p[0]) || preg_grep('/^\p{Lu}/u', $resto, PREG_GREP_INVERT)) return implode(' ', $p);
+    // Nombres compuestos corrientes: la segunda palabra también es del nombre.
+    $compuesto = '/^(María|Maria|Mª|M\.ª|Mari|José|Jose|Juan|Luis|Ana|Rosa|Miguel|Francisco|Marco|Víctor|Carlos|Pedro|Eva|Marta|Jesús|Ángel|Manuel|Antonio) (José|Jose|María|Maria|Mª|Carmen|Luis|Luisa|Manuel|Antonio|Ángel|Ángeles|Carlos|Pablo|Ramón|Miguel|Isabel|Teresa|Jesús|Dolores|Pilar|Elena|Belén|Rosa|Javier|Ignacio|Francisco|Alberto|Alfonso|Enrique|Cristina|Mar|Paz|Luz|Victoria|Mercedes|Rosario|Fernando|Andrés|Eduardo)$/u';
+    if (preg_match($compuesto, "$p[0] $p[1]")) return "$p[0] $p[1]";
+    return preg_match('/^(María|Maria|Mª|M\.ª) (de|del) (la |los |las )?(\p{Lu}\S+)/u', implode(' ', $p), $m) ? $m[0] : $p[0];
+}
+
+/** Saludo del comprador de una venta; ErrorRegla si la venta no existe. */
+function saludo_de(int $venta): string
+{
+    $st = db()->prepare('SELECT c.nombre FROM ventas v JOIN compradores c ON c.id = v.comprador_id WHERE v.id = ?');
+    $st->execute([$venta]);
+    $n = $st->fetchColumn();
+    return $n === false ? throw new ErrorRegla('Venta no encontrada', 404) : nombre_saludo($n);
+}
+
 /** Código del enlace de una venta, o null si no tiene. */
 function enlace_de(int $venta): ?string
 {
     $st = db()->prepare('SELECT codigo FROM enlaces WHERE venta_id = ?');
     $st->execute([$venta]);
     return $st->fetchColumn() ?: null;
+}
+
+/** La huevera tal como se entregó: {entrega, lotes}. Si hay enlace, los huevos fijos que enseña; si no, los calcula sin guardar nada. */
+function huevera_entregada(int $venta): array
+{
+    $st = db()->prepare('SELECT v.fecha, e.lotes FROM ventas v LEFT JOIN enlaces e ON e.venta_id = v.id WHERE v.id = ?');
+    $st->execute([$venta]);
+    $v = $st->fetch() ?: throw new ErrorRegla('Venta no encontrada', 404);
+    return ['entrega' => $v['fecha'], 'lotes' => $v['lotes'] === null ? huevera_lotes($venta) : json_decode($v['lotes'], true)];
 }
 
 /** Crea el enlace de una venta (o devuelve el que ya tiene). */

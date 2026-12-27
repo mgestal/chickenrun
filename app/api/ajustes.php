@@ -7,7 +7,7 @@ require __DIR__ . '/super_lib.php';
 requerir_admin();
 
 const EDITABLES = ['precio_min_cent', 'precio_max_cent', 'precio_paso_cent',
-                   'lat', 'lon', 'copias_diarias', 'encargos_entregados',
+                   'lat', 'lon', 'copias_diarias',
                    'adivina_cierre', 'adivina_apertura', 'adivina_resultado', 'adivina_exacto', 'adivina_a_uno',
                    'adivina_a_dos', 'oro_prob', 'bot_activo', 'bot_nombre', 'arcade_velocidad',
                    'tarea_limpieza_meses', 'tarea_agua_dias', 'tarea_comida_dias'];
@@ -54,7 +54,6 @@ switch (metodo()) {
 
         $enteros = [
             'copias_diarias' => validar_entero($n['copias_diarias'], 'copias_diarias', 1, 60),
-            'encargos_entregados' => validar_entero($n['encargos_entregados'], 'encargos_entregados', 0, 100),
             'adivina_exacto' => validar_entero($n['adivina_exacto'], 'adivina_exacto', 0, 100),
             'adivina_a_uno' => validar_entero($n['adivina_a_uno'], 'adivina_a_uno', 0, 100),
             'adivina_a_dos' => validar_entero($n['adivina_a_dos'], 'adivina_a_dos', 0, 100),

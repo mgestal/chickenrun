@@ -213,6 +213,7 @@ export async function dialogoVenta(v = null, fecha = null, dia = false, pedido =
     html: `
       ${extra?.html ?? ''}
       ${pedido ? `<p class="pequeno">📋 Encargado el ${fmtFechaCorta(pedido.fecha)}${pedido.nota ? `: ${esc(pedido.nota)}` : ''}. Al guardar la venta, el encargo queda entregado.</p>` : ''}
+      ${v?.encargo_fecha ? `<p class="pequeno">📋 Viene del encargo del ${fmtFechaCorta(v.encargo_fecha)}${v.encargo_nota ? `: ${esc(v.encargo_nota)}` : ''}. Si borras la venta, el encargo vuelve a estar pendiente.</p>` : ''}
       ${campoFecha(v ? v.fecha : fecha ?? hoy(), dia, false)}
       ${desc ? `<input type="hidden" name="comprador" value="">
       <label>Motivo <select name="motivo">${Object.entries(MOTIVOS_DESCARTE).map(([k, t]) =>
@@ -329,6 +330,7 @@ export function filaVenta(v) {
       <div class="princ">
         <strong>${v.descarte ? `🗑️ Descarte · ${esc(motivoDescarte(v.motivo))}` : esc(v.comprador)}</strong>
         <span class="sub">${fmtFechaCorta(v.fecha)} · ${docenas(v.huevos)}${v.gratis ? '' : ` · ${euros(v.precio_docena_cent)}/doc.`}${origenSalidaTxt(v)}${autorTxt(v)}${v.nota ? ` · 📝 ${esc(v.nota)}` : ''}</span>
+        ${v.encargo_fecha ? `<span class="sub sub-encargo">📋 Encargo del ${fmtFechaCorta(v.encargo_fecha)}${v.encargo_nota ? `: ${esc(v.encargo_nota)}` : ''}</span>` : ''}
         ${chipFrescura(frescuraSalida(v))}
       </div>
       <div class="der">${v.gratis ? badgeVenta(v) : `<span class="importe venta">${euros(v.total_cent)}</span>`}${v.autoconsumo || v.descarte ? '' : `<button type="button" class="btn btn-peq btn-enlace" data-accion="enlace-huevera" data-id="${v.id}" title="Enlace a la huevera, con código QR">🔗 Enlace</button>`}</div>

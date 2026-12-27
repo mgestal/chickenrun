@@ -335,15 +335,6 @@ async function ventanaVentas() {
           <div class="der">${c.autoconsumo ? '<span class="estado auto">Autoconsumo</span>' : c.ultima_gratis ? '<span class="estado gratis">Gratis</span>' : `<span class="importe">${euros(c.ultimo_precio_cent ?? c.precio_docena_cent)}/doc.</span>`}</div>
         </li>`).join('')}</ul>` : '<p class="vacio">Sin compradores todavía.</p>'}
       <p class="pequeno suave">A la derecha, el precio por docena de su última venta (o «Gratis» si se le regalaron). Solo se pueden borrar compradores sin ventas ni encargos.</p>
-    </section>
-
-    <section class="seccion-ventana">
-      <h3>Encargos</h3>
-      <form class="filtro" data-form="encargos">
-        <label>Entregados que se ven en Ventas <input type="number" name="encargos_entregados" min="0" max="100" required value="${esc(a.encargos_entregados)}"></label>
-        <button class="btn btn-primario" type="submit">Guardar</button>
-      </form>
-      <p class="pequeno suave">Los últimos encargos ya entregados que aparecen en «Entregados recientemente». 0 = no mostrarlos.</p>
     </section>`;
 }
 
@@ -519,9 +510,6 @@ export async function enviarAjustes(form) {
     aviso('Guardado');
   } else if (tipo === 'copias') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { copias_diarias: Number(form.copias_diarias.value) } });
-    aviso('Guardado');
-  } else if (tipo === 'encargos') {
-    estado.ajustes = await api('ajustes.php', { method: 'PUT', body: { encargos_entregados: Number(form.encargos_entregados.value) } });
     aviso('Guardado');
   } else if (tipo === 'apuestas') {
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: {

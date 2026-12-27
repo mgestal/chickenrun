@@ -542,7 +542,6 @@ rect[data-accion] { cursor: pointer; }
 .encargos .fila.listo strong { color: var(--c-venta); }
 .estado.listo { background: #E3F4E6; color: #1F6B32; text-transform: none; }
 .estado.falta { background: #EFE9E1; color: var(--tinta-suave); text-transform: none; }
-.encargos .entregados { margin-top: .6rem; }
 /* Salidas: encargos más bajos */
 .encargos.compacta { padding: .55rem .9rem; }
 .encargos.compacta .cabecera-bloque { margin-bottom: .2rem; }
@@ -553,7 +552,6 @@ rect[data-accion] { cursor: pointer; }
 .encargos.compacta .cabecera-bloque .btn-peq { min-height: 30px; padding-top: .15rem; padding-bottom: .15rem; }
 .encargos.compacta .fila { padding-top: .35rem; padding-bottom: .35rem; }
 .encargos.compacta .vacio { padding: .2rem .5rem; font-size: .9rem; }
-.encargos.compacta .entregados { margin-top: .2rem; }
 /* Salidas: reparto propios / recibidos */
 .origen-fila { margin-top: .7rem; }
 .origen-etq { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; margin-bottom: .25rem; }
@@ -580,7 +578,6 @@ rect[data-accion] { cursor: pointer; }
 .origen-ley i { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; vertical-align: -1px; }
 .origen-ley .o-prop { background: var(--c-venta); }
 .origen-ley .o-rec { background: var(--c-entrada); }
-.encargos .entregados summary { cursor: pointer; color: var(--tinta-suave); }
 
 /* ---------- Copias de seguridad ---------- */
 .tarjeta h3 { font-size: 1rem; margin: 1.1rem 0 .4rem; }
@@ -1171,6 +1168,7 @@ line.d-recta.dudosa { stroke-dasharray: 6 5; }
 .gd-total b { font-size: 2rem; line-height: 1.1; }
 
 /* ---------- Enlace de la huevera (enlace.js) y página pública (huevera.html) ---------- */
+.fila .sub-encargo { display: block; }
 .btn-enlace { align-self: flex-start; }
 .fila .der .btn-enlace { display: block; margin: .3rem 0 0 auto; }
 .enlace-url { width: 100%; font-size: .85rem; }
@@ -1189,4 +1187,10 @@ line.d-recta.dudosa { stroke-dasharray: 6 5; }
   border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: radial-gradient(circle at 35% 30%, #FFF6E8 0, #F3DDBD 55%, #E2BD8F 100%); box-shadow: 0 0 0 3px var(--fr); }
 .hv-fecha { font-size: .72rem; white-space: nowrap; }
 .hv-vacio::before { content: ""; width: 72%; max-width: 44px; aspect-ratio: 5 / 6; border-radius: 50%; background: #C3B8A6; }
-.hv-grados { display: flex; flex-wrap: wrap; gap: .4rem; }
+.hv-gracias { font-size: 1.25rem; font-weight: 700; }
+.hv-leyenda { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .3rem; font-size: .9rem; }
+.hv-leyenda li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .4rem; }
+.hv-leyenda .chip-fr { margin: 0; width: 9.2rem; max-width: 100%; }
+.hv-leyenda b { text-align: right; }
+.hv-norma summary { cursor: pointer; padding: .3rem 0; }
+.hv-norma ul { margin: .4rem 0; padding-left: 1.1rem; display: grid; gap: .4rem; }

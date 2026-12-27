@@ -1,8 +1,10 @@
-// Enlace público de la huevera de una venta o un regalo: crear, copiar, compartir, código QR y anular (F14).
+// Enlace público de la huevera de una venta o un regalo: crear, copiar, compartir, código QR, anular y ver la huevera tal como se entregó (F14).
 import { api } from '../nucleo/api.js';
 import { abrirVentana } from '../nucleo/componentes.js';
 import { matrizQr } from '../nucleo/qr.js';
-import { $, aviso, esc } from '../nucleo/util.js';
+import { $, aviso, esc, fmtFecha, huevosTxt } from '../nucleo/util.js';
+import { chipHuevo, htmlCartones } from './cartones.js';
+import { edadHuevo, edadTxt } from './frescura.js';
 
 /** QR como SVG, con su margen de 4 módulos. Negro sobre blanco siempre, para que se lea bien. */
 function svgQr(texto) {
@@ -22,27 +24,44 @@ async function descargarQr(svg) {
   Object.assign(document.createElement('a'), { href: lienzo.toDataURL('image/png'), download: 'huevera-qr.png' }).click();
 }
 
+/** Ventana con la huevera el día de la venta: los días y la frescura de entonces, no los de hoy. */
+async function abrirEntregada(ventaId) {
+  const { entrega, lotes } = await api(`enlaces.php?venta_id=${ventaId}&huevera=1`);
+  const viejo = lotes[0][0];
+  abrirVentana({
+    titulo: '🥚 Huevera entregada',
+    sub: `${huevosTxt(lotes.reduce((s, [, n]) => s + n, 0))} · ${esc(fmtFecha(entrega))}`,
+    html: `<p>Así estaba el día de la entrega. El más antiguo tenía <b>${edadTxt(edadHuevo(viejo, entrega))}</b> ${chipHuevo(viejo, entrega)}</p>
+      ${htmlCartones(lotes, entrega, 'al entregarlo')}`,
+  });
+}
+
 export async function abrirEnlaceHuevera(ventaId) {
-  let { codigo } = await api(`enlaces.php?venta_id=${ventaId}`);
+  let { codigo, saludo } = await api(`enlaces.php?venta_id=${ventaId}`);
   const dlg = abrirVentana({ titulo: '🔗 Enlace de la huevera', html: '<div data-enlace></div>' });
   const caja = $('[data-enlace]', dlg);
   const url = () => new URL(`huevera.html?c=${codigo}`, location.href.split(/[?#]/)[0]).href;
+  const datos = `Empieza con «¡Gracias, ${esc(saludo)}!». No dice si son propios o recibidos, ni los apellidos del comprador, ni el precio.`;
   const pintar = () => {
     caja.innerHTML = codigo ? `
-      <p class="pequeno">Quien tenga este enlace ve los huevos de esta entrega, sin usuario ni contraseña: su sitio en la huevera, los días que tienen y su frescura. No dice si son propios o recibidos, ni el comprador, ni el precio.</p>
+      <p class="pequeno">Quien tenga este enlace ve los huevos de esta entrega, sin usuario ni contraseña: su sitio en la huevera, los días que tienen y su frescura. ${datos}</p>
       <input class="enlace-url" readonly value="${esc(url())}" aria-label="Enlace">
       <div class="enlace-qr" role="img" aria-label="Código QR del enlace">${svgQr(url())}</div>
       <div class="enlace-botones">
         <button type="button" class="btn btn-venta" data-e="copiar">📋 Copiar</button>
         ${navigator.share ? '<button type="button" class="btn" data-e="compartir">📤 Compartir</button>' : ''}
         <button type="button" class="btn" data-e="qr">⬇️ Descargar QR</button>
-        <a class="btn" href="${esc(url())}" target="_blank" rel="noopener">👁️ Ver</a>
+        <a class="btn" href="${esc(url())}" target="_blank" rel="noopener">👁️ Ver enlace</a>
+        <button type="button" class="btn" data-e="entregada">🥚 Ver huevera entregada</button>
         <button type="button" class="btn btn-peligro" data-e="anular">Anular</button>
       </div>
       <p class="pequeno suave">Llena la huevera en ese orden: el huevo más antiguo, arriba a la izquierda; el segundo, debajo; y así, columna a columna. Los huevos quedan fijos: solo cambian si corriges esta salida.</p>` : `
       <p>Crea un enlace para que quien recibe los huevos vea cuáles son los más antiguos y dónde están en la huevera.</p>
-      <p class="pequeno suave">No dice si son propios o recibidos, ni el comprador, ni el precio. Puedes anularlo cuando quieras.</p>
-      <button type="button" class="btn btn-venta" data-e="crear">🔗 Crear enlace</button>`;
+      <p class="pequeno suave">${datos} Puedes anularlo cuando quieras.</p>
+      <div class="enlace-botones">
+        <button type="button" class="btn btn-venta" data-e="crear">🔗 Crear enlace</button>
+        <button type="button" class="btn" data-e="entregada">🥚 Ver huevera entregada</button>
+      </div>`;
   };
   pintar();
   caja.addEventListener('click', async (ev) => {
@@ -54,6 +73,7 @@ export async function abrirEnlaceHuevera(ventaId) {
       if (b.dataset.e === 'copiar') {
         try { await navigator.clipboard.writeText(url()); aviso('Enlace copiado'); } catch { $('.enlace-url', caja).select(); aviso('Copia el enlace seleccionado a mano', true); }
       }
+      if (b.dataset.e === 'entregada') await abrirEntregada(ventaId);
       if (b.dataset.e === 'qr') await descargarQr($('.enlace-qr', caja).innerHTML);
       if (b.dataset.e === 'compartir') await navigator.share({ title: 'Tus huevos', text: '🥚 Mira cuáles son tus huevos más antiguos y dónde están en la huevera:', url: url() }).catch(() => {});
       if (b.dataset.e === 'anular' && confirm('¿Anular el enlace? Quien lo tenga dejará de ver los huevos.')) {

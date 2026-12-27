@@ -6,6 +6,7 @@
 // (solo con mixto: cuántos son propios; el resto, recibidos) y completar:
 //   qué huevos del stock se lleva (stock_lib.php). Sin completar y sin huevos bastantes de ese origen → 409.
 // Con pedido_id, la venta entrega ese encargo (pedidos.php); al borrar la venta, el encargo vuelve a pendiente.
+// encargo_fecha y encargo_nota, en la respuesta: del encargo que entregó la venta (null si no viene de ninguno).
 // descarte: true → descarte (huevos tirados) con motivo (MOTIVOS_DESCARTE): va al comprador interno de descartes,
 //   siempre a 0 € y por defecto los más antiguos; comprador_id se ignora.
 // Todas las ventas se consideran cobradas: la columna `pagado` se mantiene por compatibilidad y vale siempre 1.
@@ -15,7 +16,8 @@ require __DIR__ . '/huevera_lib.php';   // incluye stock_lib.php
 require __DIR__ . '/compradores_lib.php';
 $yo = requerir_admin();
 
-const SQL_VENTA = 'SELECT v.*, c.nombre AS comprador, c.autoconsumo, c.descarte, u.nombre AS autor, u.emoji AS autor_emoji
+const SQL_VENTA = 'SELECT v.*, c.nombre AS comprador, c.autoconsumo, c.descarte, u.nombre AS autor, u.emoji AS autor_emoji,
+                          (SELECT p.fecha FROM pedidos p WHERE p.venta_id = v.id) AS encargo_fecha, (SELECT p.nota FROM pedidos p WHERE p.venta_id = v.id) AS encargo_nota
                    FROM ventas v JOIN compradores c ON c.id = v.comprador_id LEFT JOIN usuarios u ON u.id = v.usuario_id';
 
 function leer_venta(array $d): array

@@ -1,7 +1,6 @@
 <?php
 // Encargos de huevos (solo administradores).
-// GET → {stock, pendientes: [{id, fecha, comprador_id, comprador, huevos, nota, autor, autor_emoji, listo, faltan}],
-//        entregados: [los últimos (ajuste encargos_entregados), con venta_id y entregado]}
+// GET → {stock, pendientes: [{id, fecha, comprador_id, comprador, huevos, nota, autor, autor_emoji, listo, faltan}], n_entregados, ritmo}
 //   listo: el stock actual alcanza para el encargo. Se reparte por orden de encargo; si uno no cabe,
 //   los siguientes más pequeños pueden estar listos igualmente. faltan: huevos que faltan (0 si está listo).
 //   prevision: fecha estimada en que habrá huevos para él y los anteriores, con el ritmo de puestas propias;
@@ -50,9 +49,8 @@ switch (metodo()) {
         $stock = stock_total();
         $pend = db()->query(SQL_PEDIDO . ' WHERE p.entregado IS NULL ORDER BY p.fecha, p.id')->fetchAll();
         $prev = prevision_encargos($pend, $stock);
-        $entr = db()->query(SQL_PEDIDO . ' WHERE p.entregado IS NOT NULL ORDER BY p.entregado DESC, p.id DESC LIMIT ' . max(0, (int) ajustes()['encargos_entregados']))->fetchAll();
         $nEntr = (int) db()->query('SELECT COUNT(*) FROM pedidos WHERE entregado IS NOT NULL')->fetchColumn();
-        responder(['stock' => $stock, 'pendientes' => $prev['pendientes'], 'entregados' => $entr, 'n_entregados' => $nEntr, 'ritmo' => $prev['ritmo']]);
+        responder(['stock' => $stock, 'pendientes' => $prev['pendientes'], 'n_entregados' => $nEntr, 'ritmo' => $prev['ritmo']]);
 
     case 'POST':
         $p = leer_pedido(cuerpo_json());

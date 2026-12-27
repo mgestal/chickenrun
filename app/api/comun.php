@@ -30,7 +30,6 @@ const AJUSTES_DEFECTO = [
     'lon'               => '',
     // Administración y gallinero
     'copias_diarias'      => '7',    // copias automáticas que se conservan en datos/copias/
-    'encargos_entregados' => '10',   // encargos entregados que se ven en Ventas
     // Gamificación
     'adivina_cierre'    => '18:00',  // se apuesta por los huevos de un día hasta esta hora de ese día…
     'adivina_apertura'  => '20:30',  // …desde esta hora del día anterior

@@ -493,7 +493,7 @@ function venta_mixta(): array
 }
 test('F14-S1 Una venta con huevos propios y recibidos', function () {
     [$c, $h] = huevera(crea_enlace((int) venta_mixta()['id']));
-    igual([200, ['entrega' => HOY, 'hoy' => HOY, 'lotes' => [[D(-9), 4], [D(-4), 2]]]], [$c, $h]);   // y ninguna clave más
+    igual([200, ['entrega' => HOY, 'hoy' => HOY, 'saludo' => 'Vecina', 'lotes' => [[D(-9), 4], [D(-4), 2]]]], [$c, $h]);   // y ninguna clave más
 });
 test('F14-S2 Un enlace que no existe', function () {
     igual([404, 404, 404], [huevera(str_repeat('a', 22))[0], huevera('')[0], huevera("'or'1")[0]]);
@@ -541,6 +541,41 @@ test('F14-S9 El autoconsumo no tiene enlace', function () {
     puestas($GLOBALS['P'], HOY, 4);
     $casa = alta($GLOBALS['P'], 'compradores', ['nombre' => 'Casa F14', 'precio_docena_cent' => 0, 'autoconsumo' => 1]);
     crea_enlace((int) vende(201, 2, ['comprador_id' => $casa])['id'], 400);
+});
+
+test('F14-S15 La huevera de una venta de hace días', function () {
+    puestas($GLOBALS['P'], D(-9), 2); puestas($GLOBALS['P'], D(-4), 2);
+    $id = (int) vende(201, 4, ['fecha' => D(-3)])['id'];
+    $esperado = ['entrega' => D(-3), 'lotes' => [[D(-9), 2], [D(-4), 2]]];
+    igual($esperado, bien(200, 'GET', "enlaces.php?venta_id=$id&huevera=1"));
+    igual(null, bien(200, 'GET', "enlaces.php?venta_id=$id")['codigo']);   // mirar no crea el enlace
+    bien(403, 'GET', "enlaces.php?venta_id=$id&huevera=1", null, 'Leo');
+    crea_enlace($id);
+    $GLOBALS['P']->exec("UPDATE puestas SET huevos = 3 WHERE fecha = '" . D(-9) . "'");
+    igual($esperado, bien(200, 'GET', "enlaces.php?venta_id=$id&huevera=1"));   // con enlace, los mismos huevos fijos
+    bien(404, 'GET', 'enlaces.php?venta_id=99999&huevera=1');
+});
+
+test('F14-S17 El nombre del saludo', function () {
+    puestas($GLOBALS['P'], HOY, 30);
+    foreach (['Carmen Pérez' => 'Carmen', 'María José Pérez' => 'María José', 'Ana de la Torre' => 'Ana', 'Tía Carmen' => 'Tía Carmen', 'Vecina del 3' => 'Vecina del 3',
+              'Bar La Plaza' => 'Bar La Plaza', 'Óscar' => 'Óscar', 'Compañera de oficina' => 'Compañera de oficina', 'María del Carmen Pérez' => 'María del Carmen'] as $nombre => $saludo) {
+        $id = (int) vende(201, 2, ['comprador_id' => alta($GLOBALS['P'], 'compradores', ['nombre' => $nombre, 'precio_docena_cent' => 300])])['id'];
+        igual($saludo, bien(200, 'GET', "enlaces.php?venta_id=$id")['saludo'], $nombre);
+        igual($saludo, huevera(crea_enlace($id))[1]['saludo'], $nombre);
+    }
+});
+
+// ---------------------------------------------------------------- F15 Ventas de un encargo
+
+test('F15-S1 Entregar un encargo', function () {
+    puestas($GLOBALS['P'], D(-5), 24);
+    $p = bien(201, 'POST', 'pedidos.php', ['fecha' => D(-4), 'comprador_id' => $GLOBALS['VECINA'], 'huevos' => 12, 'nota' => 'Para el lunes'])['id'];
+    vende(201, 6);
+    vende(201, 12, ['pedido_id' => $p]);
+    igual([[12, D(-4), 'Para el lunes'], [6, null, null]], array_map(fn($v) => [$v['huevos'], $v['encargo_fecha'], $v['encargo_nota']], bien(200, 'GET', 'ventas.php')));
+    $e = bien(200, 'GET', 'pedidos.php');
+    igual([[], 1, false], [$e['pendientes'], $e['n_entregados'], isset($e['entregados'])]);
 });
 
 // ---------------------------------------------------------------- Permisos

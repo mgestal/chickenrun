@@ -6,6 +6,33 @@
 
 - Nada todavía.
 
+## v178 - 2026-12-27
+
+### Añadido
+
+- Enlace de la huevera: saluda al comprador por su nombre de pila («¡Gracias, Carmen!»). La ventana del enlace enseña antes el saludo.
+- Enlace de la huevera y huevera entregada: los días de cada etiqueta de frescura y de dónde salen (Reglamento Delegado (UE) 2023/2465, Real Decreto 1027/2024 y Reglamento (CE) 853/2004).
+
+### Cambiado
+
+- Enlace de la huevera: las etiquetas se llaman igual que en la app («Recién puestos», «Frescos estándar»).
+
+## v177 - 2026-12-27
+
+### Añadido
+
+- Salidas: en la ventana del enlace, «Ver huevera entregada» muestra a los administradores la huevera tal como estaba el día de la venta, con los días y la frescura de entonces. No hace falta crear el enlace.
+
+## v176 - 2026-12-27
+
+### Cambiado
+
+- Salidas: cada venta que viene de un encargo lo indica, con la fecha y la nota del encargo.
+
+### Quitado
+
+- Salidas: la lista «Entregados recientemente», que repetía las ventas, y su ajuste. Siguen en «Ver todos los encargos».
+
 ## v175 - 2026-12-27
 
 ### Añadido

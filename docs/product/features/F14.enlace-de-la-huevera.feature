@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: huevera_lib.php, enlaces.php (administradores), huevera.php (público), huevera.html, js/huevera.js, js/comun/enlace.js y js/nucleo/qr.js (código QR).
+# Código: huevera_lib.php, enlaces.php (administradores), huevera.php (público), huevera.html, js/huevera.js, js/comun/cartones.js (dibujo), js/comun/enlace.js y js/nucleo/qr.js (código QR).
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F14
@@ -8,14 +8,14 @@ Feature: Enlace de la huevera
   quiero mandar un enlace con los huevos de una venta
   para que quien los recibe sepa cuáles son los más antiguos y dónde están
 
-  Rule: El enlace debe mostrar los huevos sin decir de dónde vienen ni nada más de la venta
+  Rule: El enlace debe mostrar los huevos sin decir de dónde vienen, y del comprador solo su nombre de pila
 
     @F14-S1
     Scenario: Una venta con huevos propios y recibidos
       Given una venta de hoy con 2 huevos puestos hace 9 días, 2 recibidos hace 9 días y 2 puestos hace 4
       When alguien sin usuario abre el enlace de la venta
       Then ve 4 huevos en casa desde hace 9 días y 2 desde hace 4, entregados hoy
-      And no ve si son propios o recibidos, ni el comprador, ni el precio
+      And no ve si son propios o recibidos, ni los apellidos del comprador, ni el precio
 
     @F14-S2
     Scenario: Un enlace que no existe
@@ -33,6 +33,16 @@ Feature: Enlace de la huevera
       When Ana anula el enlace
       Then el enlace deja de funcionar
       And si crea otro, el código es distinto
+
+  Rule: La página debe dar las gracias al comprador por su nombre de pila
+
+    @F14-S17
+    Scenario: El nombre del saludo
+      Given compradores llamados «Carmen Pérez», «María José Pérez», «Ana de la Torre», «Tía Carmen», «Vecina del 3» y «Bar La Plaza»
+      When cada uno abre su enlace
+      Then lee gracias a «Carmen», «María José», «Ana», «Tía Carmen», «Vecina del 3» y «Bar La Plaza»
+      And el apellido no se envía a la página
+      And el administrador ve el saludo en la ventana del enlace antes de crearlo
 
   Rule: Los huevos del enlace deben quedar fijos, salvo que se corrija la propia venta
 
@@ -75,6 +85,22 @@ Feature: Enlace de la huevera
       Then se abre la ventana del enlace, no la de editar la venta
       And el regalo también tiene el botón y el autoconsumo no
 
+  Rule: Los administradores deben poder ver la huevera tal como se entregó, sin crear el enlace
+
+    @F14-S15
+    Scenario: La huevera de una venta de hace días
+      Given una venta de hace 3 días con 2 huevos que entonces llevaban 6 días en casa y 2 que llevaban 1
+      When Ana pide ver la huevera entregada
+      Then recibe los huevos por día y la fecha de la venta
+      And la venta sigue sin enlace
+      And Leo no puede verla
+
+    @F14-S16
+    Scenario: Los días que tenían al entregarlos
+      Given una venta de hace 3 días, con enlace o sin él
+      When Ana pulsa «Ver huevera entregada» en la ventana del enlace
+      Then cada huevo sale con los días y la frescura que tenía el día de la venta, no los de hoy
+
   Rule: El código QR debe abrir el mismo enlace y crearse sin enviarlo a ningún servicio externo
 
     @F14-S12
@@ -104,3 +130,9 @@ Feature: Enlace de la huevera
       When alguien abre su enlace
       Then el primero sale como extrafresco y el segundo como fresco
       And la página dice que los días se cuentan desde que el huevo está en casa
+
+    @F14-S18
+    Scenario: Qué significa cada etiqueta
+      When alguien abre un enlace, o Ana ve la huevera entregada
+      Then ve los días de cada etiqueta: 0-3, 4-9, 10-21, 22-28 y más de 28
+      And puede leer qué límites salen de una norma, cuál es y cuáles son de la app

@@ -127,7 +127,7 @@ function filaPedido(p) {
     </li>`;
 }
 
-/** Tarjeta de encargos: en Ventas, con alta y entregados recientes; en Inicio, solo si hay pendientes. */
+/** Tarjeta de encargos: en Salidas, con alta (los entregados están en el listado, en su venta); en Inicio, solo si hay pendientes. */
 export function htmlEncargos(pd, inicio = false) {
   if (!pd || (inicio && !pd.pendientes.length)) return '';
   const n = pd.pendientes.length, listos = pd.pendientes.filter((p) => p.listo).length;
@@ -136,8 +136,7 @@ export function htmlEncargos(pd, inicio = false) {
       <div class="cabecera-bloque"><h2>📋 Encargos${n ? ` <span class="suave pequeno">${n} ${n === 1 ? 'pendiente' : 'pendientes'}${listos ? ` · ${listos} con huevos` : ''}</span>` : inicio ? '' : ' <span class="suave pequeno">ninguno pendiente</span>'}</h2>
         ${inicio ? '<a href="#ventas">Ver</a>' : '<button class="btn btn-peq btn-venta" data-accion="nuevo-pedido">+ Encargo</button>'}</div>
       ${n ? `<ul class="lista">${pd.pendientes.map(filaPedido).join('')}</ul>` : inicio ? '<p class="vacio">No hay encargos pendientes.</p>' : ''}
-      ${!inicio && (pd.n_entregados || pd.pendientes.length) ? `<details class="entregados"><summary class="pequeno">Entregados recientemente</summary>${pd.entregados.length ? `<ul class="lista">${pd.entregados.map(filaEntregado).join('')}</ul>` : ''}
-        <p class="ver-todos"><button type="button" class="btn btn-peq" data-accion="todos-pedidos">📋 Ver todos los encargos</button></p></details>` : ''}
+      ${!inicio && (pd.n_entregados || n) ? '<p class="ver-todos"><button type="button" class="btn btn-peq" data-accion="todos-pedidos">📋 Ver todos los encargos</button></p>' : ''}
     </section>`;
 }
 
