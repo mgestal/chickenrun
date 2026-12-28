@@ -519,12 +519,15 @@ function requerir_token(string $ambito): int
     error_json('No autorizado', 401);
 }
 
-/** Días de la estación entre dos fechas: [fecha => [max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
+/** Horas con datos que necesita un día pasado para usar la estación (igual que HORAS_MIN en enviar-tiempo-weewx.py). */
+const TIEMPO_HORAS_MIN = 18;
+
+/** Días de la estación entre dos fechas, sin los pasados que quedaron a medias (los completa Open-Meteo): [fecha => [max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
 function tiempo_estacion(string $desde, string $hasta): array
 {
     $st = db()->prepare('SELECT fecha, max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
-                         WHERE fecha BETWEEN ? AND ? ORDER BY fecha');
-    $st->execute([$desde, $hasta]);
+                         WHERE fecha BETWEEN ? AND ? AND (horas >= ? OR fecha >= ?) ORDER BY fecha');
+    $st->execute([$desde, $hasta, TIEMPO_HORAS_MIN, date('Y-m-d')]);
     $out = [];
     foreach ($st->fetchAll() as $f) $out[$f['fecha']] = $f;
     return $out;

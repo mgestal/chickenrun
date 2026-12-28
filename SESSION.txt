@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir de la v176 a la v191 al hosting (propietario).
+- Subir de la v176 a la v191 al hosting, con el último `api/comun.php` (propietario).
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- Sin versión: tiempo del sensor de dentro del gallinero (script de envío) y días a medias con Open-Meteo (`comun.php`). Probada con tests.
 - v191: vista Notas en Calendario (esquema 22). Probada con tests en Chromium.
 - v190: en los récords empatados sale la última fecha. Probada con tests.
-- v189: gallos aparte en el censo (esquema 21): fuera de la puesta, dentro del pienso por ave. Probada con tests en Chromium.
 
 BLOCK
 -----

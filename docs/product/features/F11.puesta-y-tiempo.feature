@@ -85,3 +85,13 @@ Feature: Relación de la puesta con el tiempo
       When una persona mira esos días en el calendario
       Then el día 10 muestra «🌧️ 12,4 mm»
       And el día 11 no muestra nada de lluvia
+
+  Rule: Un día que la estación dejó a medias no debe pasar por un día completo
+
+    @F11-S12
+    Scenario: La estación se quedó sin datos a mitad del día
+      Given ayer la estación solo envió 10 horas de datos
+      When una persona mira el tiempo de ayer
+      Then la app no usa el resumen de la estación y completa el día con Open-Meteo
+      And si la estación envió 18 horas o más, la app usa la estación
+      And el día de hoy usa la estación aunque lleve menos horas

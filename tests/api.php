@@ -412,6 +412,12 @@ test('F11-S9 Un envío sin lluvia no es un día seco', function () {
 test('F11-S10 Una lluvia imposible se rechaza', function () {
     igual([400, null], envia_ayer(['lluvia' => -1]));
 });
+test('F11-S12 La estación se quedó sin datos a mitad del día', function () {
+    igual([200, null], envia_ayer(['horas' => 10]));
+    igual([200, true], [($r = envia_ayer(['horas' => 18]))[0], $r[1] !== null]);
+    envia_ayer(['fecha' => HOY, 'horas' => 1]);
+    igual(1, bien(200, 'GET', 'tiempo.php?desde=' . HOY . '&hasta=' . HOY, null, 'Leo')['dias'][HOY]['horas']);
+});
 
 // ---------------------------------------------------------------- F12 Nombre de usuario
 

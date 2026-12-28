@@ -4,7 +4,13 @@
 
 ## Sin publicar
 
-- Nada todavía.
+### Cambiado
+
+- Tiempo: la temperatura y la humedad son las de dentro del gallinero, con un sensor nuevo, desde el 28 de diciembre de 2026 a las 18:00. Si el sensor falla, salen de la estación y, si tampoco hay, de Open-Meteo.
+
+### Corregido
+
+- Un día que la estación dejó a medias (menos de 18 horas) se completa con Open-Meteo.
 
 ## v191 - 2026-12-27
 
