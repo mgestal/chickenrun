@@ -7,7 +7,7 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir de la v176 a la v192 al hosting (propietario). Después, reenviar el tiempo desde el 9 nov para que cada día tenga su origen.
+- Nada pendiente en el hosting: v192 subida y tiempo reenviado desde el 9 nov (29 dic 2026).
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
