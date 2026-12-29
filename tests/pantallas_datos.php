@@ -19,7 +19,7 @@ alta($P, 'gallinas', ['fecha' => D(-59), 'cantidad' => 3, 'motivo' => 'compra', 
 for ($n = -60; $n <= 0; $n++) {
     puestas($P, D($n), 4 + ($n * $n) % 4, $n % 3 ? 1 : 2);   // de 4 a 7
     if ($n) alta($P, 'tiempo', ['fecha' => D($n), 'max' => 12 + abs($n) % 9, 'min' => 3 + abs($n) % 5, 'media' => 8 + abs($n) % 7, 'lluvia' => $n === -1 ? 12.4 : 0,
-        'hr_media' => 70, 'ith' => 55, 'estres' => 0, 'horas' => 24, 'actualizado' => D($n) . ' 23:59:00']);
+        'hr_media' => 70, 'ith' => 55, 'estres' => 0, 'horas' => 24, 'horas_sensor' => [-1 => 24, -2 => 20, -3 => 0][$n] ?? null, 'actualizado' => D($n) . ' 23:59:00']);
 }
 alta($P, 'entradas', ['fecha' => D(-6), 'huevos' => 6]);
 gasto($P, D(-50), 'Pienso', 2000, ['apertura' => D(-50), 'kg' => 20, 'lugar' => 'Cooperativa']);

@@ -2,7 +2,7 @@
 // Tiempo de cada día medido por la estación meteorológica del gallinero (tabla tiempo, que llena tiempo_remoto.php).
 // Para todos los usuarios con sesión (lo usan el calendario, el día y Puestas).
 // GET ?desde&hasta → {ultima (último envío de la estación, '' si nunca), dias: {fecha: {max, min, media y lluvia en mm (null si no se enviaron), hr, ith, estres,
-//                     desde, hasta, horas, luz (segundos de luz astronómica, con la latitud; null sin ubicación)}}}
+//                     desde, hasta, horas, horas_sensor (las del sensor de dentro; null si no se sabe), luz (segundos de luz astronómica, con la latitud; null sin ubicación)}}}
 // Los días que falten los completa el navegador con Open-Meteo.
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
@@ -27,6 +27,7 @@ foreach (tiempo_estacion($desde, $hasta) as $f => $t) {
         'desde' => $t['estres_desde'] === null ? null : (int) $t['estres_desde'],
         'hasta' => $t['estres_hasta'] === null ? null : (int) $t['estres_hasta'],
         'horas' => (int) $t['horas'],
+        'horas_sensor' => $t['horas_sensor'] === null ? null : (int) $t['horas_sensor'],
         'luz' => $ub ? round(horas_luz($f, $ub['lat']) * 3600) : null,
     ];
 }

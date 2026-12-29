@@ -418,6 +418,14 @@ test('F11-S12 La estación se quedó sin datos a mitad del día', function () {
     envia_ayer(['fecha' => HOY, 'horas' => 1]);
     igual(1, bien(200, 'GET', 'tiempo.php?desde=' . HOY . '&hasta=' . HOY, null, 'Leo')['dias'][HOY]['horas']);
 });
+test('F11-S14 Un envío que no dice el origen', function () {
+    [$c, $t] = envia_ayer([]);
+    igual([200, true, null], [$c, array_key_exists('horas_sensor', $t), $t['horas_sensor']]);
+    igual([20, 0], [envia_ayer(['horas_sensor' => 20])[1]['horas_sensor'], envia_ayer(['horas_sensor' => 0])[1]['horas_sensor']]);
+});
+test('F11-S15 Unas horas del sensor imposibles se rechazan', function () {
+    igual([400, null], envia_ayer(['horas' => 10, 'horas_sensor' => 11]));
+});
 
 // ---------------------------------------------------------------- F12 Nombre de usuario
 

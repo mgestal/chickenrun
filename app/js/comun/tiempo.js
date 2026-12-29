@@ -19,7 +19,7 @@ export async function cargarTiempo(ub, desde, hasta) {
     const r = await api(`tiempo.php?desde=${f[0]}&hasta=${f[f.length - 1]}`);
     for (const [d, t] of Object.entries(r.dias)) {
       estado.tiempo.set(d, { max: t.max, min: t.min, media: t.media, lluvia: t.lluvia, luz: t.luz, ith: t.ith, estres: t.estres,
-        estresDesde: t.desde, estresHasta: t.hasta, fuente: 'estacion', parcial: d === h });
+        estresDesde: t.desde, estresHasta: t.hasta, fuente: 'estacion', horas: t.horas, horasSensor: t.horas_sensor, parcial: d === h });
     }
   } catch (e) { if (e.status === 401) throw e; /* sin la estación: todo de Open-Meteo */ }
   f = faltan().filter((d) => !(d === h && estado.tiempo.get(d)?.fuente === 'estacion'));
@@ -98,7 +98,16 @@ const horasMinutos = (s) => { const m = Math.round(s / 60); return [Math.floor(m
 export const fmtLuz = (s) => { const [h, m] = horasMinutos(s); return `${h} h ${m} min`; };
 const fmtLuzCorta = (s) => { const [h, m] = horasMinutos(s); return `${h}h ${m}min`; };   // celdas del calendario
 export const fmtTemp = (t) => `${Math.round(t)}°`;
-export const fuenteTiempo = (t) => (t.fuente === 'estacion' ? `📡 Estación del gallinero${t.parcial ? ' (hoy, hasta ahora)' : ''}` : '🌐 Open-Meteo');
+/** De dónde salen la temperatura y la humedad: el sensor de dentro del gallinero, la estación exterior, las dos u Open-Meteo. */
+export function fuenteTiempo(t) {
+  if (t.fuente !== 'estacion') return '🌐 Open-Meteo';
+  const s = t.horasSensor, e = t.horas - s;
+  const origen = s == null ? '📡 Estación del gallinero'      // enviado antes de la v192: no se sabe cuál
+    : !s ? '📡 Estación exterior'
+    : !e ? '🐔 Sensor del gallinero'
+    : `🐔📡 Sensor del gallinero ${s} h, estación exterior ${e} h`;
+  return origen + (t.parcial ? ' (hoy, hasta ahora)' : '');
+}
 /** «máx. 14° · media 9° · mín. 5°» (sin la media si no se sabe). */
 export const textoTemp = (t) => `🌡️ máx. ${fmtTemp(t.max)}${t.media != null ? ` · media ${fmtTemp(t.media)}` : ''} · mín. ${fmtTemp(t.min)}`;
 export const fmtLluvia = (mm) => `${mm.toLocaleString('es-ES', { maximumFractionDigits: 1 })} mm`;

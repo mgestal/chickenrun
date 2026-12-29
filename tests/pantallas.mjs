@@ -292,6 +292,21 @@ async function ana() {
     contiene(await dia(D(-1)), '🌧️ 12,4 mm');
     igual(false, (await dia(D(-2))).includes('🌧️'));
   });
+  await t('F11-S13 El origen de las temperaturas en el calendario', async () => {
+    for (const [n, origen] of [[-1, '🐔 Sensor del gallinero'], [-2, '🐔📡 Sensor del gallinero 20 h, estación exterior 4 h'], [-3, '📡 Estación exterior'], [-4, '📡 Estación del gallinero']]) {
+      const celda = `[data-t="${D(n)}"]`;
+      await p.ir('inicio');
+      await p.ir('calendario');
+      if (!await p.hay(celda)) await p.repinta(() => p.pulsa('.cal-nav [data-dir="-1"]'));
+      await p.espera(`document.querySelector('${celda}').dataset.tiempo`, 'el tiempo');
+      igual(origen, (await p.ev(`document.querySelector('${celda}').dataset.tiempo`)).split('\n').at(-1));
+      await p.pulsa(celda);
+      await p.espera(`document.querySelector('dialog[open] .tiempo-dia')`, 'la ficha del día');
+      igual(`· ${origen}`, await p.texto('dialog[open] .tiempo-dia .suave'));
+      if (n === -2) await p.sana('origen del tiempo');
+      await p.ev(`document.querySelector('dialog[open]').close()`);
+    }
+  });
   await t('F13-S6 La app recuerda el interruptor', async () => {
     await p.ir('almacen');
     igual(false, await p.ev(`document.querySelector('[data-gasto-con-amort]').checked`));

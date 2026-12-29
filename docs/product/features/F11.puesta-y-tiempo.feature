@@ -95,3 +95,25 @@ Feature: Relación de la puesta con el tiempo
       Then la app no usa el resumen de la estación y completa el día con Open-Meteo
       And si la estación envió 18 horas o más, la app usa la estación
       And el día de hoy usa la estación aunque lleve menos horas
+
+  Rule: Cada día debe decir de dónde salen su temperatura y su humedad
+
+    @F11-S13
+    Scenario: El origen de las temperaturas en el calendario
+      Given un día con 24 horas del sensor del gallinero, otro con 20 horas del sensor y 4 de la estación, y otro con 24 horas de la estación
+      When una persona mira esos días en el calendario
+      Then el primero muestra «🐔 Sensor del gallinero»
+      And el segundo muestra «🐔📡 Sensor del gallinero 20 h, estación exterior 4 h»
+      And el tercero muestra «📡 Estación exterior»
+      And la ficha del día muestra el mismo origen
+
+    @F11-S14
+    Scenario: Un envío que no dice el origen
+      Given el equipo de la estación usa todavía el programa de envío anterior
+      When envía el resumen de ayer sin las horas del sensor
+      Then el día se guarda y su origen es «📡 Estación del gallinero», sin decir cuál
+
+    @F11-S15
+    Scenario: Unas horas del sensor imposibles se rechazan
+      When la estación envía ayer 10 horas con datos y 11 del sensor
+      Then la app no guarda el día

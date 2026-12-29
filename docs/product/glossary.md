@@ -113,8 +113,8 @@ Ejemplo: «3,58 kg por docena, 160 g por gallina y día».
 ## Tiempo
 
 ### Estación meteorológica
-Estación del gallinero que mide la temperatura y la humedad. Desde el 28 de diciembre de 2026 son las de un sensor dentro del gallinero; si falla, las de la estación, fuera. Un equipo de casa envía cada hora un resumen por día con un token de ámbito «tiempo». Los días sin datos de la estación salen de Open-Meteo. En el código: tabla `tiempo`.
-Ejemplo: «📡 Estación del gallinero: máx. 33°, mín. 11°».
+Estación del gallinero que mide la temperatura y la humedad. Desde el 28 de diciembre de 2026 son las de un sensor dentro del gallinero; si falla, las de la estación, fuera. Un equipo de casa envía cada 2 horas, de 8:07 a 0:07, un resumen por día con un token de ámbito «tiempo». Los días sin datos de la estación salen de Open-Meteo. El calendario dice el origen de cada día. En el código: tabla `tiempo`; `horas_sensor`, las horas del sensor.
+Ejemplo: «📡 Estación exterior: máx. 33°, mín. 11°».
 
 ### ITH (índice de temperatura y humedad)
 Mide el calor que sienten las gallinas con la temperatura y la humedad de cada hora: ITH = (1,8·T + 32) − (0,55 − 0,0055·HR)·(1,8·T − 26). El ITH del día es el máximo de sus horas.

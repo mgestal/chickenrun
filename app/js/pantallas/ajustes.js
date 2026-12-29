@@ -220,7 +220,7 @@ async function ventanaCopias() {
 
 // Días sin copia externa y horas sin envíos de la estación a partir de los cuales se avisa en Ajustes → Copias.
 const COPIA_EXTERNA_AVISO_DIAS = 2;
-const TIEMPO_AVISO_HORAS = 6;
+const TIEMPO_AVISO_HORAS = 10;   // de noche no hay envíos (de 0:07 a 8:07)
 
 /** Copia externa: tokens de servicio para que otro equipo descargue la BD cada noche (api/copia_remota.php). */
 function htmlCopiaExterna(a, tokens, fechaCopia) {
@@ -245,7 +245,7 @@ function htmlCopiaExterna(a, tokens, fechaCopia) {
   return `
     <section class="seccion-ventana">
       <h3>Copia externa y estación meteorológica</h3>
-      <p class="pequeno">Un equipo de fuera (p. ej., un ordenador en casa) puede descargar cada noche una copia con un token propio, sin usuario ni contraseña. Con otro token, la estación meteorológica del gallinero envía su tiempo cada hora. Cada token solo sirve para lo suyo.</p>
+      <p class="pequeno">Un equipo de fuera (p. ej., un ordenador en casa) puede descargar cada noche una copia con un token propio, sin usuario ni contraseña. Con otro token, la estación meteorológica del gallinero envía su tiempo cada pocas horas. Cada token solo sirve para lo suyo.</p>
       ${nuevo ? `<div class="token-nuevo">
         <p class="pequeno"><b>Token «${esc(nuevo.nombre)}»</b>: cópialo ahora, no se volverá a mostrar.</p>
         <div class="fila-token"><input readonly value="${esc(nuevo.token)}" aria-label="Token">

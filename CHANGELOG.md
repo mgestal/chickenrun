@@ -4,12 +4,22 @@
 
 ## Sin publicar
 
+- Nada todavía.
+
+## v192 - 2026-12-29
+
+### Añadido
+
+- Calendario: cada día dice de dónde salen sus temperaturas: el sensor de dentro del gallinero, la estación exterior, las dos u Open-Meteo. En la ventanita y en la ficha del día.
+
 ### Cambiado
 
+- La estación envía el tiempo cada 2 horas, de 8:07 a 0:07. Ajustes avisa si pasan más de 10 horas sin envíos.
 - Tiempo: la temperatura y la humedad son las de dentro del gallinero, con un sensor nuevo, desde el 28 de diciembre de 2026 a las 18:00. Si el sensor falla, salen de la estación y, si tampoco hay, de Open-Meteo.
 
 ### Corregido
 
+- Ficha del día: el nombre largo de un comprador ya no ensancha la ventana en el móvil.
 - Un día que la estación dejó a medias (menos de 18 horas) se completa con Open-Meteo.
 
 ## v191 - 2026-12-27

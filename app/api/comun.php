@@ -51,7 +51,7 @@ const AJUSTES_DEFECTO = [
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en
 // cada petición costaba cientos de bloqueos de fichero, carísimos en el disco en red de un hosting compartido
 // (502 del proxy). **Súbela en 1 cada vez que cambies crear_esquema(), sus migraciones o las semillas.**
-const ESQUEMA_VERSION = 22;
+const ESQUEMA_VERSION = 23;
 
 const CATEGORIAS_SEMILLA = ['Pienso', 'Saneamiento', 'Medicamentos', 'Gallinas', 'Otros'];
 const CATEGORIA_PIENSO = 'Pienso';                         // sus kg dan el índice de conversión (conversion_pienso)
@@ -181,6 +181,7 @@ function crear_esquema(PDO $pdo): void
             estres_desde INTEGER,
             estres_hasta INTEGER,
             horas        INTEGER NOT NULL DEFAULT 0,
+            horas_sensor INTEGER,
             actualizado  TEXT NOT NULL
         );
         -- «Adivina los huevos de mañana»: una apuesta por persona y día.
@@ -318,6 +319,8 @@ function crear_esquema(PDO $pdo): void
     if (!in_array('media', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN media REAL');
     // v18: lluvia del día en mm medida por la estación (null: no enviada; no es lo mismo que 0).
     if (!in_array('lluvia', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN lluvia REAL');
+    // v23: cuántas de las horas son del sensor de dentro del gallinero; el resto, de la estación exterior (null: no se sabe).
+    if (!in_array('horas_sensor', columnas($pdo, 'tiempo'), true)) $pdo->exec('ALTER TABLE tiempo ADD COLUMN horas_sensor INTEGER');
     if (!in_array('descarte', columnas($pdo, 'compradores'), true)) {      // descartes (ver MOTIVOS_DESCARTE)
         $pdo->exec('ALTER TABLE compradores ADD COLUMN descarte INTEGER NOT NULL DEFAULT 0 CHECK (descarte IN (0, 1))');
     }
@@ -522,10 +525,10 @@ function requerir_token(string $ambito): int
 /** Horas con datos que necesita un día pasado para usar la estación (igual que HORAS_MIN en enviar-tiempo-weewx.py). */
 const TIEMPO_HORAS_MIN = 18;
 
-/** Días de la estación entre dos fechas, sin los pasados que quedaron a medias (los completa Open-Meteo): [fecha => [max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas]]. */
+/** Días de la estación entre dos fechas, sin los pasados que quedaron a medias (los completa Open-Meteo): [fecha => [max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas, horas_sensor]]. */
 function tiempo_estacion(string $desde, string $hasta): array
 {
-    $st = db()->prepare('SELECT fecha, max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas FROM tiempo
+    $st = db()->prepare('SELECT fecha, max, min, media, lluvia, hr_media, ith, estres, estres_desde, estres_hasta, horas, horas_sensor FROM tiempo
                          WHERE fecha BETWEEN ? AND ? AND (horas >= ? OR fecha >= ?) ORDER BY fecha');
     $st->execute([$desde, $hasta, TIEMPO_HORAS_MIN, date('Y-m-d')]);
     $out = [];
