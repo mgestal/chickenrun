@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v195 al hosting, con `sw.js` al final (propietario). La v194 ya está subida: confirmar que deja de salir «La app no puede arrancar».
+- Subir la v197 al hosting, con `sw.js` al final (propietario). La v195 ya está subida: confirmar que deja de salir «La app no puede arrancar».
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v197: resumen del año con los peores, el más lluvioso, la barra de propios y el dinero sin inmovilizado y por origen (F23). Probada con tests en Chromium.
+- v196: el resumen del mes retrocede solo hasta el primer mes con huevos (F23-S10). Probada con tests en Chromium.
 - v195: pestaña Resúmenes en Informes (mes y año), para toda la familia y sin dinero para quien no es administrador (F23). Probada con tests en Chromium.
-- v194: totales en docenas, con los huevos debajo, y porcentaje de huevos vendidos en Salidas. Probada con tests en Chromium.
-- v193: arranque. Recarga sola una vez si fallan los módulos y el service worker no guarda la página anti-bots (B9). Probada con `tests/modulos.js` y en Chromium.
 
 BLOCK
 -----

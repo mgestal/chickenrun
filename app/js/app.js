@@ -332,6 +332,11 @@ function instalarEventos() {
       refrescar();
       return;
     }
+    if (ev.target.matches('[data-anio-con-inmov]')) {
+      estado.anioConInmov = ev.target.checked;
+      localStorage.setItem('ponedero-anio-con-inmov', ev.target.checked ? '1' : '0');
+      return refrescar();
+    }
     if (ev.target.matches('[data-coste-sin-amort]')) {
       estado.costeSinAmort = ev.target.checked;
       localStorage.setItem('ponedero-coste-sin-amort', ev.target.checked ? '1' : '0');

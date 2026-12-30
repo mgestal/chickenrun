@@ -15,7 +15,7 @@ export async function abrirResumen(mes) {
   dlg.className = 'resumen';
   dlg.innerHTML = `
     <div class="res-cab">
-      <button type="button" class="btn btn-icono" data-r="ant" aria-label="Mes anterior">‹</button>
+      <button type="button" class="btn btn-icono" data-r="ant" aria-label="Mes anterior" ${!r.primer_mes || mes <= r.primer_mes ? 'disabled' : ''}>‹</button>
       <h2>${esc(nombreMes(r.desde).replace(/^./, (c) => c.toUpperCase()))}${r.en_curso ? ' <span class="suave pequeno">(en curso)</span>' : ''}</h2>
       <button type="button" class="btn btn-icono" data-r="sig" aria-label="Mes siguiente" ${mes >= hoyMes ? 'disabled' : ''}>›</button>
     </div>

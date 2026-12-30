@@ -33,6 +33,7 @@ export const estado = {
   gastoConAmort: localStorage.getItem('ponedero-gasto-con-amort') === '1',   // Gastos → Almacén → Gasto diario: con las amortizaciones
   balanceSinAmort: localStorage.getItem('ponedero-balance-sin-amort') === '1',   // Informes → Balance: sin el inmovilizado
   costeExplica: localStorage.getItem('ponedero-coste-explica') === '1',   // Informes → Coste por docena: explicaciones desplegadas   // Informes → Coste por docena: sin la amortización
+  anioConInmov: localStorage.getItem('ponedero-anio-con-inmov') === '1',   // Informes → Resúmenes → Dinero: con el inmovilizado
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, media, lluvia, luz, ith, estres, estresDesde, estresHasta, fuente} (estación u Open-Meteo), según se va pidiendo
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)

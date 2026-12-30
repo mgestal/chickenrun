@@ -812,6 +812,7 @@ function resumen_mes(string $mes, array $yo): array
 
     $out = [
         'mes' => $mes, 'desde' => $desde, 'hasta' => $hasta, 'en_curso' => $hasta >= $hoy,
+        'primer_mes' => substr((string) $pdo->query('SELECT MIN(fecha) FROM puestas')->fetchColumn(), 0, 7) ?: null,   // hasta dónde se retrocede; null sin recogidas
         'total' => $total, 'total_anterior' => $totalAnt, 'dias_anotados' => count($dias),
         'media' => $diasMes ? round($total / $diasMes, 1) : 0, 'mejor_dia' => $mejorDia,
         'podio' => array_values(array_filter($clas, fn($f) => $f['puesto'] !== null && $f['puesto'] <= 3)),

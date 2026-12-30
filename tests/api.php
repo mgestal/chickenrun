@@ -1018,11 +1018,17 @@ test('F23-S2 Quien no es administrador', function () {
     global $P;
     puestas($P, '2025-03-01', 6);
     alta($P, 'ventas', ['fecha' => '2025-03-02', 'comprador_id' => $GLOBALS['VECINA'], 'huevos' => 4, 'precio_docena_cent' => 300, 'total_cent' => 100]);
-    alta($P, 'diario', ['fecha' => '2025-03-01', 'texto' => 'Nota privada', 'usuario_id' => ANA]);
     $r = json_encode(anio(2025));
-    foreach (['cent', 'Vecina', 'Nota privada'] as $x) igual(false, str_contains($r, $x), $x);
-    igual(['fecha' => '2025-03-01', 'texto' => 'Nota privada'], anio(2025, 'Ana')['notas'][0]);
+    foreach (['cent', 'Vecina'] as $x) igual(false, str_contains($r, $x), $x);
     foreach (['balance', 'compradores'] as $t) bien(403, 'GET', "informes.php?tipo=$t&desde=2025-01-01&hasta=2025-12-31", null, 'Leo');
+});
+test('F23-S10 El resumen del mes, hasta el primer mes con huevos', function () {
+    global $P;
+    $primero = fn() => bien(200, 'GET', 'juego.php?accion=resumen&mes=2025-03', null, 'Leo')['primer_mes'];
+    gasto($P, '2024-01-05', 'Pienso', 100);
+    igual(null, $primero());
+    puestas($P, '2025-03-05', 3, LEO); puestas($P, '2024-11-09', 2);   // la primera, sin autor
+    igual('2024-11', $primero());
 });
 test('F23-S4 Los récords del año', function () {
     global $P;
@@ -1040,6 +1046,32 @@ test('F23-S4 Los récords del año', function () {
     igual(['vendidos' => 6, 'regalados' => 0, 'autoconsumo' => 0, 'descartados' => 3], $r['salidas']);
     igual(['al_final' => 4, 'altas' => 0, 'bajas' => 0], array_slice($r['censo'], 0, 3));
     igual([1, '2024-12-31', 20], [anio(2024)['dias'], anio(2024)['datos_desde'], anio(2024)['huevos']]);
+});
+test('F23-S11 Los peores, junto a los mejores', function () {
+    global $P;
+    puestas($P, '2025-01-15', 1);   // miércoles: ni enero ni esa semana están enteros
+    igual(['dia' => null, 'semana' => null, 'mes' => null], anio(2025)['peores']);
+    for ($d = '2025-01-16'; $d <= '2025-04-10'; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+        if (in_array($d, ['2025-02-04', '2025-03-20'], true)) continue;   // sin recogidas: 0 huevos
+        puestas($P, $d, $d < '2025-03-01' ? 5 : 4);
+    }
+    $r = anio(2025);
+    igual(['desde' => '2025-03-20', 'hasta' => '2025-03-20', 'huevos' => 0, 'repetido' => 1], $r['peores']['dia']);
+    igual(['desde' => '2025-03-17', 'hasta' => '2025-03-23', 'huevos' => 24, 'repetido' => 0], $r['peores']['semana']);
+    igual(['desde' => '2025-03-01', 'hasta' => '2025-03-31', 'huevos' => 120, 'repetido' => 0], $r['peores']['mes']);   // no abril, con 40, ni enero, con 81
+    igual(135, $r['records']['mes']['huevos']);
+    puestas($P, HOY, 1);   // hoy no ha terminado: no compite
+    igual(true, (anio((int) date('Y'))['peores']['dia']['desde'] ?? '') !== HOY);
+});
+test('F23-S14 Adónde fueron los huevos propios', function () {
+    global $P;
+    puestas($P, '2025-03-01', 10); recibidos('2025-03-01', 12);
+    vende(201, 8, ['fecha' => '2025-03-02', 'origen' => 'recibidos']);
+    vende(201, 6, ['fecha' => '2025-03-02', 'origen' => 'propios']);
+    vende(201, 6, ['fecha' => '2025-03-03', 'origen' => 'recibidos', 'completar' => 1, 'gratis' => 1]);   // 4 recibidos y 2 propios
+    $r = anio(2025);
+    igual(['vendidos' => 14, 'regalados' => 6, 'autoconsumo' => 0, 'descartados' => 0], $r['salidas']);
+    igual(['vendidos' => 6, 'regalados' => 2, 'autoconsumo' => 0, 'descartados' => 0], $r['salidas_propios']);
 });
 test('F23-S5 Quién recogió más y quién ganó más apuestas', function () {
     global $P;

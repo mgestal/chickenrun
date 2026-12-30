@@ -8,7 +8,7 @@ Feature: Resúmenes del mes y del año
   quiero ver en un sitio cómo fue el mes y cómo fue el año
   para recordarlo juntos y compararlo con el año anterior
 
-  Rule: Los resúmenes deben estar en Informes y los debe ver toda la familia; el dinero, los compradores y las notas del diario, solo los administradores
+  Rule: Los resúmenes deben estar en Informes y los debe ver toda la familia; el dinero y los compradores, solo los administradores
 
     @F23-S1
     Scenario: El resumen del mes y el del año, juntos
@@ -21,13 +21,20 @@ Feature: Resúmenes del mes y del año
     Scenario: Quien no es administrador
       When Leo abre Informes
       Then solo ve los resúmenes, sin las demás pestañas
-      And el año no lleva dinero, compradores ni notas del diario, tampoco en la respuesta del servidor
+      And el año no lleva dinero ni compradores, tampoco en la respuesta del servidor
 
     @F23-S3
     Scenario: Cambiar de año
       When Ana pulsa ‹ junto al año
       Then ve el resumen del año anterior
       And no puede ir más allá del primer año con datos ni del año en curso
+
+    @F23-S10
+    Scenario: El resumen del mes, hasta el primer mes con huevos
+      Given la primera recogida, con o sin autor, es de noviembre
+      When una persona retrocede con ‹ en el resumen del mes
+      Then llega hasta noviembre y ahí ‹ se desactiva
+      And hacia delante llega hasta el mes en curso
 
   Rule: Un año debe contar solo lo suyo; el año en curso, hasta hoy
 
@@ -39,6 +46,15 @@ Feature: Resúmenes del mes y del año
       And el total y los meses solo suman los huevos de 2025
       And la media por día cuenta desde la primera recogida hasta la última
 
+    @F23-S11
+    Scenario: Los peores, junto a los mejores
+      Given en 2025 hubo días sin huevos y las recogidas empezaron a mitad de una semana y de un mes
+      When una persona abre 2025
+      Then ve en dos columnas el mejor y el peor día, semana y mes
+      And un día sin recogidas entre la primera y la última cuenta como 0 huevos
+      And para el peor solo compiten los días, semanas y meses enteros y terminados
+      And si no hay al menos dos que comparar, no se dice cuál es el peor
+
     @F23-S5
     Scenario: Quién recogió más y quién ganó más apuestas
       Given en 2025 Leo recogió más que Ana y ganó una apuesta de un día y una semana
@@ -47,10 +63,10 @@ Feature: Resúmenes del mes y del año
       And no cuentan las apuestas de otros años
 
     @F23-S6
-    Scenario: El día más frío y el más caluroso
+    Scenario: El día más frío, el más caluroso y el más lluvioso
       When una persona abre el año
-      Then ve el día con la mínima más baja y el día con la máxima más alta, desde que hay recogidas, y de dónde salen los datos
-      And si faltan temperaturas de más de un día, dice de cuántos días las hay
+      Then ve el día con la mínima más baja, el de la máxima más alta y el de más lluvia, desde que hay recogidas, y de dónde salen los datos
+      And si falta el tiempo de más de un día, dice de cuántos días las hay
 
     @F23-S7
     Scenario: En enero se abre el año que acaba de terminar
@@ -58,6 +74,29 @@ Feature: Resúmenes del mes y del año
       When una persona abre los resúmenes
       Then ve 2025
       And desde el 1 de febrero ve 2026
+
+    @F23-S14
+    Scenario: Adónde fueron los huevos propios
+      Given en 2025 salieron huevos propios y recibidos
+      When una persona abre 2025
+      Then ve una barra con todo lo que salió y otra solo con los propios
+      And si no salieron recibidos, solo hay una barra
+
+  Rule: El dinero se debe poder ver con el inmovilizado y sin él, y separar lo vendido de cada origen
+
+    @F23-S12
+    Scenario: Incluir o no el inmovilizado
+      Given este año se compró inmovilizado, que se amortiza en varios años
+      When Ana abre el año por primera vez
+      Then los gastos y el balance no cuentan esa compra, ni el coste de la docena su amortización
+      And con el interruptor «Incluir inmovilizado» sí cuentan, y la app lo recuerda
+      And la comparación con el año anterior usa la misma elección
+
+    @F23-S13
+    Scenario: Ventas de huevos propios y de recibidos
+      Given se vendieron huevos propios y recibidos
+      When Ana abre el año
+      Then ve cuánto se ingresó por cada origen, y la suma es el total de ingresos
 
   Rule: La comparación con el año anterior debe ser entre periodos iguales
 

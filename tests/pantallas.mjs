@@ -223,9 +223,26 @@ async function ana() {
     await p.ir('resumenes');
     igual(['📅 Resumen del mes', '🎉 Vuestro año'], (await p.textos(TITULOS)).slice(0, 2));
     contiene((await p.textos(TITULOS)).join(), 'Adónde fueron los huevos', 'Dinero', 'El gallinero', 'La familia');
-    contiene((await p.texto('.anio-resumen')).toLowerCase(), 'mejor día', 'mejor semana', 'mejor mes');
+    contiene((await p.texto('.anio-resumen')).toLowerCase(), 'mejor', 'peor', 'día', 'semana', 'mes');
+    igual(3, await p.n('.anio-extremos tbody tr'));
+    igual(1, await p.n('.anio-destino .destino-barra'));   // aún no ha salido ningún recibido
+    igual(false, (await p.texto('#vista')).includes('del diario'));
     contiene((await p.texto('#vista')).toLowerCase(), 'quien más compró', 'quién recogió más', 'quién ganó más apuestas');
-    for (const a of [360, 400]) { await p.ancho(a); await p.sana(`resúmenes a ${a}`); }
+    for (const a of [360, 400]) {
+      await p.ancho(a);
+      await p.espera(`document.querySelector('.anio-resumen [data-grafico] svg').clientWidth <= document.querySelector('.anio-resumen [data-grafico]').clientWidth && innerWidth === ${a}`, 'el redibujado');   // tarda 150 ms
+      await p.sana(`resúmenes a ${a}`);
+      // La etiqueta del máximo, dentro de la gráfica también si es el último mes.
+      const fuera = await p.ev(`(async () => {
+        const { dibujarGraficos, GRAF } = await import('./js/nucleo/graficas.js');
+        const c = document.querySelector('.anio-resumen [data-grafico]'), g = GRAF.get(c.dataset.grafico), antes = g.puntos;
+        g.puntos = antes.map((x, i) => ({ ...x, valor: i === 11 ? 1139 : 10 }));
+        dibujarGraficos(c.parentElement);
+        const r = c.querySelector('.g-val').getBoundingClientRect().right - c.getBoundingClientRect().right;
+        g.puntos = antes; dibujarGraficos(c.parentElement);
+        return r; })()`);
+      if (fuera > 0.5) throw new Error(`a ${a} px, la etiqueta del máximo se sale ${fuera} px`);
+    }
     igual(false, await p.hay('.filtro-informes'));
     await p.pulsa('[data-accion="resumen"]');
     await p.espera(`document.querySelector('dialog.resumen[open]')`, 'el resumen del mes');
@@ -233,6 +250,23 @@ async function ana() {
     await p.cierra();
     await p.ir('ranking');
     igual(false, (await p.textos(TITULOS)).join().includes('Resumen'));
+  });
+  await t('F23-S10 El resumen del mes, hasta el primer mes con huevos', async () => {
+    await p.ir('resumenes');
+    await p.pulsa('[data-accion="resumen"]');
+    const titulo = () => p.texto('dialog.resumen[open] h2');
+    const mes = (f) => p.ev(`(() => { const [a, m] = '${f}'.split('-'); return new Date(a, m - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); })()`);
+    const recorre = async (r) => {
+      await p.espera(`document.querySelector('dialog.resumen[open]')`, 'el resumen del mes');
+      while (!await p.hay(`dialog.resumen[open] [data-r="${r}"][disabled]`)) {
+        const antes = await titulo();
+        await p.pulsa(`dialog.resumen[open] [data-r="${r}"]`);
+        await p.espera(`document.querySelector('dialog.resumen[open] h2') && document.querySelector('dialog.resumen[open] h2').innerText.replace(/\\s+/g, ' ').trim() !== ${JSON.stringify(antes)}`, 'otro mes');
+      }
+      return (await titulo()).toLowerCase();
+    };
+    contiene(await recorre('ant'), await mes(D(-60)));
+    contiene(await recorre('sig'), await mes(D(0)), 'en curso');
   });
   await t('F23-S3 Cambiar de año', async () => {
     await p.ir('resumenes');
@@ -247,10 +281,39 @@ async function ana() {
     igual(D(0).slice(0, 4), await p.texto('.anio-resumen .nav-anio b'));
     while (Number(await p.texto('.anio-resumen .nav-anio b')) > anio) await mueve(-1);
   });
-  await t('F23-S6 El día más frío y el más caluroso', async () => {
+  await t('F23-S6 El día más frío, el más caluroso y el más lluvioso', async () => {
     await p.ir('resumenes');
     await p.espera(`document.querySelector('[data-anio-tiempo] .res-item')`, 'el tiempo');
-    contiene((await p.texto('[data-anio-tiempo]')).toLowerCase(), 'el día más frío', 'mínima de 3°', 'el día más caluroso', 'máxima de 20°', 'estación');
+    contiene((await p.texto('[data-anio-tiempo]')).toLowerCase(), 'el día más frío', 'mínima de 3°', 'el día más caluroso', 'máxima de 20°', 'el día más lluvioso', '12,4 mm', 'estación');
+  });
+  const dinero = () => p.ev(`[...document.querySelectorAll('.anio-dinero .cifra')].map((c) => Number(c.querySelector('.val').innerText.replace(/[^\\d,-]/g, '').replace(',', '.')))`);
+  await t('F23-S12 Incluir o no el inmovilizado', async () => {
+    await p.ir('resumenes');
+    const a = await p.texto('.anio-resumen .nav-anio b');
+    const b = await p.api('GET', `informes.php?tipo=balance&desde=${a}-01-01&hasta=${a}-12-31`);
+    igual(true, b.amortizacion_cent > 0);
+    const docena = (c) => Math.round(c * 12 / b.puestos) / 100;
+    const [compra, sw] = [b.inmovilizado_compras_cent, '[data-anio-con-inmov]'];
+    igual(false, await p.ev(`document.querySelector('${sw}').checked`));
+    igual([b.ingresos_cent / 100, (b.gastos_cent - compra) / 100, (b.balance_cent + compra) / 100, docena(b.coste_cent - b.amortizacion_cent)], await dinero());
+    await p.repinta(() => p.pulsa(sw));
+    const con = [b.ingresos_cent / 100, b.gastos_cent / 100, b.balance_cent / 100, b.coste_docena_cent / 100];
+    igual(con, await dinero());
+    await p.sana('dinero con inmovilizado');
+    await p.arranca('resumenes');
+    igual(con, await dinero(), 'se recuerda');
+    await p.repinta(() => p.pulsa(sw));
+  });
+  await t('F23-S13 Ventas de huevos propios y de recibidos', async () => {
+    const v = await p.api('POST', 'ventas.php', { fecha: D(0), comprador_id: ID.carmen, huevos: 6, origen: 'recibidos', precio_docena_cent: 300 });
+    try {
+      await p.ir('resumenes');
+      while (!await p.hay('[data-accion="anio-mover"][data-d="1"][disabled]')) await p.repinta(() => p.pulsa('[data-accion="anio-mover"][data-d="1"]'));
+      const [propios, recibidos] = await p.ev(`[...document.querySelectorAll('.anio-dinero .cifra')][0].querySelector('.det').innerText.match(/[\\d.]+,\\d\\d/g).map((x) => Number(x.replace('.', '').replace(',', '.')))`);
+      igual([1.5, true], [recibidos, Math.abs(propios + recibidos - (await dinero())[0]) < 0.001]);
+      igual(['Todos', '🥚 Solo los propios'], await p.textos('.anio-destino .origen-etq span:first-child'));
+      await p.sana('dinero por origen');
+    } finally { await p.api('DELETE', `ventas.php?id=${v.id}`); }
   });
   await t('F18-S4 La tarjeta en Informes', async () => {
     await p.ir('gallinas');

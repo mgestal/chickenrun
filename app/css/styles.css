@@ -1250,8 +1250,8 @@ dialog.ficha { width: min(760px, 94vw); }
 .anio-comparado table { width: 100%; }
 .anio-comparado td { white-space: nowrap; }
 .anio-comparado td:first-child { white-space: normal; }
-.anio-notas { margin-top: .8rem; }
-.anio-notas summary { cursor: pointer; font-weight: 600; }
-.anio-notas .fila { justify-content: flex-start; align-items: baseline; gap: .7rem; }
-.anio-notas .fila > :first-child { flex: none; min-width: 3.6rem; }
-.anio-notas .texto { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
+.anio-extremos { table-layout: fixed; }
+.anio-extremos th:first-child { width: 4.6rem; }
+.anio-extremos td { white-space: normal; vertical-align: top; }
+.anio-extremos .sub { display: block; font-size: .8rem; color: var(--tinta-suave); }
+.anio-dinero .cifras { margin-top: .7rem; }

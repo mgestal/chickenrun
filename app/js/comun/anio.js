@@ -7,7 +7,7 @@ import {
   nombreMes, sumarMeses,
 } from '../nucleo/util.js';
 import { htmlParticipantes } from './participantes.js';
-import { cargarTiempo, fmtTemp, fuenteTiempo } from './tiempo.js';
+import { cargarTiempo, fmtLluvia, fmtTemp, fuenteTiempo } from './tiempo.js';
 
 const DESTINOS = [['vendidos', 'Vendidos', 'd-vend'], ['regalados', 'Regalados', 'd-reg'], ['autoconsumo', 'Comidos en casa', 'd-auto'], ['descartados', 'Descartados', 'd-desc']];
 const MESES = Array.from({ length: 12 }, (_, i) => new Date(2025, i, 1).toLocaleDateString('es-ES', { month: 'long' }));
@@ -21,11 +21,13 @@ export async function pintarResumenes(el, cabecera = '') {
   estado.anioResumen = r.anio;
   // El dinero y los compradores, solo para administradores: informes.php se los niega a los demás.
   const balance = (a, b) => api(`informes.php?tipo=balance&desde=${a}&hasta=${b}`);
-  const [bal, comp, balAnt] = estado.admin ? await Promise.all([
+  const [balTodo, comp, balAntTodo] = estado.admin ? await Promise.all([
     balance(r.desde, `${r.anio}-12-31`),
     api(`informes.php?tipo=compradores&desde=${r.desde}&hasta=${r.anio}-12-31`),
     r.anterior?.completo ? balance(r.anterior.desde, r.anterior.hasta) : null,
   ]) : [];
+  const [bal, balAnt] = estado.anioConInmov ? [balTodo, balAntTodo] : [sinInmov(balTodo), sinInmov(balAntTodo)];
+  const hayInmov = [balTodo, balAntTodo].some((b) => b?.inmovilizado_compras_cent || b?.amortizacion_cent);
   const mesAnt = sumarMeses(inicioMes(hoy()), -1);
   el.innerHTML = `${cabecera}
     <section class="tarjeta bloque">
@@ -45,23 +47,33 @@ export async function pintarResumenes(el, cabecera = '') {
       ${r.datos_desde ? `<p class="g-sub">Las recogidas se apuntan desde el ${esc(fmtFecha(r.datos_desde))}.</p>` : ''}
       ${htmlHuevos(r)}
     </section>
-    ${htmlComparacion(r, bal, balAnt)}
+    ${htmlComparacion(r, bal, balAnt, hayInmov)}
     ${htmlDestino(r, comp)}
-    ${bal ? htmlDinero(bal) : ''}
+    ${bal ? htmlDinero(bal, balTodo, hayInmov) : ''}
     ${htmlGallinero(r)}
     ${htmlFamilia(r)}`;
   rellenarTiempo($('[data-anio-tiempo]', el), r);   // sin await: el tiempo puede tardar (Open-Meteo)
 }
 
+/** El balance sin el inmovilizado (comederos, gallinero, cierre…): fuera su compra de los gastos y su amortización del coste. */
+function sinInmov(b) {
+  if (!b) return b;
+  const compra = b.inmovilizado_compras_cent || 0, coste = b.coste_cent - (b.amortizacion_cent || 0);
+  return { ...b, gastos_cent: b.gastos_cent - compra, balance_cent: b.balance_cent + compra, coste_cent: coste,
+    coste_docena_cent: b.puestos ? Math.round(coste * 12 / b.puestos) : null };
+}
+
 function htmlHuevos(r) {
   if (!r.huevos) return `<p class="vacio">No hay recogidas apuntadas en ${r.anio}.</p>`;
-  const { dia, semana, mes } = r.records, A = r.anterior;
+  const A = r.anterior;
   const grafica = htmlGrafico({
     titulo: `Huevos de cada mes de ${r.anio}`, colValor: String(r.anio), serie2: A ? String(A.anio) : undefined,
     puntos: r.meses.map((n, i) => ({ corto: mayus(MESES[i].slice(0, 3)), largo: mayus(MESES[i]), valor: n, valor2: A?.meses[i] })),
     fmt: huevosTxt, fmtEje: fmtNum,
   });
-  const veces = (x) => (x.repetido ? ` <span class="suave">(y ${x.repetido === 1 ? 'otra vez' : `otras ${fmtNum(x.repetido)} veces`})</span>` : '');
+  const celda = (x, cls, cuando, fmt) => (x ? `<b class="${cls}">${fmt(x.huevos)}</b><span class="sub">${esc(cuando(x))}${x.repetido ? ` (y ${x.repetido === 1 ? 'otra vez' : `otras ${fmtNum(x.repetido)} veces`})` : ''}</span>`
+    : '<span class="suave">—</span><span class="sub">hacen falta dos enteros</span>');
+  const extremo = (txt, k, cuando, fmt = docenas) => `<tr><td>${txt}</td><td>${celda(r.records[k], 'c-puesta', cuando, fmt)}</td><td>${celda(r.peores[k], 'negativo', cuando, fmt)}</td></tr>`;
   return `
       <div class="cifras">
         <div class="tarjeta cifra destacada"><div class="etq">Huevos</div><div class="${claseDocenas(r.huevos)}">${htmlDocenas(r.huevos)}</div><div class="det">${huevosDebajo(r.huevos)}</div></div>
@@ -72,15 +84,18 @@ function htmlHuevos(r) {
       </div>
       <h3>Huevos de cada mes</h3>
       ${grafica}
-      <div class="anio-items">
-        ${item('☀️', 'Mejor día', `<div><b class="c-puesta">${huevosTxt(dia.huevos)}</b> · ${esc(diaMes(dia.desde))}${veces(dia)}</div>`)}
-        ${item('📅', 'Mejor semana', `<div><b class="c-puesta">${docenas(semana.huevos)}</b> · ${esc(diaMes(semana.desde))} – ${esc(diaMes(semana.hasta))}${veces(semana)}</div>`)}
-        ${item('🗓️', 'Mejor mes', `<div><b class="c-puesta">${docenas(mes.huevos)}</b> · ${esc(MESES[deIso(mes.desde).getMonth()])}${veces(mes)}</div>`)}
-      </div>`;
+      <h3>Lo mejor y lo peor</h3>
+      <table class="tabla-compacta anio-extremos">
+        <thead><tr><th></th><th>🏆 Mejor</th><th>🐌 Peor</th></tr></thead>
+        <tbody>${extremo('Día', 'dia', (x) => diaMes(x.desde), huevosTxt)}
+          ${extremo('Semana', 'semana', (x) => `${diaMes(x.desde)} – ${diaMes(x.hasta)}`)}
+          ${extremo('Mes', 'mes', (x) => MESES[deIso(x.desde).getMonth()])}</tbody>
+      </table>
+      <p class="pequeno suave">Para lo peor solo cuentan los días, semanas y meses enteros y ya terminados; un día sin recogidas son 0 huevos.</p>`;
 }
 
 /** Frente al año anterior: los totales, solo si está completo; las medias, siempre. bueno: 1 si subir es bueno, −1 si es malo, 0 neutro. */
-function htmlComparacion(r, bal, balAnt) {
+function htmlComparacion(r, bal, balAnt, hayInmov) {
   const A = r.anterior;
   if (!A || !r.huevos) return '';
   const fila = (txt, antes, ahora, fmt, bueno = 1, enEuros = false) => {
@@ -95,7 +110,7 @@ function htmlComparacion(r, bal, balAnt) {
     <section class="tarjeta bloque anio-comparado">
       <h2>⚖️ Frente a ${A.anio}</h2>
       <p class="g-sub">${!A.completo ? `En ${A.anio} las recogidas se apuntan desde el ${esc(diaMes(A.datos_desde))}: solo se comparan las medias.`
-        : r.en_curso ? `Los dos años, del 1 de enero al ${esc(diaMes(A.hasta))}.` : 'Los dos años completos.'}</p>
+        : r.en_curso ? `Los dos años, del 1 de enero al ${esc(diaMes(A.hasta))}.` : 'Los dos años completos.'}${balAnt && hayInmov ? ` El dinero, ${estado.anioConInmov ? 'con' : 'sin'} el inmovilizado.` : ''}</p>
       <table class="tabla-compacta">
         <thead><tr><th></th><th>${A.anio}</th><th>${r.anio}</th><th>Cambio</th></tr></thead>
         <tbody>
@@ -111,38 +126,51 @@ function htmlComparacion(r, bal, balAnt) {
     </section>`;
 }
 
+/** Dos barras: todo lo que salió y, si también salieron recibidos, solo los propios. */
 function htmlDestino(r, comp) {
-  const s = r.salidas, total = DESTINOS.reduce((a, [k]) => a + s[k], 0);
+  const suma = (s) => DESTINOS.reduce((a, [k]) => a + s[k], 0);
+  const total = suma(r.salidas), propios = suma(r.salidas_propios);
   if (!total) return '';
-  const pct = (n) => Math.round(n * 100 / total);
-  const hay = DESTINOS.filter(([k]) => s[k]);
-  const tit = hay.map(([k, t]) => `${t}: ${huevosTxt(s[k])} (${pct(s[k])} %)`).join(' · ');
+  const barra = (titulo, s, n) => {
+    const hay = DESTINOS.filter(([k]) => s[k]), pct = (x) => Math.round(x * 100 / n);
+    const tit = hay.map(([k, t]) => `${t}: ${huevosTxt(s[k])} (${pct(s[k])} %)`).join(' · ');
+    return `
+      <div class="destino-fila">
+        <div class="origen-etq"><span>${titulo}</span><span class="suave pequeno">${huevosTxt(n)}</span></div>
+        <div class="destino-barra" role="img" aria-label="${esc(tit)}" title="${esc(tit)}">${hay.map(([k, , c]) => {
+          const p = s[k] * 100 / n;
+          return `<span class="${c}" style="width:${p}%">${p >= 11 ? `${Math.round(p)} %` : ''}</span>`;
+        }).join('')}</div>
+        <ul class="destino-ley pequeno">${hay.map(([k, t, c]) => `<li><i class="${c}"></i>${t} <b>${docenas(s[k])}</b> <span class="suave">(${pct(s[k])} %)</span></li>`).join('')}</ul>
+      </div>`;
+  };
   const mejor = (comp?.compradores ?? []).filter((c) => c.huevos_vendidos).sort((a, b) => b.huevos_vendidos - a.huevos_vendidos)[0];
   return `
-    <section class="tarjeta bloque">
+    <section class="tarjeta bloque anio-destino">
       <h2>🧭 Adónde fueron los huevos</h2>
-      <p class="g-sub">De los ${fmtNum(total)} que salieron, propios y recibidos.</p>
-      <div class="destino-barra" role="img" aria-label="${esc(tit)}" title="${esc(tit)}">${hay.map(([k, , c]) => {
-        const p = s[k] * 100 / total;
-        return `<span class="${c}" style="width:${p}%">${p >= 11 ? `${Math.round(p)} %` : ''}</span>`;
-      }).join('')}</div>
-      <ul class="destino-ley pequeno">${hay.map(([k, t, c]) => `<li><i class="${c}"></i>${t} <b>${docenas(s[k])}</b> <span class="suave">(${pct(s[k])} %)</span></li>`).join('')}</ul>
+      ${propios === total ? barra('🥚 Propios', r.salidas, total)
+        : barra('Todos', r.salidas, total) + (propios ? barra('🥚 Solo los propios', r.salidas_propios, propios) : '')}
       ${mejor ? item('🛒', 'Quien más compró', `<div><b>${esc(mejor.comprador)}</b> · ${docenas(mejor.huevos_vendidos)} · ${euros(mejor.ingresos_cent)}</div>`) : ''}
     </section>`;
 }
 
-function htmlDinero(b) {
-  if (!b.ingresos_cent && !b.gastos_cent && !b.coste_cent) return '';
+/** b: el balance que se enseña, con el inmovilizado o sin él; todo: el completo. */
+function htmlDinero(b, todo, hayInmov) {
+  if (!todo.ingresos_cent && !todo.gastos_cent && !todo.coste_cent) return '';
+  const con = estado.anioConInmov, compra = todo.inmovilizado_compras_cent, amort = todo.amortizacion_cent;
   const tarjeta = (etq, val, det, cls) => `<div class="tarjeta cifra"><div class="etq">${etq}</div><div class="val ${cls}">${val}</div><div class="det">${det}</div></div>`;
   return `
     <section class="tarjeta bloque anio-dinero">
-      <h2>💶 Dinero</h2>
+      <div class="balance-cab"><h2>💶 Dinero</h2>
+        ${hayInmov ? `<label class="interruptor" title="Cuenta lo comprado para varios años (comederos, gallinero, cierre…): en los gastos, su compra; en el coste de la docena, su amortización">
+          <input type="checkbox" role="switch" data-anio-con-inmov ${con ? 'checked' : ''}><span class="pista" aria-hidden="true"></span>Incluir inmovilizado</label>` : ''}</div>
       <div class="cifras">
-        ${tarjeta('Ingresos', euros(b.ingresos_cent), 'por las ventas', 'positivo')}
+        ${tarjeta('Ingresos', euros(b.ingresos_cent), b.ingresos_recibidos_cent ? `🥚 Propios: <b>${euros(b.ingresos_propios_cent)}</b><br>🔵 Recibidos: <b>${euros(b.ingresos_recibidos_cent)}</b>` : 'por los huevos propios', 'positivo')}
         ${tarjeta('Gastos', euros(b.gastos_cent), 'el día de la compra', 'negativo')}
         ${tarjeta('Balance', euros(b.balance_cent), 'ingresos − gastos', b.balance_cent >= 0 ? 'positivo' : 'negativo')}
         ${tarjeta('Cada docena', b.coste_docena_cent === null ? '—' : euros(b.coste_docena_cent), 'costó producirla, según consumo', '')}
       </div>
+      ${compra || amort ? `<p class="pequeno suave">🏗️ Inmovilizado (comederos, gallinero, cierre…): ${euros(compra)} comprados este año y ${euros(amort)} de amortización. ${con ? 'Están incluidos.' : 'No están incluidos.'}</p>` : ''}
       <p class="pequeno suave">Solo lo ven los administradores. El detalle está en <a href="#dinero">Dinero</a>.</p>
     </section>`;
 }
@@ -158,12 +186,10 @@ function htmlGallinero(r) {
         ${item('🐔', r.en_curso ? 'Gallinas hoy' : `Gallinas al acabar ${r.anio}`, `<div><b>${plural(g.al_final, 'gallina', 'gallinas')}</b>${g.gallos ? ` y ${plural(g.gallos, 'gallo', 'gallos')}` : ''} · ${mov.length ? mov.join(' · ') : 'sin altas ni bajas en el año'}</div>`)}
         <div data-anio-tiempo class="anio-items"></div>
       </div>
-      ${r.notas?.length ? `<details class="anio-notas"><summary>📓 ${plural(r.notas.length, 'nota', 'notas')} del diario</summary>
-        <ul class="lista">${r.notas.map((n) => `<li class="fila"><span class="suave pequeno">${esc(diaMes(n.fecha))}</span><span class="texto">${esc(n.texto)}</span></li>`).join('')}</ul></details>` : ''}
     </section>`;
 }
 
-/** El día más frío y el más caluroso, cuando lleguen, desde que hay recogidas. En empate, el primero. */
+/** El día más frío, el más caluroso y el más lluvioso, cuando lleguen, desde que hay recogidas. En empate, el primero. */
 async function rellenarTiempo(sec, r) {
   const desde = r.datos_desde ?? r.desde;
   try { await cargarTiempo(r.ubicacion, desde, r.hasta); } catch { return; }
@@ -172,8 +198,11 @@ async function rellenarTiempo(sec, r) {
   const total = diasEntre(desde, r.hasta) + 1;
   const frio = dias.reduce((a, b) => (b[1].min < a[1].min ? b : a)), calor = dias.reduce((a, b) => (b[1].max > a[1].max ? b : a));
   const dia = ([f, t], que, k) => `<div><b>${esc(diaMes(f))}</b> · ${que} de ${fmtTemp(t[k])}</div><div class="pequeno suave">${esc(fuenteTiempo(t))}</div>`;
+  // La lluvia la mide la estación, nunca el sensor de dentro. Sin lluvia (menos de 0,1 mm), no hay día más lluvioso.
+  const [fLluvia, tLluvia] = dias.reduce((a, b) => ((b[1].lluvia ?? 0) > (a[1].lluvia ?? 0) ? b : a));
   sec.innerHTML = item('🥶', 'El día más frío', dia(frio, 'mínima', 'min')) + item('🥵', 'El día más caluroso', dia(calor, 'máxima', 'max'))
-    + (total - dias.length > 1 ? `<p class="pequeno suave">Solo hay temperaturas de ${fmtNum(dias.length)} de los ${fmtNum(total)} días.</p>` : '');
+    + (tLluvia.lluvia >= 0.1 ? item('🌧️', 'El día más lluvioso', `<div><b>${esc(diaMes(fLluvia))}</b> · ${fmtLluvia(tLluvia.lluvia)}</div><div class="pequeno suave">${tLluvia.fuente === 'estacion' ? '📡 Estación exterior' : '🌐 Open-Meteo'}</div>`) : '')
+    + (total - dias.length > 1 ? `<p class="pequeno suave">Solo hay datos del tiempo de ${fmtNum(dias.length)} de los ${fmtNum(total)} días.</p>` : '');
 }
 
 function htmlFamilia(r) {

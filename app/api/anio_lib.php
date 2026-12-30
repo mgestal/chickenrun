@@ -4,6 +4,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/gallinas_lib.php';
 require_once __DIR__ . '/juego_lib.php';
+require_once __DIR__ . '/stock_lib.php';
 
 /** Año que se abre al entrar: el actual; en enero, el que acaba de terminar, si tuvo recogidas ($ultima: última recogida anterior a este año). */
 function anio_por_defecto(string $hoy, ?string $ultima): int
@@ -46,6 +47,21 @@ function anio_cifras(string $desde, string $hasta): array
             'por_gallina' => $t ? $t['puestos'] / $t['media_gallinas'] : null, 'salidas' => array_map('intval', $st->fetch())];
 }
 
+/** De las salidas de [desde, hasta], los huevos propios, según el origen real de cada una (stock_simular): {vendidos, regalados, autoconsumo, descartados}. */
+function anio_salidas_propios(string $desde, string $hasta): array
+{
+    $sim = stock_simular($hasta);
+    $st = db()->prepare('SELECT v.id, v.huevos, v.gratis, c.autoconsumo, c.descarte FROM ventas v JOIN compradores c ON c.id = v.comprador_id
+                         WHERE v.fecha BETWEEN ? AND ?');
+    $st->execute([$desde, $hasta]);
+    $out = ['vendidos' => 0, 'regalados' => 0, 'autoconsumo' => 0, 'descartados' => 0];
+    foreach ($st->fetchAll() as $v) {
+        $tipo = $v['descarte'] ? 'descartados' : ($v['autoconsumo'] ? 'autoconsumo' : ($v['gratis'] ? 'regalados' : 'vendidos'));
+        $out[$tipo] += $sim['salidas'][(int) $v['id']]['propios'] ?? (int) $v['huevos'];
+    }
+    return $out;
+}
+
 /** Huevos de cada mes del año: [enero … diciembre]. */
 function anio_meses(int $anio): array
 {
@@ -53,6 +69,34 @@ function anio_meses(int $anio): array
     $st->execute(["$anio-01-01", "$anio-12-31"]);
     $m = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
     return array_map(fn($i) => $m[$i] ?? 0, range(1, 12));
+}
+
+/**
+ * El día, la semana (de lunes a domingo) y el mes con menos huevos de [desde, hasta]: {dia, semana, mes: {desde, hasta, huevos, repetido} o null}.
+ * Solo compiten los enteros y terminados, entre la primera y la última recogida: un periodo a medias saldría siempre el peor. Un día sin
+ * recogidas cuenta 0. En empate, el último, como en records_puesta(). null con menos de dos que comparar.
+ */
+function anio_peores(string $desde, string $hasta): array
+{
+    [$primera, $ultima] = db()->query('SELECT MIN(fecha), MAX(fecha) FROM puestas')->fetch(PDO::FETCH_NUM);
+    $a = max($desde, (string) $primera);
+    $b = min($hasta, (string) $ultima, date('Y-m-d', strtotime('-1 day')));   // hoy no ha terminado
+    $por = ['dia' => [], 'semana' => [], 'mes' => []];
+    foreach ($primera && $a <= $b ? puesta_y_censo($a, $b) : [] as $f => [$huevos]) {
+        $lunes = lunes_de($f);
+        foreach (['dia' => [$f, $f], 'semana' => [$lunes, date('Y-m-d', strtotime("$lunes +6 days"))],
+                  'mes' => [substr($f, 0, 7) . '-01', date('Y-m-t', strtotime($f))]] as $tipo => [$ini, $fin]) {
+            if ($ini < $a || $fin > $b) continue;
+            $por[$tipo][$ini] ??= ['desde' => $ini, 'hasta' => $fin, 'huevos' => 0];
+            $por[$tipo][$ini]['huevos'] += $huevos;
+        }
+    }
+    return array_map(function (array $l): ?array {
+        if (count($l) < 2) return null;
+        $min = min(array_column($l, 'huevos'));
+        $iguales = array_filter($l, fn($x) => $x['huevos'] === $min);
+        return end($iguales) + ['repetido' => count($iguales) - 1];
+    }, $por);
 }
 
 /**
@@ -83,9 +127,9 @@ function anio_apuestas(string $desde, string $hasta): array
 /**
  * Resumen de un año (null: anio_por_defecto()). anterior: {anio, desde, hasta (el mismo tramo si el año está en curso), completo
  * (hay recogidas apuntadas desde el 1 de enero: si no, solo se comparan las medias), datos_desde, meses (el año entero)} + anio_cifras();
- * null sin recogidas en ese tramo. notas: las del diario, solo para administradores (null si no lo es).
+ * null sin recogidas en ese tramo.
  */
-function resumen_anio(?int $anio, bool $admin): array
+function resumen_anio(?int $anio): array
 {
     $hoy = date('Y-m-d');
     $actual = (int) substr($hoy, 0, 4);
@@ -111,21 +155,15 @@ function resumen_anio(?int $anio, bool $admin): array
     }
     $gallos = gallos();
     $enAnio = fn(?string $f): bool => $f !== null && $f >= $desde && $f <= $hasta;
-    $notas = null;
-    if ($admin) {
-        $st = db()->prepare('SELECT fecha, texto FROM diario WHERE fecha BETWEEN ? AND ? ORDER BY fecha, id');
-        $st->execute([$desde, "$anio-12-31"]);
-        $notas = $st->fetchAll();
-    }
     return [
         'anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $actual, 'en_curso' => $anio === $actual,
         'desde' => $desde, 'hasta' => $hasta,
         'datos_desde' => $primeraPuesta && $primeraPuesta > $desde && $primeraPuesta <= $hasta ? $primeraPuesta : null,   // empezó a apuntarse a mitad de año
-        'meses' => anio_meses($anio), 'records' => records_puesta($desde, $hasta), 'anterior' => $anterior,
+        'meses' => anio_meses($anio), 'records' => records_puesta($desde, $hasta), 'peores' => anio_peores($desde, $hasta), 'anterior' => $anterior,
         'censo' => ['al_final' => gallinas_en($hasta), 'altas' => $altas, 'bajas' => $bajas, 'gallos' => gallos_en($gallos, $hasta),
                        'gallos_altas' => count(array_filter($gallos, fn($g) => $enAnio($g['llegada']))),
                        'gallos_bajas' => count(array_filter($gallos, fn($g) => $enAnio($g['baja'])))],
         'clasificacion' => clasificacion(juego_usuarios(), juego_diario(), $desde, $hasta),
-        'apuestas' => anio_apuestas($desde, $hasta), 'notas' => $notas, 'ubicacion' => ubicacion(),
+        'apuestas' => anio_apuestas($desde, $hasta), 'salidas_propios' => anio_salidas_propios($desde, $hasta), 'ubicacion' => ubicacion(),
     ] + anio_cifras($desde, $hasta);
 }

@@ -180,7 +180,7 @@ switch ($_GET['tipo'] ?? '') {
         responder(['records' => records_puesta()]);
 
     case 'anio':                                    // Informes → Resúmenes: el año
-        responder(resumen_anio(isset($_GET['anio']) ? validar_entero($_GET['anio'], 'anio', 2000, (int) date('Y')) : null, (bool) $yo['admin']));
+        responder(resumen_anio(isset($_GET['anio']) ? validar_entero($_GET['anio'], 'anio', 2000, (int) date('Y')) : null));
 
     case 'clima':
         // Puestas → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),

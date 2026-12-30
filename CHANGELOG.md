@@ -6,6 +6,25 @@
 
 - Nada todavía.
 
+## v197 - 2026-12-31
+
+### Añadido
+
+- Resumen del año: el peor día, la peor semana y el peor mes, en una columna junto a los mejores, y el día más lluvioso.
+- Resumen del año: una barra solo con los huevos propios en «Adónde fueron los huevos».
+- Resumen del año, dinero: interruptor «Incluir inmovilizado» (apagado al principio) y lo ingresado por huevos propios y por recibidos.
+
+### Cambiado
+
+- El resumen del año ya no lleva las notas del diario.
+
+## v196 - 2026-12-31
+
+### Corregido
+
+- El resumen del mes ya no deja retroceder sin fin: ‹ se para en el primer mes con huevos apuntados.
+- Gráficas: la cifra del valor más alto ya no se sale por la derecha cuando es la última barra.
+
 ## v195 - 2026-12-30
 
 ### Añadido

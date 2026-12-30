@@ -165,7 +165,8 @@ function dibujarGrafico(cont, cfg) {
   // Etiqueta selectiva: solo el máximo.
   const iMax = P.findIndex((p) => p.valor === max);
   if (max > 0 && iMax >= 0) {
-    const tx = Math.min(W - m.r - 4, Math.max(m.l + 4, xc(iMax)));
+    const medio = cfg.fmt(max).length * 3.6;   // la mitad de su ancho, más o menos: que no se salga por la derecha
+    const tx = Math.min(W - Math.max(m.r + 4, medio), Math.max(m.l + 4, xc(iMax)));
     s += `<text class="g-val" x="${tx}" y="${y(max) - 6}" text-anchor="middle">${esc(cfg.fmt(max))}</text>`;
   }
   s += '</svg><div class="g-tip" hidden></div>';
