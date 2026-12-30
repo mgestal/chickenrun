@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v193 - 2026-12-30
+
+### Corregido
+
+- Al abrir la app, a veces salía «La app no puede arrancar» con la lista de todos los módulos, y había que recargar. Ahora la app se recarga sola una vez. Además, ya no guarda la página anti-bots de InfinityFree en lugar de sus ficheros: si llega, usa la última copia buena.
+
 ## v192 - 2026-12-29
 
 ### Añadido

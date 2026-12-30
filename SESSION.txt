@@ -7,14 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Nada pendiente en el hosting: v192 subida y tiempo reenviado desde el 9 nov (29 dic 2026).
+- Subir a InfinityFree la v193: `index.html`, `huevera.html` y, al final, `sw.js`.
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v193: arranque. Recarga sola una vez si fallan los módulos y el service worker no guarda la página anti-bots (B9). Probada con `tests/modulos.js` y en Chromium.
 - v192: origen de las temperaturas en el calendario (esquema 23). Probada con tests en Chromium.
-- Antes de la v192: tiempo del sensor de dentro del gallinero (script de envío) y días a medias con Open-Meteo (`comun.php`). Probada con tests.
 - v191: vista Notas en Calendario (esquema 22). Probada con tests en Chromium.
 
 BLOCK

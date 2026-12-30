@@ -11,15 +11,27 @@
   <link rel="icon" href="icons/favicon-2-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="icons/icon-2-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=192">
+  <link rel="stylesheet" href="css/styles.css?v=193">
   <script>
     // Si falta un módulo (p. ej., sin subir al hosting) o no cuadra con los demás, la app no arranca:
     // se dice cuál en la pantalla de carga, en vez de quedarse en «Cargando…». app.js pone window.ponederoListo.
+    // Antes, la página se recarga sola una vez: en InfinityFree, la página anti-bots puede llegar en lugar de los módulos
+    // y la recarga renueva su cookie. Como mucho una vez por minuto, para no entrar en un bucle.
     (function () {
-      var fallos = [];
+      var fallos = [], recargando = false;
+      function recargarUnaVez() {
+        try {
+          var antes = +sessionStorage.getItem('ponedero-reintento-arranque') || 0;
+          if (Date.now() - antes < 60000) return false;
+          sessionStorage.setItem('ponedero-reintento-arranque', String(Date.now()));
+        } catch (e) { return false; }
+        recargando = true;
+        setTimeout(function () { location.reload(); }, 300);
+        return true;
+      }
       function decir() {
         var msg = document.getElementById('arranque-msg'), boton = document.getElementById('reintentar');
-        if (!msg || !fallos.length || window.ponederoListo) return;
+        if (!msg || !fallos.length || window.ponederoListo || recargando || recargarUnaVez()) return;
         msg.textContent = 'La app no puede arrancar. Revisa: ' + fallos.join(' · ');
         boton.hidden = false;
         boton.onclick = function () { location.reload(); };
@@ -35,7 +47,7 @@
       document.addEventListener('DOMContentLoaded', decir);
     })();
   </script>
-  <script src="js/app.js?v=192" type="module"></script>
+  <script src="js/app.js?v=193" type="module"></script>
   <!-- Los módulos que importa app.js, para bajarlos a la vez. Sin ?v=N: el navegador comprueba siempre si han cambiado. -->
   <link rel="modulepreload" href="js/nucleo/api.js">
   <link rel="modulepreload" href="js/nucleo/componentes.js">

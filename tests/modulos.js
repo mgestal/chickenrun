@@ -112,6 +112,57 @@ const versiones = new Set([...html.matchAll(/\?v=(\d+)/g), ...publica.matchAll(/
 if (versiones.size !== 1) falla('index.html, huevera.html y sw.js', `versiones distintas: ${[...versiones].join(', ')}`);
 for (const [, f] of sw.matchAll(/^ {2}'([^'?]+)(?:\?v=\d+)?',$/gm)) if (!fs.existsSync(path.join(APP, f))) falla('sw.js', `no existe ${f}`);
 
-fallos.forEach((x) => console.log(`FALLA ${x}`));
-console.log(`módulos: ${mods.size} ficheros, ${fallos.length} fallos\n`);
-process.exit(fallos.length ? 1 : 0);
+// B9: el service worker no se queda con una respuesta que no es la pedida (la página anti-bots del hosting en vez de un JS).
+(async () => {
+  const vm = require('vm');
+  const guardado = new Map();
+  // Como la Cache API: guarda el cuerpo y cada match() da una respuesta nueva.
+  const clave = (r) => (typeof r === 'string' ? r : r.url);
+  const cache = {
+    match: async (r) => { const g = guardado.get(clave(r)) ?? guardado.get(clave(r).replace(/\?.*/, '')); return g && new Response(g.cuerpo, { headers: g.cabeceras }); },
+    put: async (r, resp) => { guardado.set(clave(r), { cuerpo: await resp.text(), cabeceras: Object.fromEntries(resp.headers) }); },
+    addAll: async () => {},
+  };
+  const resp = (cuerpo, status, tipo) => new Response(cuerpo, { status, headers: { 'content-type': tipo } });
+  const BASE = 'https://granja.test/app/';
+  let red = null, oyentes = {};
+  const ctx = {
+    self: { location: new URL(BASE + 'sw.js'), registration: { scope: BASE }, addEventListener: (t, f) => { oyentes[t] = f; }, skipWaiting() {}, clients: { claim() {} } },
+    caches: { open: async () => cache, keys: async () => [], delete: async () => true },
+    fetch: async () => { if (red instanceof Error) throw red; return red; },
+    URL, Response, Promise, console,
+  };
+  ctx.self.caches = ctx.caches;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(APP, 'sw.js'), 'utf8'), ctx);
+  const pide = async (url, mode = 'cors') => {
+    let r;
+    oyentes.fetch({ request: { url: BASE + url, method: 'GET', mode }, respondWith: (p) => { r = p; } });
+    const x = await r;
+    await new Promise((ok) => setTimeout(ok, 5));   // la copia en caché se guarda sin esperar
+    return x;
+  };
+  const tipoDe = (x) => x && Object.defineProperty(x, 'type', { value: 'basic' });
+  const ANTIBOTS = '<html><script src="/aes.js"></script><script>location.href="?i=1"</script></html>';   // como la anti-bots de InfinityFree
+  const APPHTML = '<!DOCTYPE html><div id="arranque"></div>';
+  const caso = async (nombre, prueba) => { try { if (!(await prueba())) falla('sw.js (B9)', nombre); } catch (e) { falla('sw.js (B9)', `${nombre}: ${e.message}`); } };
+
+  red = tipoDe(resp('export const a = 1;', 200, 'text/javascript'));
+  await caso('un módulo bueno se guarda', async () => (await (await pide('js/nucleo/util.js')).text()).includes('export') && guardado.has(BASE + 'js/nucleo/util.js'));
+  red = tipoDe(resp(ANTIBOTS, 200, 'text/html'));
+  await caso('la página anti-bots en vez de un módulo da la copia buena', async () => (await (await pide('js/nucleo/util.js')).text()).includes('export'));
+  await caso('la página anti-bots no sustituye a la copia buena', async () => guardado.get(BASE + 'js/nucleo/util.js').cuerpo.includes('export'));
+  red = tipoDe(resp('Too many requests', 429, 'text/html'));
+  await caso('un 429 da la copia buena', async () => (await (await pide('js/nucleo/util.js')).text()).includes('export'));
+  red = tipoDe(resp(APPHTML, 200, 'text/html'));
+  await caso('la página de la app se guarda como index.html', async () => (await pide('', 'navigate')).ok && guardado.has('index.html'));
+  red = tipoDe(resp(ANTIBOTS, 200, 'text/html'));
+  await caso('la página anti-bots en una navegación llega al navegador, para que renueve la cookie', async () => (await (await pide('', 'navigate')).text()).includes('aes.js'));
+  await caso('la página anti-bots no se guarda como index.html', async () => guardado.get('index.html').cuerpo.includes('arranque'));
+  red = new Error('sin conexión');
+  await caso('sin conexión, la copia buena', async () => (await (await pide('js/nucleo/util.js')).text()).includes('export'));
+
+  fallos.forEach((x) => console.log(`FALLA ${x}`));
+  console.log(`módulos: ${mods.size} ficheros, ${fallos.length} fallos\n`);
+  process.exit(fallos.length ? 1 : 0);
+})();

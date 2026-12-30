@@ -1,14 +1,15 @@
 /* Ponedero — service worker.
-   App shell: red primero y, si no hay conexión o el servidor da un error 5xx, la copia en caché.
+   App shell: red primero. La copia en caché, si no hay conexión, si el servidor da un error (4xx o 5xx) o si responde
+   otra cosa: en InfinityFree, su página anti-bots en HTML con un 200 en vez del módulo JS pedido (B9).
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v192';
+const CACHE = 'ponedero-v193';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=192',
-  'js/app.js?v=192',
+  'css/styles.css?v=193',
+  'js/app.js?v=193',
   'js/nucleo/api.js',
   'js/nucleo/componentes.js',
   'js/nucleo/estadistica.js',
@@ -58,9 +59,9 @@ const SHELL = [
   'js/pantallas/juegos.js',
   'js/pantallas/puestas.js',
   'js/pantallas/salidas.js',
-  'js/arcade.js?v=192',
-  'js/arcade-granja.js?v=192',
-  'js/matter.min.js?v=192',
+  'js/arcade.js?v=193',
+  'js/arcade-granja.js?v=193',
+  'js/matter.min.js?v=193',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',
@@ -92,24 +93,38 @@ self.addEventListener('fetch', (ev) => {
   if (!url.pathname.startsWith(scope)) return;
 
   ev.respondWith((async () => {
+    let resp;
     try {
-      const resp = await fetch(req, { cache: 'no-cache' });
-      if (resp.ok && resp.type === 'basic') {
-        const copia = resp.clone();
-        caches.open(CACHE).then((c) => c.put(req.mode === 'navigate' ? 'index.html' : req, copia));
-      } else if (resp.status >= 500) {
-        // Error momentáneo del hosting (502/503…): mejor la última versión buena que la página de error.
-        const c = await caches.open(CACHE);
-        const guardada = (await c.match(req, { ignoreSearch: true }))
-          || (req.mode === 'navigate' ? await c.match('index.html') : undefined);
-        if (guardada) return guardada;
-      }
-      return resp;
+      resp = await fetch(req, { cache: 'no-cache' });
     } catch {
-      const c = await caches.open(CACHE);
-      return (await c.match(req, { ignoreSearch: true }))
-        || (req.mode === 'navigate' ? await c.match('index.html') : undefined)
-        || Response.error();
+      return (await guardada(req)) || Response.error();
     }
+    if (await esLaPedida(req, resp)) {
+      const copia = resp.clone();
+      caches.open(CACHE).then((c) => c.put(req.mode === 'navigate' ? 'index.html' : req, copia));
+      return resp;
+    }
+    // La página anti-bots en una navegación se entrega tal cual (sin guardarla): su script renueva la cookie y recarga.
+    if (req.mode === 'navigate' && resp.ok) return resp;
+    // Un error o una respuesta que no es la pedida: mejor la última versión buena.
+    return (await guardada(req)) || resp;
   })());
 });
+
+/** La copia buena en caché de esta petición, o undefined. */
+async function guardada(req) {
+  const c = await caches.open(CACHE);
+  return (await c.match(req, { ignoreSearch: true }))
+    || (req.mode === 'navigate' ? await c.match('index.html') : undefined);
+}
+
+/** ¿La respuesta es de verdad lo pedido? Un 200 del hosting puede ser su página anti-bots (HTML) en vez de un JS o un CSS. */
+async function esLaPedida(req, resp) {
+  if (!resp.ok || resp.type !== 'basic') return false;
+  const tipo = (resp.headers.get('content-type') || '').toLowerCase();
+  const ruta = new URL(req.url).pathname;
+  if (/\.m?js$/.test(ruta)) return /javascript|ecmascript/.test(tipo);
+  if (/\.css$/.test(ruta)) return tipo.includes('text/css');
+  if (req.mode === 'navigate') return tipo.includes('text/html') && (await resp.clone().text()).includes('id="arranque"');
+  return true;
+}
