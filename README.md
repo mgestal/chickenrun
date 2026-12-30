@@ -280,7 +280,7 @@ y abre <http://localhost:8000>. (El servidor integrado de PHP no aplica los `.ht
   ```php
   define('PONEDERO_DIR_DATOS', '/ruta/fuera/de/la/web/datos');
   ```
-- **InfinityFree:** funciona tal cual. A veces su servidor devuelve errores 502 momentáneos cuando va cargado; para evitarlo, la app hace como mucho dos peticiones a la vez, reintenta sola las lecturas y, si falla la carga de la página, abre la última versión guardada.
+- **InfinityFree:** funciona tal cual. A veces su servidor devuelve errores 502 momentáneos cuando va cargado; para evitarlo, la app hace como mucho dos peticiones a la vez, reintenta sola las lecturas y, si falla la carga de la página, abre la última versión guardada. Si su página anti-bots llega en lugar de un fichero de la app, la app no la guarda y se recarga sola una vez.
 
 ---
 

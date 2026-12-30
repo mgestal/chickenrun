@@ -64,7 +64,7 @@ Las reglas de negocio están en las Features, en `docs/product/features/`. Los t
 - Interfaz: `db()` devuelve el PDO. Las migraciones son idempotentes.
 
 ### Service worker (`app/sw.js`)
-- Responsabilidad: guarda la interfaz en caché `ponedero-vN`. Primero la red; la caché solo sin conexión o con errores 5xx.
+- Responsabilidad: guarda la interfaz en caché `ponedero-vN`. Primero la red; la caché sin conexión, con errores 4xx o 5xx, o si la respuesta no es lo pedido (B9).
 - Interfaz: nunca guarda `/api/`.
 
 ## Requisitos
@@ -87,3 +87,5 @@ Las Features especifican el comportamiento. Aquí solo están los límites de to
   **Comprobación:** abre la vista cambiada a 400 px.
 - `B8` El sistema NO DEBE guardar en caché las respuestas de `/api/`.
   **Comprobación:** en DevTools, la caché `ponedero-vN` no tiene ninguna ruta de `/api/`.
+- `B9` Cuando el servidor responde a un fichero de la interfaz con un error o con otro tipo de contenido (p. ej., la página anti-bots en HTML en vez de un JS), el sistema DEBE usar la última copia buena y NO DEBE guardar esa respuesta.
+  **Comprobación:** `tests/modulos.js` simula el service worker con esas respuestas.
