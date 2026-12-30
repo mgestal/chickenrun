@@ -6,6 +6,17 @@
 
 - Nada todavía.
 
+## v195 - 2026-12-30
+
+### Añadido
+
+- Informes tiene una pestaña nueva, «Resúmenes», con el resumen del mes y el del año: huevos y récords, comparación con el año anterior, adónde fueron los huevos, dinero, gallinero, quién recogió más y quién ganó más apuestas.
+- Informes sale también en el menú de quien no es administrador, solo con los resúmenes y sin dinero, compradores ni notas del diario.
+
+### Cambiado
+
+- El resumen del mes ya no está en Juegos → Ranking: está en Informes → Resúmenes.
+
 ## v194 - 2026-12-30
 
 ### Añadido

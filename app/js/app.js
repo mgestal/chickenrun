@@ -108,7 +108,7 @@ const VISTAS = {
   puestas: { titulo: 'Puestas', render: vistaPuestas },
   ventas: { titulo: 'Salidas', render: vistaVentas, admin: true },   // ventas, regalos y autoconsumo
   gastos: { titulo: 'Gastos', render: vistaGastosAlmacen, admin: true },   // y Almacén: sacos (pienso, saneamiento) e inmovilizado
-  informes: { titulo: 'Informes', render: vistaInformes, admin: true },
+  informes: { titulo: 'Informes', render: vistaInformes },
   juegos: { titulo: 'Juegos', render: vistaJuegos },   // apuestas, arcade y ranking (#ranking y #apuestas abren su pestaña)
   ajustes: { titulo: 'Ajustes', render: vistaAjustes },
 };
@@ -203,6 +203,7 @@ async function accion(btn) {
       case 'tarea-hecha': return await marcarTarea(btn.dataset.tarea);
       case 'tarea-deshacer': return await deshacerTarea(id);
       case 'recargar': return refrescar();
+      case 'anio-mover': estado.anioResumen += Number(btn.dataset.d); return refrescar();
       case 'acum-anio': {
         const d = Number(btn.dataset.d);
         estado.acumAnio += d;

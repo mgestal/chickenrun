@@ -3,7 +3,7 @@
 // Los resultados esperados están calculados a mano, no con las funciones que se prueban.
 declare(strict_types=1);
 require __DIR__ . '/base.php';
-foreach (['comun', 'stock_lib', 'sacos_lib', 'prevision_lib', 'juego_lib', 'diario_lib', 'super_lib'] as $f) require_once "$DIR/api/$f.php";
+foreach (['comun', 'stock_lib', 'sacos_lib', 'prevision_lib', 'juego_lib', 'diario_lib', 'super_lib', 'anio_lib'] as $f) require_once "$DIR/api/$f.php";
 restore_exception_handler();
 if (!str_starts_with(realpath(dirname(PONEDERO_DB)), $DIR)) exit("La base de datos no es la temporal\n");
 
@@ -14,6 +14,14 @@ function venta(string $fecha, int $huevos, array $mas = []): int
     return alta(db(), 'ventas', $mas + ['fecha' => $fecha, 'comprador_id' => $c, 'huevos' => $huevos, 'precio_docena_cent' => 300,
                                         'total_cent' => 0, 'origen' => 'propios']);
 }
+
+// ---------------------------------------------------------------- Resumen del año
+
+test('F23-S7 En enero se abre el año que acaba de terminar', function () {
+    igual([2025, 2025, 2026], array_map(fn($h) => anio_por_defecto($h, '2025-12-30'), ['2026-01-10', '2026-01-31', '2026-02-01']));
+    igual([2026, 2026], [anio_por_defecto('2026-01-10', null), anio_por_defecto('2026-01-10', '2024-12-30')]);   // sin recogidas de 2025
+    igual(['2027-02-28', '2025-12-31'], array_map('hace_un_anio', ['2028-02-29', '2026-12-31']));
+});
 
 // ---------------------------------------------------------------- Stock
 

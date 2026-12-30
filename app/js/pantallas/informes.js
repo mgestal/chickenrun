@@ -1,4 +1,5 @@
-// Pantalla Informes, en tres pestañas: Dinero (balance, acumulado, coste por docena, supermercado), Autoconsumo (#huevos) y Gallinas (edad y conversión del pienso).
+// Pantalla Informes, en cuatro pestañas: Dinero (balance, acumulado, coste por docena, supermercado), Autoconsumo (#huevos), Gallinas (edad y conversión del
+// pienso) y Resúmenes (el mes y el año, comun/anio.js), la única que ve quien no es administrador.
 import { api } from '../nucleo/api.js';
 import { filtroInicial, htmlFiltroFechas, htmlListaPaginada, htmlPestanas, imprimirCaja, thCorto } from '../nucleo/componentes.js';
 import { estado } from '../nucleo/estado.js';
@@ -7,6 +8,7 @@ import {
   $, $$, cadaDias, dec, deIso, diaMes, diasEntre, docenas, esc, euros, eurosPlano, fechaTabla, fmtFecha, fmtNum, hoy,
   htmlDocenas, huevosTxt, inicioMes, kgTxt, nombreMes, sumarDias, sumarMeses,
 } from '../nucleo/util.js';
+import { pintarResumenes } from '../comun/anio.js';
 import { chipEdad, chipRango } from '../comun/frescura.js';
 import { htmlEdadGallinas } from '../comun/gallinas.js';
 
@@ -272,10 +274,12 @@ function htmlSuper(bal) {
     </section>`;
 }
 
-export const INFORMES_TABS = { dinero: '💶 Dinero', huevos: '🍳 Autoconsumo', gallinas: '🐔 Gallinas' };
+export const INFORMES_TABS = { dinero: '💶 Dinero', huevos: '🍳 Autoconsumo', gallinas: '🐔 Gallinas', resumenes: '🎉 Resúmenes' };
 
-/** Pinta la pestaña elegida; con todo = true, las tres seguidas (para imprimir). */
+/** Pinta la pestaña elegida; con todo = true, las tres del periodo seguidas (para imprimir). Quien no es administrador solo ve los resúmenes. */
 export async function vistaInformes(el, todo = false) {
+  if (!estado.admin) return pintarResumenes(el);
+  if (estado.informesTab === 'resumenes' && !todo) return pintarResumenes(el, htmlPestanas(INFORMES_TABS, 'resumenes'));
   const tab = INFORMES_TABS[estado.informesTab] ? estado.informesTab : 'dinero';
   const ver = (k) => todo || k === tab;
   const f = estado.filtroInformes ??= filtroInicial();

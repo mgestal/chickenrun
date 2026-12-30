@@ -1012,6 +1012,11 @@ a.btn { text-decoration: none; }
 .pestanas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 0; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; background: #fff; }
 .pestanas .chip { justify-content: center; border: 0; border-radius: 0; min-height: 40px; white-space: nowrap; padding-inline: .3rem; }
 .pestanas .chip + .chip { border-left: 1px solid var(--borde); }
+@media (max-width: 480px) {   /* cuatro pestañas (Informes): el emoji encima del texto */
+  .pestanas:has(> :nth-child(4)) { grid-auto-columns: minmax(0, 1fr); }
+  .pestanas:has(> :nth-child(4)) .chip { white-space: normal; word-spacing: 100vw; text-align: center; font-size: .75rem; letter-spacing: -.01em; line-height: 1.25; padding: .3rem .1rem; }
+}
+@media (max-width: 379px) { .pestanas:has(> :nth-child(4)) .chip { font-size: .66rem; } }
 
 /* Juegos → Arcade */
 .arcade-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; margin-bottom: 1rem; }
@@ -1233,3 +1238,20 @@ dialog.ficha { width: min(760px, 94vw); }
 .ficha .cifra .val { font-size: 1.5rem; }
 @media (min-width: 800px) { .ficha .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ficha-nota { white-space: pre-line; background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: .5rem .7rem; }
+
+/* ---------- Informes → Resúmenes: el año (F23) ---------- */
+.anio-items { display: grid; gap: .55rem; }
+.anio-items:empty { display: none; }
+.anio-resumen .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .7rem; }
+.anio-dinero .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.anio-dinero .cifra .val { font-size: 1.4rem; }
+@media (min-width: 900px) { .anio-resumen .cifras, .anio-dinero .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.anio-resumen .anio-items { margin-top: .8rem; }
+.anio-comparado table { width: 100%; }
+.anio-comparado td { white-space: nowrap; }
+.anio-comparado td:first-child { white-space: normal; }
+.anio-notas { margin-top: .8rem; }
+.anio-notas summary { cursor: pointer; font-weight: 600; }
+.anio-notas .fila { justify-content: flex-start; align-items: baseline; gap: .7rem; }
+.anio-notas .fila > :first-child { flex: none; min-width: 3.6rem; }
+.anio-notas .texto { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }

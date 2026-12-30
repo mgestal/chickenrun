@@ -127,13 +127,6 @@ async function vistaRanking(el) {
     </section>
     ${htmlAdivinos(j.adivina)}
     ${htmlSemanales(j.semanal)}
-    <section class="tarjeta bloque">
-      <h2>📅 Resumen mes actual y anterior</h2>
-      <div class="botonera">
-        <button class="btn" data-accion="resumen" data-mes="${hoy().slice(0, 7)}">${esc(nombreMes(hoy()))} (en curso)</button>
-        <button class="btn" data-accion="resumen" data-mes="${sumarMeses(inicioMes(hoy()), -1).slice(0, 7)}">${esc(nombreMes(sumarMeses(inicioMes(hoy()), -1)))}</button>
-      </div>
-    </section>
     ${j.semana_pasada || j.mes_pasado ? `<section class="tarjeta bloque">
       <h2>Campeones anteriores</h2>
       <ul class="lista">${campeon(j.semana_pasada, 'Semana pasada', '🏅')}${campeon(j.mes_pasado, 'Mes pasado', '🏆')}</ul>

@@ -207,12 +207,14 @@ function puesta_por_dia_semana(): ?array
  * dia, semana (de lunes a domingo), mes y anio: {desde, hasta, huevos, dias (con huevos), repetido (veces más), actual (huevos del
  * periodo de hoy)}; en empate, siempre el último (también en media7 y racha). media7: el día con la mejor media de 7 días de huevos por gallina (tasa_por_dia) o null.
  * racha: {dias, desde, hasta}, días seguidos con huevos.
+ * Con $desde y $hasta, solo los de esos días: una semana a caballo cuenta lo que cae dentro.
  */
-function records_puesta(): ?array
+function records_puesta(string $desde = '0000-01-01', ?string $hasta = null): ?array
 {
     $hoy = date('Y-m-d');
-    $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha <= ? GROUP BY fecha ORDER BY fecha');
-    $st->execute([$hoy]);
+    $tope = min($hasta ?? $hoy, $hoy);
+    $st = db()->prepare('SELECT fecha, SUM(huevos) FROM puestas WHERE fecha BETWEEN ? AND ? GROUP BY fecha ORDER BY fecha');
+    $st->execute([$desde, $tope]);
     $dias = array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
     if (!$dias) return null;
     $inicio = [
@@ -237,7 +239,7 @@ function records_puesta(): ?array
                        'repetido' => count($iguales) - 1, 'actual' => $suma[$clave($hoy)] ?? 0];
     }
     $out['media7'] = null;
-    foreach (tasa_por_dia(array_key_first($dias), $hoy) as $d) {
+    foreach (tasa_por_dia(array_key_first($dias), $tope) as $d) {
         if ($d['media7'] !== null && $d['media7'] > 0 && $d['media7'] >= ($out['media7']['media7'] ?? 0)) $out['media7'] = $d;
     }
     $racha = $mejor = null;

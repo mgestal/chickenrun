@@ -2,6 +2,7 @@
 // ?tipo=resumen | stock | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
 //      | records (récords de puesta de siempre)
 //      | clima (&desde&hasta: huevos y gallinas por día del periodo y de los últimos 12 meses)
+//      | anio (&anio: resumen del año, para todos; el dinero no va aquí)
 //      | acumulado (&anio) | exportar (&desde&hasta: CSV con todos los movimientos)
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
@@ -10,10 +11,11 @@ require __DIR__ . '/stock_lib.php';
 require __DIR__ . '/diario_lib.php';
 require __DIR__ . '/super_lib.php';
 require_once __DIR__ . '/revision_lib.php';
+require_once __DIR__ . '/anio_lib.php';
 require_once __DIR__ . '/prevision_lib.php';   // prevision_semana(); incluye gallinas_lib.php
 $yo = requerir_sesion();
-// resumen, stock, calendario, clima y records (huevos) son para todos; el resto (dinero) solo para administradores.
-if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario', 'clima', 'records'], true) && !$yo['admin']) {
+// resumen, stock, calendario, clima, records y anio (huevos) son para todos; el resto (dinero) solo para administradores.
+if (!in_array($_GET['tipo'] ?? '', ['resumen', 'stock', 'calendario', 'clima', 'records', 'anio'], true) && !$yo['admin']) {
     error_json('Solo para administradores', 403);
 }
 
@@ -176,6 +178,9 @@ switch ($_GET['tipo'] ?? '') {
 
     case 'records':                                 // Puestas → Mejor día: récords de siempre
         responder(['records' => records_puesta()]);
+
+    case 'anio':                                    // Informes → Resúmenes: el año
+        responder(resumen_anio(isset($_GET['anio']) ? validar_entero($_GET['anio'], 'anio', 2000, (int) date('Y')) : null, (bool) $yo['admin']));
 
     case 'clima':
         // Puestas → 🌤️ Puestas, temperatura y luz: por día, huevos puestos y gallinas (censo al final del día),

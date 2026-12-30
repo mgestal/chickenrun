@@ -12,7 +12,8 @@ export const estado = {
   rankingModo: 'semana',
   juegosTab: 'apuestas',   // Juegos: pestaña abierta (apuestas | arcade | ranking)
   gastosTab: 'almacen',    // Gastos: almacen | compras
-  informesTab: 'dinero',   // Informes: dinero | huevos | gallinas
+  informesTab: 'dinero',   // Informes: dinero | huevos | gallinas | resumenes
+  anioResumen: null,       // Informes → Resúmenes: año que se ve (null: el que diga el servidor)
   rankingDesp: 0,   // periodos hacia atrás en el ranking (0 = el actual; ‹ › en el podio)
   ajustes: null,
   compradores: [],

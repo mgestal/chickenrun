@@ -45,6 +45,7 @@ Lo que hace Chicken Run hoy. Sin enlace, el comportamiento aún no está especif
 - [Notas del gallinero](features/F20.notas.feature)
 - [Totales en docenas](features/F21.totales-en-docenas.feature)
 - [Porcentaje de huevos vendidos](features/F22.huevos-vendidos.feature)
+- [Resúmenes del mes y del año](features/F23.resumenes.feature)
 - Recogidas con autor, hora y observaciones. Censo de gallinas y tasa de puesta.
 - Huevos recibidos de otras personas, separados de los propios.
 - Salidas: ventas, regalos, autoconsumo y descartes. Encargos con previsión.

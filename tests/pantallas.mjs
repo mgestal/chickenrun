@@ -144,7 +144,7 @@ async function prueba(nombre, f, p) {
 // ---------------------------------------------------------------- Ana, administradora
 
 const TITULOS = '#vista h2';
-const PANTALLAS = ['inicio', 'calendario', 'diario', 'notas', 'puestas', 'ventas', 'compras', 'almacen', 'dinero', 'huevos', 'gallinas', 'apuestas', 'arcade', 'ranking', 'ajustes'];
+const PANTALLAS = ['inicio', 'calendario', 'diario', 'notas', 'puestas', 'ventas', 'compras', 'almacen', 'dinero', 'huevos', 'gallinas', 'resumenes', 'apuestas', 'arcade', 'ranking', 'ajustes'];
 async function anaPantallas(donde, ancho) {
   const p = await pagina('Ana');
   await p.ancho(ancho);
@@ -216,8 +216,41 @@ async function ana() {
     contiene(huevos, 'Autoconsumo');
     igual(false, huevos.includes('Balance'));
     contiene(await titulos('gallinas'), 'Edad de las gallinas', 'Índice de conversión');
-    igual(['💶 Dinero', '🍳 Autoconsumo', '🐔 Gallinas'], await p.textos('.pestanas a'));
+    igual(['💶 Dinero', '🍳 Autoconsumo', '🐔 Gallinas', '🎉 Resúmenes'], await p.textos('.pestanas a'));
     igual(fechas, await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value).join()`));
+  });
+  await t('F23-S1 El resumen del mes y el del año, juntos', async () => {
+    await p.ir('resumenes');
+    igual(['📅 Resumen del mes', '🎉 Vuestro año'], (await p.textos(TITULOS)).slice(0, 2));
+    contiene((await p.textos(TITULOS)).join(), 'Adónde fueron los huevos', 'Dinero', 'El gallinero', 'La familia');
+    contiene((await p.texto('.anio-resumen')).toLowerCase(), 'mejor día', 'mejor semana', 'mejor mes');
+    contiene((await p.texto('#vista')).toLowerCase(), 'quien más compró', 'quién recogió más', 'quién ganó más apuestas');
+    for (const a of [360, 400]) { await p.ancho(a); await p.sana(`resúmenes a ${a}`); }
+    igual(false, await p.hay('.filtro-informes'));
+    await p.pulsa('[data-accion="resumen"]');
+    await p.espera(`document.querySelector('dialog.resumen[open]')`, 'el resumen del mes');
+    await p.sana('resumen del mes');
+    await p.cierra();
+    await p.ir('ranking');
+    igual(false, (await p.textos(TITULOS)).join().includes('Resumen'));
+  });
+  await t('F23-S3 Cambiar de año', async () => {
+    await p.ir('resumenes');
+    const anio = Number(await p.texto('.anio-resumen .nav-anio b'));
+    const mueve = (d) => p.repinta(() => p.pulsa(`[data-accion="anio-mover"][data-d="${d}"]`));
+    await mueve(-1);
+    igual(String(anio - 1), await p.texto('.anio-resumen .nav-anio b'));
+    await p.sana('año anterior');
+    while (!await p.hay('[data-accion="anio-mover"][data-d="-1"][disabled]')) await mueve(-1);
+    igual(String(Number(D(-400).slice(0, 4))), await p.texto('.anio-resumen .nav-anio b'));   // el primer gasto
+    while (!await p.hay('[data-accion="anio-mover"][data-d="1"][disabled]')) await mueve(1);
+    igual(D(0).slice(0, 4), await p.texto('.anio-resumen .nav-anio b'));
+    while (Number(await p.texto('.anio-resumen .nav-anio b')) > anio) await mueve(-1);
+  });
+  await t('F23-S6 El día más frío y el más caluroso', async () => {
+    await p.ir('resumenes');
+    await p.espera(`document.querySelector('[data-anio-tiempo] .res-item')`, 'el tiempo');
+    contiene((await p.texto('[data-anio-tiempo]')).toLowerCase(), 'el día más frío', 'mínima de 3°', 'el día más caluroso', 'máxima de 20°', 'estación');
   });
   await t('F18-S4 La tarjeta en Informes', async () => {
     await p.ir('gallinas');
@@ -518,7 +551,7 @@ async function publica(codigo, lotes) {
 async function leo() {
   const p = await pagina('Leo');
   const t = (nombre, f) => prueba(nombre, f, p);
-  for (const h of ['inicio', 'calendario', 'puestas', 'apuestas', 'arcade', 'ranking', 'ajustes']) await t(`Pantalla ${h} (sin ser administrador): sin errores y sin salirse a lo ancho`, async () => { await p.ir(h); await pausa(60); await p.sana(h); });
+  for (const h of ['inicio', 'calendario', 'puestas', 'resumenes', 'apuestas', 'arcade', 'ranking', 'ajustes']) await t(`Pantalla ${h} (sin ser administrador): sin errores y sin salirse a lo ancho`, async () => { await p.ir(h); await pausa(60); await p.sana(h); });
   await t('F16-S3 Quien no es administrador', async () => {
     await p.ir('inicio');
     await p.ir('diario');
@@ -526,7 +559,13 @@ async function leo() {
     await p.ir('notas');
     contiene(await p.texto('main'), 'Mezcla de pienso');
     igual(false, await p.hay('[data-accion="nuevo-apunte"], [data-accion="editar-apunte"]'));
-    for (const h of ['almacen', 'gallinas']) { await p.ir('calendario'); await p.ir(h); igual(['#inicio', false], [await p.ev('location.hash'), await p.hay('.pestanas')]); }
+    await p.ir('almacen');
+    igual(['#inicio', false], [await p.ev('location.hash'), await p.hay('.pestanas')]);
+    for (const h of ['informes', 'dinero', 'gallinas']) {   // de Informes, solo los resúmenes
+      await p.ir(h);
+      igual([false, false, true], [await p.hay('.pestanas'), /€|Dinero|del diario|más compró/.test(await p.texto('#vista')), await p.hay('.anio-resumen')]);
+    }
+    contiene((await p.textos('.menu a:not([hidden]) span:last-child')).join(), 'Informes');
   });
   await t('F16-S6 La temperatura y la luz, para toda la familia', async () => {
     await p.ir('puestas');

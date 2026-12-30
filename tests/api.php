@@ -1011,6 +1011,66 @@ test('F09-S3 Un día sin huevos corta la racha', function () {
     igual(['dias' => 3, 'desde' => '2025-01-01', 'hasta' => '2025-01-03'], records()['racha']);
 });
 
+// ---------------------------------------------------------------- F23 Resúmenes del mes y del año
+
+function anio(?int $a, string $quien = 'Leo'): array { return bien(200, 'GET', 'informes.php?tipo=anio' . ($a ? "&anio=$a" : ''), null, $quien); }
+test('F23-S2 Quien no es administrador', function () {
+    global $P;
+    puestas($P, '2025-03-01', 6);
+    alta($P, 'ventas', ['fecha' => '2025-03-02', 'comprador_id' => $GLOBALS['VECINA'], 'huevos' => 4, 'precio_docena_cent' => 300, 'total_cent' => 100]);
+    alta($P, 'diario', ['fecha' => '2025-03-01', 'texto' => 'Nota privada', 'usuario_id' => ANA]);
+    $r = json_encode(anio(2025));
+    foreach (['cent', 'Vecina', 'Nota privada'] as $x) igual(false, str_contains($r, $x), $x);
+    igual(['fecha' => '2025-03-01', 'texto' => 'Nota privada'], anio(2025, 'Ana')['notas'][0]);
+    foreach (['balance', 'compradores'] as $t) bien(403, 'GET', "informes.php?tipo=$t&desde=2025-01-01&hasta=2025-12-31", null, 'Leo');
+});
+test('F23-S4 Los récords del año', function () {
+    global $P;
+    alta($P, 'gallinas', ['fecha' => '2024-12-01', 'cantidad' => 4, 'motivo' => 'inicial']);
+    foreach (['2024-12-31' => 20, '2025-01-01' => 4, '2025-03-01' => 6, '2025-03-02' => 9, '2025-12-31' => 5, '2026-01-01' => 9] as $f => $n) puestas($P, $f, $n);
+    vende(201, 6, ['fecha' => '2025-03-02']);
+    vende(201, 3, ['fecha' => '2025-03-02', 'descarte' => 1, 'motivo' => 'roto']);
+    $r = anio(2025);
+    igual([24, 365, 4, 6], [$r['huevos'], $r['dias'], $r['gallinas'], $r['por_gallina']]);
+    cerca(24 / 365, $r['media'], 1e-9);
+    cerca(24 / 1460, $r['tasa'], 1e-9);
+    igual([4, 0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 5], $r['meses']);
+    igual(['2025-03-02', 9, '2025-03-01', 15], [$r['records']['dia']['desde'], $r['records']['dia']['huevos'], $r['records']['mes']['desde'], $r['records']['mes']['huevos']]);
+    igual(['dias' => 2, 'desde' => '2025-03-01', 'hasta' => '2025-03-02'], $r['records']['racha']);
+    igual(['vendidos' => 6, 'regalados' => 0, 'autoconsumo' => 0, 'descartados' => 3], $r['salidas']);
+    igual(['al_final' => 4, 'altas' => 0, 'bajas' => 0], array_slice($r['censo'], 0, 3));
+    igual([1, '2024-12-31', 20], [anio(2024)['dias'], anio(2024)['datos_desde'], anio(2024)['huevos']]);
+});
+test('F23-S5 Quién recogió más y quién ganó más apuestas', function () {
+    global $P;
+    puestas($P, '2025-03-03', 5, LEO); puestas($P, '2025-03-04', 2, ANA); puestas($P, '2024-03-04', 30, ANA);
+    foreach ([['2025-03-03', LEO, 5], ['2025-03-03', ANA, 9], ['2024-03-04', ANA, 30]] as [$f, $u, $h]) alta($P, 'predicciones', ['fecha' => $f, 'usuario_id' => $u, 'huevos' => $h]);
+    foreach ([[LEO, 7], [ANA, 20], [0, 8]] as [$u, $h]) alta($P, 'predicciones_semana', ['lunes' => '2025-03-03', 'usuario_id' => $u, 'huevos' => $h]);
+    $r = anio(2025);
+    igual([['Leo', 5, 1], ['Ana', 2, 2]], array_map(fn($f) => [$f['nombre'], $f['huevos'], $f['puesto']], $r['clasificacion']));
+    igual([['Leo', 1, 1, 13], ['Ana', 0, 0, 0]], array_map(fn($f) => [$f['nombre'], $f['dias'], $f['semanas'], $f['puntos']], $r['apuestas']));
+});
+test('F23-S8 El mismo tramo del año anterior', function () {
+    global $P;
+    $a = (int) date('Y');
+    $hace = $a - 1 . '-' . (date('m-d') === '02-29' ? '02-28' : date('m-d'));
+    puestas($P, $a - 1 . '-01-01', 7); puestas($P, HOY, 3);
+    if (date('m-d') !== '12-31') puestas($P, $a - 1 . '-12-31', 8);
+    $r = anio($a);
+    igual([true, true, $hace, 7], [$r['en_curso'], $r['anterior']['completo'], $r['anterior']['hasta'], $r['anterior']['huevos']]);
+    igual(date('m-d') === '12-31' ? 0 : 8, $r['anterior']['meses'][11]);   // la gráfica lleva el año entero
+    igual(null, anio($a - 1)['anterior']);
+    bien(400, 'GET', 'informes.php?tipo=anio&anio=' . ($a + 1));
+});
+test('F23-S9 El año anterior está incompleto', function () {
+    global $P;
+    foreach (['2024-07-01' => 6, '2024-12-31' => 4, '2025-01-01' => 5] as $f => $n) puestas($P, $f, $n);
+    $r = anio(2025);
+    igual([false, '2024-07-01', '2024-12-31', 184], [$r['anterior']['completo'], $r['anterior']['datos_desde'], $r['anterior']['hasta'], $r['anterior']['dias']]);
+    cerca(10 / 184, $r['anterior']['media'], 1e-9);
+    igual([null, 2024, true], [$r['datos_desde'], $r['primer_anio'], $r['ultimo_anio'] >= 2026]);
+});
+
 ejecutar('API', function () {
     global $P, $VECINA;
     foreach (['pedidos', 'ventas', 'compradores', 'puestas', 'entradas', 'gastos', 'gallinas', 'gallos', 'predicciones', 'predicciones_bot',

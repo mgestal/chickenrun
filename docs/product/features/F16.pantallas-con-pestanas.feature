@@ -30,8 +30,9 @@ Feature: Pantallas con pestañas
     Scenario: Quien no es administrador
       When Leo abre el calendario, o un enlace antiguo al Diario o al Almacén
       Then no ve ni la vista Diario ni el Almacén, pero sí las Notas
+      And en Informes solo ve los resúmenes (F23)
 
-  Rule: Informes debe tener tres pestañas y salir entero al imprimir
+  Rule: Informes debe tener cuatro pestañas; las tres del periodo elegido salen enteras al imprimir
 
     @F16-S4
     Scenario: Dinero, Autoconsumo y Gallinas
@@ -40,12 +41,13 @@ Feature: Pantallas con pestañas
       And en Autoconsumo ve los huevos que se comió la familia
       And en Gallinas ve el índice de conversión del pienso
       And las fechas elegidas valen para las tres
+      And la cuarta, Resúmenes, no depende de esas fechas
 
     @F16-S5
     Scenario: Imprimir los informes
       Given Ana está en la pestaña Autoconsumo
       When pulsa «Imprimir / PDF»
-      Then el documento lleva las tres pestañas
+      Then el documento lleva las tres pestañas del periodo
 
     @F16-S6
     Scenario: La temperatura y la luz, para toda la familia
