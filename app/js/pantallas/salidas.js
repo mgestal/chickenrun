@@ -1,4 +1,4 @@
-// Pantalla Salidas (#ventas): encargos, evolución, listado, compradores, destino, frescura y rotación.
+// Pantalla Salidas (#ventas): encargos, destino, evolución, listado, compradores, frescura y rotación.
 import { api } from '../nucleo/api.js';
 import { filtroInicial, htmlFiltroFechas, htmlListaPaginada, thCorto } from '../nucleo/componentes.js';
 import { cargarCompradores, estado } from '../nucleo/estado.js';
@@ -48,6 +48,7 @@ export async function vistaVentas(el) {
     </div>
     ${htmlEncargos(pedidos)}
     <section class="tarjeta bloque">${htmlFiltroFechas(f, sel)}</section>
+    ${htmlDestinoHuevos(bal, !!f.comprador)}
     ${htmlGraficaVentas(f, ventas)}
     ${htmlOrigenSalidas(ventas)}
     <section class="tarjeta">
@@ -64,7 +65,6 @@ export async function vistaVentas(el) {
         </div>` : `<p class="vacio">${ventas.length ? 'No hay salidas de los tipos marcados en este periodo.' : 'No hay salidas en este periodo.'}</p>`}
     </section>
     ${htmlCompradoresInforme(comp, bal)}
-    ${htmlDestinoHuevos(bal)}
     ${htmlFrescuraInforme(bal.frescura)}
     ${htmlRotacion(rot)}`;
 }
@@ -77,8 +77,9 @@ const DESTINOS = [
 /**
  * Tarjeta «Destino de los huevos» (Salidas): de los huevos que hubo en el periodo (stock al inicio + entradas),
  * cuántos se vendieron, regalaron, comieron en casa o tiraron, y cuántos siguen en casa al final. Datos del balance.
+ * Arriba, el porcentaje vendido de los propios y de los recibidos. conComprador: hay un comprador elegido, que aquí no filtra.
  */
-function htmlDestinoHuevos(bal) {
+function htmlDestinoHuevos(bal, conComprador) {
   const so = bal.salidas_origen;
   const grupo = (o) => {
     const partes = { vendidos: so.vendidos[o], regalados: so.regalados[o], autoconsumo: so.autoconsumo[o],
@@ -103,6 +104,12 @@ function htmlDestinoHuevos(bal) {
         </div>
       </div>`;
   };
+  const vendido = (etq, x, cls = '') => {
+    if (!x.base) return '';
+    const v = x.partes.vendidos, salidos = x.base - x.partes.stock;
+    return `<div class="tarjeta cifra ${cls}"><div class="etq">${etq}</div><div class="val">${pct(v, x.base)} %</div>
+      <div class="det">${x.base < 12 ? `${v} de ${huevosTxt(x.base)}` : `${v ? docenas(v) : 0} de ${docenas(x.base)}`}<br>${salidos ? `${pct(v, salidos)} % de los que han salido` : 'no ha salido ninguno'}</div></div>`;
+  };
   const hayRec = g.recibidos.base > 0;
   const p = g.propios;
   const frase = p.base ? `De cada 100 huevos propios (${fmtNum(p.ini)} en casa al empezar + ${fmtNum(p.entran)} puestos): `
@@ -110,7 +117,8 @@ function htmlDestinoHuevos(bal) {
   return `
     <section class="tarjeta bloque destino">
       <div class="cabecera-bloque"><h2>🧭 Destino de los huevos</h2></div>
-      <p class="g-sub">Adónde fueron los huevos que hubo en el periodo: los que había en casa al empezar más los que entraron.</p>
+      <p class="g-sub">Adónde fueron los huevos que hubo en el periodo: los que había en casa al empezar más los que entraron.${conComprador ? ' Cuentan todos los compradores.' : ''}</p>
+      <div class="cifras dos">${vendido('🥚 Propios vendidos', g.propios, 'destacada')}${vendido('🔵 Recibidos vendidos', g.recibidos)}</div>
       ${barra(hayRec ? 'Todos' : '🥚 Propios', todos)}
       ${hayRec ? barra('🥚 Propios', g.propios) + barra('🔵 Recibidos', g.recibidos) : ''}
       <ul class="destino-ley pequeno">${DESTINOS.filter(([k]) => todos.partes[k]).map(([k, t, c]) =>

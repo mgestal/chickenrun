@@ -1,7 +1,7 @@
 // Ventana de un día del calendario: lo anotado, el stock y el tipo de movimiento.
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
-import { $$, docenas, esc, euros, fmtNum, hoy, huevosTxt } from '../nucleo/util.js';
+import { $$, docenas, esc, euros, fmtNum, hoy, htmlDocenas, huevosTxt } from '../nucleo/util.js';
 import { motivoDescarte, textoDiario } from './movimientos.js';
 import { cargarTiempo, fuenteTiempo, textoTiempo } from './tiempo.js';
 
@@ -28,7 +28,7 @@ function htmlStockDia(sd) {
   const cuando = sd.fecha === hoy() ? 'ahora' : 'al final del día';
   if (sd.stock < 0) return `<p class="stock-dia pequeno">📦 Stock ${cuando}: <b class="negativo">${fmtNum(sd.stock)}</b> <span class="suave">(revisa puestas y salidas)</span></p>`;
   const p = sd.por_origen;
-  return `<p class="stock-dia pequeno">📦 Stock ${cuando}: <b>${huevosTxt(sd.stock)}</b>${sd.stock ? ` <span class="suave">(${docenas(sd.stock)})</span>` : ''}
+  return `<p class="stock-dia pequeno">📦 Stock ${cuando}: <b class="en-docenas">${htmlDocenas(sd.stock)}</b>${sd.stock >= 12 ? ` <span class="suave">(${huevosTxt(sd.stock)})</span>` : ''}
     ${sd.stock ? `<span class="stock-dia-origen"><span>🥚 ${fmtNum(p.propios)} ${p.propios === 1 ? 'propio' : 'propios'}</span><span class="c-entrada">🔵 ${fmtNum(p.recibidos)} ${p.recibidos === 1 ? 'recibido' : 'recibidos'}</span></span>` : ''}</p>`;
 }
 

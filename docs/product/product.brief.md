@@ -43,6 +43,8 @@ Lo que hace Chicken Run hoy. Sin enlace, el comportamiento aún no está especif
 - [Edad de las gallinas por lotes](features/F18.edad-de-las-gallinas.feature)
 - [Gallos en el censo](features/F19.gallos.feature)
 - [Notas del gallinero](features/F20.notas.feature)
+- [Totales en docenas](features/F21.totales-en-docenas.feature)
+- [Porcentaje de huevos vendidos](features/F22.huevos-vendidos.feature)
 - Recogidas con autor, hora y observaciones. Censo de gallinas y tasa de puesta.
 - Huevos recibidos de otras personas, separados de los propios.
 - Salidas: ventas, regalos, autoconsumo y descartes. Encargos con previsión.

@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v194 - 2026-12-30
+
+### Añadido
+
+- Salidas: qué porcentaje de los huevos propios y de los recibidos se ha vendido, en «Destino de los huevos». La tarjeta pasa arriba, justo debajo de las fechas.
+
+### Cambiado
+
+- Los totales de huevos salen en docenas («8 doc. + 3 🥚») y, debajo en pequeño, en huevos: en Inicio, Puestas, la ficha del día, Informes y la ventana del stock. Lo de cada día, las medias, los juegos y las gráficas siguen en huevos.
+
 ## v193 - 2026-12-30
 
 ### Corregido

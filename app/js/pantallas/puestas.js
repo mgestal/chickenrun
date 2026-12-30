@@ -4,7 +4,7 @@ import { filtroInicial, htmlFiltroFechas, htmlListaPaginada } from '../nucleo/co
 import { estado } from '../nucleo/estado.js';
 import { htmlGrafico, periodoEfectivo, serieTemporal } from '../nucleo/graficas.js';
 import {
-  $, deIso, diasEntre, docenas, esc, fmtFechaCorta, fmtNum, hoy, huevosTxt, lunesDe, sumarDias,
+  $, claseDocenas, deIso, diasEntre, docenas, esc, fmtFechaCorta, fmtNum, hoy, htmlDocenas, huevosDebajo, huevosTxt, lunesDe, sumarDias,
 } from '../nucleo/util.js';
 import { htmlClima, rellenarClima } from '../comun/clima.js';
 import { htmlDiaSemana } from '../comun/diasemana.js';
@@ -65,7 +65,7 @@ export async function pintarMapa(sec) {
   const W = X0 + semanas * P, H = Y0 + 7 * P;
   cuerpo.innerHTML = `
     <div class="mapa-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Huevos por día en los últimos 12 meses">${svg}</svg></div>
-    <div class="mc-pie"><span class="pequeno"><b class="c-puesta">${huevosTxt(total)}</b> en los últimos 12 meses</span>
+    <div class="mc-pie"><span class="pequeno"><b class="c-puesta en-docenas">${htmlDocenas(total)}</b>${total >= 12 ? ` (${huevosTxt(total)})` : ''} en los últimos 12 meses</span>
       <span class="mc-ley pequeno suave">Menos ${[0, 1, 2, 3, 4].map((n) => `<i class="mc-${n}"></i>`).join('')} Más</span></div>`;
   const sc = $('.mapa-scroll', cuerpo);
   sc.scrollLeft = sc.scrollWidth;
@@ -95,7 +95,7 @@ export async function vistaPuestas(el) {
     const mejor = datos.reduce((a, d) => (d.huevos > a.huevos || (d.huevos === a.huevos && d.fecha > a.fecha) ? d : a), datos[0]);
     cifras = `
       <div class="cifras bloque">
-        <div class="tarjeta cifra destacada"><div class="etq">Total</div><div class="val">${fmtNum(total)}</div><div class="det">${docenas(total)}</div></div>
+        <div class="tarjeta cifra destacada"><div class="etq">Total</div><div class="${claseDocenas(total)}">${htmlDocenas(total)}</div><div class="det">${huevosDebajo(total)}</div></div>
         <div class="tarjeta cifra"><div class="etq">Media diaria</div><div class="val">${(total / dias).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</div><div class="det">huevos/día en ${dias} días</div></div>
         <div class="tarjeta cifra"><div class="etq">Media semanal</div><div class="val">${(total / dias * 7).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</div><div class="det">huevos/semana</div></div>
         <button type="button" class="tarjeta cifra cifra-boton" data-accion="ver-records"><span class="etq">Mejor día <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(mejor.huevos)}</span><span class="det">${fmtFechaCorta(mejor.fecha)}<br>Ver récords</span></button>
@@ -152,7 +152,7 @@ export async function vistaPuestas(el) {
       <div class="cabecera-bloque"><h2 class="c-entrada">→ Huevos recibidos</h2></div>
       <p class="g-sub">Huevos que os dan. Suman al stock, pero no son puesta propia.</p>
       ${entradas.length ? `${htmlListaPaginada('entradas', firma, entradas, filaEntrada)}
-        <div class="totales"><span>${entradas.length} ${entradas.length === 1 ? 'entrada' : 'entradas'}</span><span>Total: <b class="c-entrada">${huevosTxt(totalRecibidos)}</b> (${docenas(totalRecibidos)})</span></div>`
+        <div class="totales"><span>${entradas.length} ${entradas.length === 1 ? 'entrada' : 'entradas'}</span><span>Total: <b class="c-entrada en-docenas">${htmlDocenas(totalRecibidos)}</b>${totalRecibidos >= 12 ? ` (${huevosTxt(totalRecibidos)})` : ''}</span></div>`
         : '<p class="vacio">No hay huevos recibidos en este periodo.</p>'}
     </section>`;
   pintarMapa($('#mapa-calor', el)).catch(() => {});

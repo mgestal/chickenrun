@@ -307,6 +307,63 @@ async function ana() {
       await p.ev(`document.querySelector('dialog[open]').close()`);
     }
   });
+  const cifra = (etq) => p.ev(`(() => { const c = [...document.querySelectorAll('.cifra')].find((x) => x.querySelector('.etq').textContent.trim().startsWith('${etq}')); return ['.val', '.det'].map((s) => c.querySelector(s).innerText.replace(/\\s+/g, ' ').trim()); })()`);
+  await t('F21-S2 Los totales de Inicio', async () => {
+    const r = await p.api('GET', 'informes.php?tipo=resumen');
+    await p.ir('inicio');
+    const [val, det] = await cifra('Stock');
+    const doc = (h) => `${Math.floor(h / 12)}${h % 12 === 6 ? '½' : ''} doc.${h % 12 && h % 12 !== 6 ? ` + ${h % 12}` : ''}`;
+    igual(true, r.stock > 24 && r.reservados.huevos === 12);
+    igual(doc(r.stock), val.replace(' 🥚', ''));
+    contiene(det, `${r.stock} huevos`, `1 doc. para encargos · ${doc(r.stock - 12)} libres`);
+    // El total más largo de cada tamaño, en una línea y sin ensanchar su tarjeta (la de «Hoy» mide lo mismo).
+    for (const [h, ancho] of [[99 * 12 + 11, 360], [113 * 12 + 11, 360], [99 * 12 + 11, 400], [113 * 12 + 11, 400], [99 * 12 + 11, 1100], [113 * 12 + 11, 1100]]) {
+      await p.ancho(ancho);
+      const [cabe, hay, hoy, tarjeta] = await p.ev(`(async () => {
+        const { claseDocenas, htmlDocenas } = await import('./js/nucleo/util.js');
+        const v = document.querySelector('.cifra .val-doc'), g = document.createRange();
+        v.className = claseDocenas(${h}); v.innerHTML = htmlDocenas(${h}); g.selectNodeContents(v);
+        return [v.getBoundingClientRect(), g.getBoundingClientRect(), document.querySelector('.cifra').getBoundingClientRect(), v.closest('.cifra').getBoundingClientRect()].map((r) => Math.round(r.width)); })()`);
+      if (hay > cabe || Math.abs(hoy - tarjeta) > 1) throw new Error(`${h} huevos a ${ancho} px: el total mide ${hay} y caben ${cabe}; tarjetas de ${hoy} y ${tarjeta}`);
+    }
+    await p.ancho(400);
+    await p.pulsa('[data-accion="ver-stock"]');
+    await p.espera(`document.querySelector('dialog.stock-graf[open]')`);
+    contiene(await p.texto('dialog.stock-graf h2'), doc(r.stock));
+    await p.sana('stock');
+    await p.ev(`document.querySelector('dialog.stock-graf').close()`);
+  });
+  await t('F21-S3 Hoy y el mejor día', async () => {
+    await p.ir('inicio');
+    igual([true, 'huevos'], ((c) => [/^\d+$/.test(c[0]), c[1]])(await cifra('Hoy')));
+    await p.ir('puestas');
+    for (const e of ['Media diaria', 'Media semanal', 'Mejor día']) igual(false, (await cifra(e))[0].includes('doc.'));
+    contiene((await cifra('Total'))[0], 'doc.');
+  });
+  await t('F22-S1 Vendidos propios y recibidos', async () => {
+    await p.ir('ventas');
+    const [desde, hastaF] = await p.ev(`['desde', 'hasta'].map((n) => document.querySelector('.' + 'tarjeta input[name="' + n + '"]').value)`);
+    const b = await p.api('GET', `informes.php?tipo=balance&desde=${desde}&hasta=${hastaF}`);
+    for (const [o, etq] of [['propios', '🥚 Propios vendidos'], ['recibidos', '🔵 Recibidos vendidos']]) {
+      const v = b.salidas_origen.vendidos[o], salidos = ['vendidos', 'regalados', 'autoconsumo', 'descartados'].reduce((a, k) => a + b.salidas_origen[k][o], 0);
+      const total = b.stock_ini_origen[o] + (o === 'propios' ? b.puestos : b.recibidos);
+      const [val, det] = await cifra(etq);
+      igual(`${Math.round(v * 100 / total)} %`, val);
+      contiene(det, salidos ? `${Math.round(v * 100 / salidos)} % de los que han salido` : 'no ha salido ninguno');
+    }
+    const titulos = await p.textos('#vista section h2');
+    const [d, e] = ['Destino de los huevos', 'Evolución'].map((x) => titulos.findIndex((y) => y.includes(x)));
+    igual(true, d >= 0 && d < e);
+    await p.sana('vendidos');
+  });
+  await t('F22-S2 Un periodo sin huevos recibidos', async () => {
+    await p.ir('ventas');
+    const pon = (a, b) => p.repinta(() => p.ev(`(() => { const f = document.querySelector('[data-filtro]'); f.desde.value = '${a}'; f.hasta.value = '${b}'; f.requestSubmit(); })()`));
+    await pon(D(-40), D(-10));
+    igual(1, await p.n('.destino .cifra'));
+    contiene(await p.texto('.destino .cifra'), '%');
+    await p.repinta(() => p.pulsa('[data-preset="mes"]'));
+  });
   await t('F13-S6 La app recuerda el interruptor', async () => {
     await p.ir('almacen');
     igual(false, await p.ev(`document.querySelector('[data-gasto-con-amort]').checked`));

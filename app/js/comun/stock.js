@@ -1,7 +1,7 @@
 // Stock en hueveras y huevos reservados por los encargos.
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
-import { aviso, deIso, esc, fmtDias, fmtNum, huevosTxt } from '../nucleo/util.js';
+import { aviso, deIso, docenas, esc, fmtDias, fmtNum, htmlDocenas, huevosDebajo, huevosTxt } from '../nucleo/util.js';
 import { edadHuevo, edadTxt, FRESCURA, gradoFrescura } from './frescura.js';
 import { dialogoRevision, textoRevision } from './revision.js';
 import { dialogoVenta } from './salidas.js';
@@ -9,8 +9,8 @@ import { dialogoVenta } from './salidas.js';
 /** Huevos reservados por los encargos pendientes y lo que queda libre (o lo que falta) del stock. */
 export function textoReservados(stock, res) {
   const libres = stock - res.huevos;
-  return `<span class="reservados" title="${esc(`${res.encargos} ${res.encargos === 1 ? 'encargo pendiente' : 'encargos pendientes'}: los huevos siguen en el stock hasta que se entregan`)}">📋 ${fmtNum(res.huevos)} para encargos · `
-    + (libres >= 0 ? `<b>${fmtNum(libres)} libres</b>` : `<b class="negativo">faltan ${fmtNum(-libres)}</b>`) + '</span>';
+  return `<span class="reservados" title="${esc(`${res.encargos} ${res.encargos === 1 ? 'encargo pendiente' : 'encargos pendientes'}: los huevos siguen en el stock hasta que se entregan`)}">📋 ${docenas(res.huevos)} para encargos · `
+    + (libres >= 0 ? `<b>${libres ? docenas(libres) : 0} libres</b>` : `<b class="negativo">faltan ${docenas(-libres)}</b>`) + '</span>';
 }
 
 /**
@@ -110,9 +110,9 @@ export async function abrirStock() {
   dlg.innerHTML = `
     <div class="sg-cab">
       <div>
-        <h2>Stock: ${huevosTxt(r.stock)}</h2>
+        <h2 class="en-docenas">Stock: ${r.stock < 0 ? huevosTxt(r.stock) : htmlDocenas(r.stock)}</h2>
         <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
-          : `${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
+          : `${r.stock >= 12 ? `${huevosDebajo(r.stock)}: ` : ''}${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
         ${r.stock >= 0 && r.reservados?.huevos ? `<p class="pequeno">${textoReservados(r.stock, r.reservados)}</p>` : ''}
         ${estado.admin && r.stock >= 0 ? `<p class="pequeno"><button type="button" class="btn btn-peq" data-s="revisar">🔎 Revisar stock</button> <span class="suave">${textoRevision(r.revision)}</span></p>` : ''}
       </div>

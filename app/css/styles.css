@@ -146,6 +146,15 @@ a { color: var(--primario-osc); }
 .cifra { padding: .85rem 1rem; }
 .cifra .etq { font-size: .8rem; color: var(--tinta-suave); text-transform: uppercase; letter-spacing: .03em; }
 .cifra .val { font-size: 1.9rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; }
+/* Totales en docenas (htmlDocenas): las unidades, en pequeño */
+.cifra .val-doc { font-size: 1.35rem; line-height: 1.6; white-space: nowrap; }
+.cifra .val-doc.largo { font-size: 1.2rem; line-height: 1.8; }   /* 100 docenas o más */
+.cifra .val-doc small { font-size: .62em; font-weight: 650; }
+@media (max-width: 379px) { .cifra .val-doc { font-size: 1.1rem; line-height: 1.95; } .cifra .val-doc.largo { font-size: 1rem; } }
+@media (min-width: 640px) and (max-width: 1099px) { .cifra .val-doc { white-space: normal; } }   /* cuatro tarjetas estrechas: puede ir en dos líneas */
+@media (min-width: 1100px) { .cifra .val-doc { font-size: 1.5rem; line-height: 1.45; } .cifra .val-doc.largo { font-size: 1.35rem; } }
+.en-docenas small { font-size: .85em; }
+.en-docenas .en-huevos { display: block; font-weight: 400; color: var(--tinta-suave); text-align: right; }
 .cifra .det { font-size: .85rem; color: var(--tinta-suave); }
 .cifra.destacada { background: var(--amarillo-claro); border-color: #F2D88A; }
 .cifra.negativa .val { color: var(--rojo); }
@@ -560,6 +569,8 @@ rect[data-accion] { cursor: pointer; }
 .origen-barra .o-prop { background: var(--c-venta); justify-content: flex-start; padding-left: .6rem; }
 .origen-barra .o-rec { background: var(--c-entrada); justify-content: flex-end; padding-right: .6rem; }
 .origen-barra span:empty { padding: 0; }
+.destino .cifras { margin: .5rem 0 .8rem; }
+.destino .cifras > :only-child { grid-column: 1 / -1; }
 .destino-fila { margin: .5rem 0; }
 .destino-barra { display: flex; height: 22px; border-radius: 999px; overflow: hidden; background: #EFE9E1; margin-top: .2rem; }
 .destino-barra span { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: .78rem; white-space: nowrap; overflow: hidden; }

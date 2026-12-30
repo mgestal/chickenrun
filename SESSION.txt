@@ -7,12 +7,13 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir a InfinityFree la v193: `index.html`, `huevera.html` y, al final, `sw.js`.
+- Subir al hosting la v193 y la v194 juntas, con `sw.js` al final (propietario). Confirmar después que deja de salir «La app no puede arrancar».
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v194: totales en docenas, con los huevos debajo, y porcentaje de huevos vendidos en Salidas. Probada con tests en Chromium.
 - v193: arranque. Recarga sola una vez si fallan los módulos y el service worker no guarda la página anti-bots (B9). Probada con `tests/modulos.js` y en Chromium.
 - v192: origen de las temperaturas en el calendario (esquema 23). Probada con tests en Chromium.
 - v191: vista Notas en Calendario (esquema 22). Probada con tests en Chromium.

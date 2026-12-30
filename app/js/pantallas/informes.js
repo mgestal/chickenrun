@@ -5,7 +5,7 @@ import { estado } from '../nucleo/estado.js';
 import { dibujarGraficos, fmtEurosEje, htmlGrafico } from '../nucleo/graficas.js';
 import {
   $, $$, cadaDias, dec, deIso, diaMes, diasEntre, docenas, esc, euros, eurosPlano, fechaTabla, fmtFecha, fmtNum, hoy,
-  huevosTxt, inicioMes, kgTxt, nombreMes, sumarDias, sumarMeses,
+  htmlDocenas, huevosTxt, inicioMes, kgTxt, nombreMes, sumarDias, sumarMeses,
 } from '../nucleo/util.js';
 import { chipEdad, chipRango } from '../comun/frescura.js';
 import { htmlEdadGallinas } from '../comun/gallinas.js';
@@ -400,7 +400,7 @@ export async function vistaInformes(el, todo = false) {
   const sb = bb.salidas_origen;
   const hayRecibidosReal = bal.recibidos > 0 || bal.ingresos_recibidos_cent > 0 || Object.values(so).some((x) => x.recibidos > 0) || bal.stock_fin_origen.recibidos > 0;
   const lineaHuevos = (txt, n, cls = '', extra = '', por = null, v = '') =>
-    `<div class="linea ${extra}"><span>${txt}${por && n ? ` <small class="suave">${desglose(por)}</small>` : ''}</span>${conVar(`<b class="${cls}">${fmtNum(n)}${n ? ` (${docenas(n)})` : ''}</b>`, v)}</div>`;
+    `<div class="linea ${extra}"><span>${txt}${por && n ? ` <small class="suave">${desglose(por)}</small>` : ''}</span>${conVar(`<b class="en-docenas ${cls}">${n < 0 ? fmtNum(n) : htmlDocenas(n)}${n >= 12 ? `<small class="en-huevos">${huevosTxt(n)}</small>` : ''}</b>`, v)}</div>`;
   // Desglose por origen (solo si en el periodo hay algo recibido).
   const hayRecibidos = bb.recibidos > 0 || bb.stock_fin_origen.recibidos > 0 || bb.stock_ini_origen.recibidos > 0 || Object.values(sb).some((x) => x.recibidos > 0);
   const desglose = (p) => `🥚 ${fmtNum(p.propios)} · 🔵 ${fmtNum(p.recibidos)}`;

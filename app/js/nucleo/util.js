@@ -44,6 +44,19 @@ export function docenas(h) {
 
 export const huevosTxt = (h) => `${fmtNum(h)} ${Number(h) === 1 ? 'huevo' : 'huevos'}`;
 
+/** Un total en docenas, en HTML, con las unidades en pequeño: 99 → «8 doc. + 3 🥚», 78 → «6½ doc.». Si no llega a la docena, «9 huevos». */
+export function htmlDocenas(h) {
+  h = Number(h);
+  if (h < 12) return `${fmtNum(h)}<small> ${h === 1 ? 'huevo' : 'huevos'}</small>`;
+  const d = fmtNum(Math.floor(h / 12)), r = h % 12;
+  if (r === 0 || r === 6) return `${d}${r ? '½' : ''}<small> doc.</small>`;
+  return `${d}<small> doc. + </small>${r}<small> <span role="img" aria-label="${r === 1 ? 'huevo' : 'huevos'}">🥚</span></small>`;
+}
+/** Clases de una tarjeta con htmlDocenas(): más pequeña desde las 100 docenas, para que quepa en una línea. */
+export const claseDocenas = (h) => `val val-doc${Number(h) >= 1200 ? ' largo' : ''}`;
+/** Lo que va debajo de htmlDocenas(): «99 huevos»; vacío si no llega a la docena, porque ya lo dice arriba. */
+export const huevosDebajo = (h) => (Number(h) >= 12 ? huevosTxt(h) : '');
+
 export function aviso(msg, mal = false) {
   const el = document.createElement('div');
   el.className = 'aviso' + (mal ? ' mal' : '');

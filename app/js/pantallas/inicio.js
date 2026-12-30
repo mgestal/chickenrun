@@ -2,7 +2,7 @@
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
 import {
-  $, deIso, docenas, esc, euros, eurosPlano, fmtDias, fmtFechaCorta, fmtNum, hoy, huevosTxt, inicioMes, lunesDe, nombreMes,
+  $, claseDocenas, deIso, docenas, esc, euros, eurosPlano, fmtDias, fmtFechaCorta, fmtNum, hoy, htmlDocenas, huevosDebajo, huevosTxt, inicioMes, lunesDe, nombreMes,
   sumarDias, sumarMeses,
 } from '../nucleo/util.js';
 import { htmlCuriosidad, htmlRecordatorioApuestas } from '../comun/apuestas.js';
@@ -45,8 +45,8 @@ export async function vistaInicio(el) {
       <span>🎁 Ya está el resumen de <b>${nombreMes(mesAnt)}</b></span><span class="btn btn-peq">Ver</span></button>` : ''}
     <div class="cifras${vm ? '' : ' sin-ventas'}">
       <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
-      <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="val">${fmtNum(r.mes)}</div><div class="det">${docenas(r.mes)}</div></div>
-      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(r.stock)}</span><span class="det">${r.stock < 0 ? 'revisa puestas y ventas' : r.reservados?.huevos ? `${docenas(r.stock)}<br>${textoReservados(r.stock, r.reservados)}` : docenas(r.stock) + ' disponibles'}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
+      <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="${claseDocenas(r.mes)}">${htmlDocenas(r.mes)}</div><div class="det">${huevosDebajo(r.mes)}</div></div>
+      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="${claseDocenas(r.stock)}">${r.stock < 0 ? fmtNum(r.stock) : htmlDocenas(r.stock)}</span><span class="det">${r.stock < 0 ? 'revisa puestas y ventas' : r.reservados?.huevos ? `${r.stock >= 12 ? `${huevosTxt(r.stock)}<br>` : ''}${textoReservados(r.stock, r.reservados)}` : `${huevosDebajo(r.stock)} disponibles`}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
         ? `<br><span class="aviso-fresc">⚠️ ${[r.frescura.pronto && `${fmtNum(r.frescura.pronto)} para consumir pronto`, r.frescura.pasados && `${fmtNum(r.frescura.pasados)} fuera de fecha preferente`].filter(Boolean).join(' · ')}</span>` : ''}</span></button>
       ${vm ? `<a href="#ventas" class="tarjeta cifra cifra-boton cifra-ventas"><span class="etq">💶 Ventas del mes <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${euros(vm.total_cent)}</span><span class="det">${eurosPlano(vm.propios_cent)} propios + ${eurosPlano(vm.recibidos_cent)} recibidos<br>${vm.huevos ? `Vendido: ${docenas(vm.huevos)}` : 'Ninguna venta aún'}</span></a>` : ''}
     </div>
@@ -71,7 +71,7 @@ export async function vistaInicio(el) {
             <span class="sub prevision-semana" title="${esc(`Lo que falta, día a día: ${tituloPrev(s.prevision)}`)}">🔮 Previsión: <b>≈ ${huevosTxt(s.prevision.total)}</b>${s.prevision.previstos ? ` · faltan unos ${fmtNum(s.prevision.previstos)}` : ''}</span>`
             : `<div class="barra puesta" style="width:${Math.round(s.huevos / maxSem * 100)}%"></div>`}
           </div>
-          <div class="der"><span class="importe">${huevosTxt(s.huevos)}</span><span class="sub">${docenas(s.huevos)}</span></div>
+          <div class="der"><span class="importe">${htmlDocenas(s.huevos)}</span><span class="sub">${huevosDebajo(s.huevos)}</span></div>
         </li>`).join('')}
       </ul>
     </section>
