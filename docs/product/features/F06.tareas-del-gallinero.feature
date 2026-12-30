@@ -23,7 +23,16 @@ Feature: Tareas periódicas del gallinero
       When una persona abre Inicio
       Then la tarea de la comida no sale
 
-  Rule: Solo la limpieza se debe apuntar en el diario
+    @F06-S5
+    Scenario: La revisión de stock toca cada mes, solo para los administradores
+      Given la última revisión de stock fue hace más de un mes, o nunca se ha hecho
+      When Ana abre Inicio
+      Then toca revisar el stock, y su botón abre la ventana para contar los huevos
+      And al guardar la revisión, la tarea queda al día
+      And Leo no ve esa tarea
+      And no se puede marcar como hecha sin contar
+
+  Rule: De las tareas de todos, solo la limpieza se debe apuntar en el diario
 
     @F06-S3
     Scenario: La limpieza sale en el diario y el agua no

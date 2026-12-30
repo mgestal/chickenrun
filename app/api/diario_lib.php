@@ -5,6 +5,7 @@
 //   - apertura de sacos de las categorías que se reparten (gastos.apertura): pienso, saneamiento…
 //   - descartes de huevos (ventas al comprador interno de descartes);
 //   - limpiezas del gallinero (tareas_hechas; las demás tareas son solo recordatorios);
+//   - revisiones de stock (revisiones);
 //   - cierre de cada mes terminado, el último día: huevos recogidos (en total y por persona), docenas vendidas e
 //     ingresos (propios + recibidos) y gastos (según consumo y totales de caja).
 declare(strict_types=1);
@@ -63,7 +64,7 @@ function diario_cierres(string $desde, string $hasta): array
     return $out;
 }
 
-/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | gallo (con baja: bool) | saco | descarte | limpieza | mes. */
+/** Entradas del diario en [desde, hasta], en orden cronológico. Cada una lleva `tipo`: nota | gallinas | gallo (con baja: bool) | saco | descarte | limpieza | revision | mes. */
 function diario_entradas(string $desde, string $hasta): array
 {
     $out = [];
@@ -100,6 +101,9 @@ function diario_entradas(string $desde, string $hasta): array
     }
     foreach (limpiezas($desde, $hasta) as $l) {
         $out[] = ['tipo' => 'limpieza', 'orden' => 1, 'clave' => (int) $l['id'], 'fecha' => $l['fecha'], 'limpieza' => $l];
+    }
+    foreach (revisiones($desde, $hasta) as $r) {
+        $out[] = ['tipo' => 'revision', 'orden' => 1, 'clave' => (int) $r['id'], 'fecha' => $r['fecha'], 'revision' => $r];
     }
     array_push($out, ...diario_cierres($desde, $hasta));
     usort($out, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: ($a['orden'] <=> $b['orden']) ?: ($a['clave'] <=> $b['clave']));

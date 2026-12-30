@@ -8,6 +8,7 @@ import { dialogoGallinas } from './gallinas.js';
 import { dialogoGallo } from './gallos.js';
 import { dialogoGasto } from './gastos.js';
 import { abrirResumen } from './resumen.js';
+import { abrirRevisiones } from './revision.js';
 import { dialogoVenta } from './salidas.js';
 import { dialogoLimpieza } from './tareas.js';
 
@@ -19,6 +20,7 @@ export function abrirEntradaDiario(e) {
   if (e.tipo === 'gallo') return dialogoGallo(e.gallo);
   if (e.tipo === 'descarte') return dialogoVenta(e.venta);
   if (e.tipo === 'limpieza') return dialogoLimpieza(e.limpieza);
+  if (e.tipo === 'revision') return abrirRevisiones();
   if (e.tipo === 'mes') return abrirResumen(e.mes);
   return dialogoGasto(e.gasto);
 }

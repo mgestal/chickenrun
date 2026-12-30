@@ -31,6 +31,16 @@ Feature: Revisión de stock
       Then no se apunta ningún movimiento
       And el stock dice que la última revisión es de hoy y cuadraba
 
+  Rule: Las revisiones hechas se deben poder consultar
+
+    @F07-S6
+    Scenario: Ver las revisiones anteriores
+      Given Ana revisó el stock dos veces, y en la primera faltaban 2 huevos propios
+      When abre las revisiones desde la ventana del stock
+      Then ve las dos, la más reciente primero, con quién contó, cuántos había y si cuadraba
+      And cada una sale también en el diario, el día que se hizo
+      And quien no es administrador no las ve
+
   Rule: Una revisión se debe guardar solo si el stock no ha cambiado mientras se contaba
 
     @F07-S4

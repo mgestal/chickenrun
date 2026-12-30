@@ -219,6 +219,24 @@ async function ana() {
     igual(['💶 Dinero', '🍳 Autoconsumo', '🐔 Gallinas', '🎉 Resúmenes'], await p.textos('.pestanas a'));
     igual(fechas, await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value).join()`));
   });
+  await t('F07-S6 Ver las revisiones anteriores', async () => {   // y F06-S5: el botón de la tarea
+    await p.ir('inicio');
+    await p.ev(`document.querySelectorAll('.tareas details').forEach((d) => { d.open = true; })`);
+    const { por_origen: hay } = await p.api('GET', 'informes.php?tipo=stock');
+    await p.pulsa('[data-tarea="stock"]');
+    await p.espera(`document.querySelector('dialog[open] [name="propios"]')`, 'la ventana para contar');
+    await p.ev(`(() => { const f = document.querySelector('dialog[open] form'); f.propios.value = ${hay.propios}; f.recibidos.value = ${hay.recibidos}; f.dispatchEvent(new Event('input')); })()`);
+    contiene(await p.texto('dialog[open]'), 'Cuadra con la app');
+    await p.repinta(() => p.ev(`document.querySelector('dialog[open] form').requestSubmit()`));
+    contiene(await p.ev(`document.querySelector('[data-tarea="stock"]').closest('li').textContent`), 'última: hoy');
+    igual(false, await p.ev(`document.querySelector('[data-tarea="stock"]').closest('ul').parentElement.tagName === 'SECTION'`), 'está al día');
+    await p.ir('diario');
+    await p.pulsa('.lin.revision');
+    await p.espera(`document.querySelector('dialog[open] .revisiones')`, 'las revisiones');
+    contiene(await p.texto('dialog[open]'), 'Ana', 'Cuadraba', '1 revisión');
+    await p.sana('revisiones de stock');
+    await p.cierra();
+  });
   await t('F23-S1 El resumen del mes y el del año, juntos', async () => {
     await p.ir('resumenes');
     igual(['📅 Resumen del mes', '🎉 Vuestro año'], (await p.textos(TITULOS)).slice(0, 2));

@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v199 - 2026-12-31
+
+### Añadido
+
+- Tareas: Inicio recuerda a los administradores revisar el stock cada mes; se cambia en Ajustes → Gallinero.
+- Revisiones de stock: ventana con todas las anteriores, y cada una queda en el diario y en el CSV de movimientos.
+
 ## v198 - 2026-12-31
 
 ### Añadido

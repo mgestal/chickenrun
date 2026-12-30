@@ -27,7 +27,7 @@ export async function vistaDiario(el) {
   const vacias = Math.max(3, 16 - lineas.length);
   el.innerHTML = `
     <div class="cabecera-bloque">
-      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren, los huevos descartados, las limpiezas (desde Inicio) y el cierre de cada mes se apuntan solos.</p>
+      <p class="pequeno suave diario-intro">Lo que pasa en el gallinero. Las altas y bajas de gallinas, los sacos que se abren, los huevos descartados, las limpiezas (desde Inicio), las revisiones de stock y el cierre de cada mes se apuntan solos.</p>
       <button class="btn btn-primario" data-accion="nueva-nota">+ Anotar</button>
     </div>
     <article class="libreta">
@@ -38,5 +38,5 @@ export async function vistaDiario(el) {
       </header>
       <ol class="libreta-hoja">${lineas.join('')}${'<li class="lin vacia" aria-hidden="true"></li>'.repeat(vacias)}</ol>
     </article>
-    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja, el saco o el descarte); el cierre del mes abre su resumen. También se anota desde el calendario.</p>`;
+    <p class="pequeno suave">Pulsa una línea para corregirla. Las automáticas se corrigen en su origen (la baja, el saco o el descarte); el cierre del mes abre su resumen, y una revisión de stock, la lista de todas. También se anota desde el calendario.</p>`;
 }

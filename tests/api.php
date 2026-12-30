@@ -848,7 +848,7 @@ test('F02-S16 Con un saco sin abrir no avisa', function () {
 
 // ---------------------------------------------------------------- F06 Tareas
 
-function tareas(): array { return array_column(bien(200, 'GET', 'informes.php?tipo=resumen', null, 'Leo')['tareas'], null, 'tarea'); }
+function tareas(string $quien = 'Leo'): array { return array_column(bien(200, 'GET', 'informes.php?tipo=resumen', null, $quien)['tareas'], null, 'tarea'); }
 
 test('F06-S1 El agua toca a los 2 días', function () {
     igual([null, null, null], array_column(tareas(), 'faltan'));
@@ -922,6 +922,30 @@ test('F07-S5 Faltan huevos y no se dice por qué', function () {
     puestas($P, HOY, 4);
     revisa(400, [3, 0], [4, 0]);
     igual([null, 0], [stock()['revision'], n_ventas()]);
+});
+
+test('F06-S5 La revisión de stock toca cada mes, solo para los administradores', function () {
+    global $P;
+    igual([false, null], [isset(tareas()['stock']), tareas('Ana')['stock']['faltan']]);
+    foreach (['Ana', 'Leo'] as $q) bien(400, 'POST', 'tareas.php', ['tarea' => 'stock'], $q);
+    alta($P, 'revisiones', ['fecha' => D(-40), 'propios_app' => 0, 'recibidos_app' => 0, 'propios' => 0, 'recibidos' => 0, 'usuario_id' => ANA]);
+    igual([true, 'Ana'], [tareas('Ana')['stock']['faltan'] < 0, tareas('Ana')['stock']['ultima']['autor']]);
+    revisa(201, [0, 0], [0, 0]);
+    igual([HOY, true], [tareas('Ana')['stock']['ultima']['fecha'], tareas('Ana')['stock']['faltan'] >= 28]);
+    bien(200, 'PUT', 'ajustes.php', ['tarea_stock_meses' => 0]);
+    igual(false, isset(tareas('Ana')['stock']));
+    bien(200, 'PUT', 'ajustes.php', ['tarea_stock_meses' => 1]);
+});
+test('F07-S6 Ver las revisiones anteriores', function () {
+    global $P;
+    alta($P, 'revisiones', ['fecha' => D(-35), 'propios_app' => 9, 'recibidos_app' => 0, 'propios' => 7, 'recibidos' => 0, 'usuario_id' => ANA]);
+    puestas($P, HOY, 4);
+    revisa(201, [4, 0], [4, 0]);
+    $r = bien(200, 'GET', 'revision.php')['revisiones'];
+    igual([[HOY, 4, 4, 'Ana'], [D(-35), 9, 7, 'Ana']], array_map(fn($x) => [$x['fecha'], $x['propios_app'], $x['propios'], $x['autor']], $r));
+    bien(403, 'GET', 'revision.php', null, 'Leo');
+    $d = bien(200, 'GET', 'diario.php?desde=' . D(-35) . '&hasta=' . D(-35));
+    igual([D(-35), 7], [$d['primera'], array_column($d['entradas'], null, 'tipo')['revision']['revision']['propios']]);
 });
 
 // ---------------------------------------------------------------- F08 Gráficas de puesta

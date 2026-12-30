@@ -54,7 +54,7 @@ export async function extrasDia(fecha, tipo) {
     ...entradas.map((e) => `<li ${estado.admin ? pulsable('entrada', e.id) : 'class="mov"'}><span class="c-entrada">→ ${esc(e.origen || 'Recibidos')}</span><b>${huevosTxt(e.huevos)}${estado.admin ? ' ' + lapiz : ''}</b></li>`),
     ...(auto ?? []).map((a) => `<li ${a.propio ? pulsable('autoconsumo', a.id) : 'class="mov"'}><span class="c-venta">← Para casa · ${quien(a, 'sin autor')}${a.nota ? `<small class="nota-mov">📝 ${esc(a.nota)}</small>` : ''}</span><b>${huevosTxt(a.huevos)}${a.propio ? ' ' + lapiz : ''}</b></li>`),
     ...ventas.map((v) => `<li ${pulsable('venta', v.id)}><span class="${v.descarte ? 'c-descarte' : 'c-venta'}">← ${v.descarte ? `🗑️ Descarte (${esc(motivoDescarte(v.motivo).toLowerCase())})` : esc(v.comprador)}${v.nota ? `<small class="nota-mov">📝 ${esc(v.nota)}</small>` : ''}</span><b>${docenas(v.huevos)} · ${v.descarte ? 'descarte' : v.autoconsumo ? 'autoconsumo' : v.gratis ? 'gratis' : euros(v.total_cent)} ${lapiz}</b></li>`),
-    ...diario.filter((e) => e.tipo !== 'descarte').map((e, i, l) => `<li ${pulsable('diario', diario.indexOf(e))}><span class="c-diario">${e.tipo === 'nota' ? '📓 ' : ''}${esc(textoDiario(e))}</span><b>${lapiz}</b></li>`),
+    ...diario.filter((e) => e.tipo !== 'descarte').map((e, i, l) => `<li ${pulsable('diario', diario.indexOf(e))}><span class="c-diario">${e.tipo === 'nota' ? '📓 ' : ''}${esc(textoDiario(e))}</span><b>${e.tipo === 'revision' ? '' : lapiz}</b></li>`),
   ].join('');
   const totalDia = recogidas.reduce((a, r) => a + r.huevos, 0);
   await cargarTiempo(estado.ubicacion, fecha, fecha);

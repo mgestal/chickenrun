@@ -8,6 +8,15 @@ require_once __DIR__ . '/compradores_lib.php';
 
 const REVISION_FALTAN = ['autoconsumo', 'descarte'];
 
+/** Revisiones de [desde, hasta], la más reciente primero: como ultima_revision(). */
+function revisiones(string $desde, string $hasta): array
+{
+    $st = db()->prepare('SELECT r.*, u.nombre AS autor, u.emoji AS autor_emoji FROM revisiones r LEFT JOIN usuarios u ON u.id = r.usuario_id
+                         WHERE r.fecha BETWEEN ? AND ? ORDER BY r.id DESC');
+    $st->execute([$desde, $hasta]);
+    return $st->fetchAll();
+}
+
 /** La última revisión: {fecha, propios_app, recibidos_app, propios, recibidos, autor, autor_emoji}, o null. */
 function ultima_revision(): ?array
 {

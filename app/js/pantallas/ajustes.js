@@ -374,7 +374,8 @@ async function ventanaGallinero() {
         <label>🧹 Limpiar el gallinero (meses) <input type="number" name="limpieza" min="0" max="24" step="1" required value="${esc(a.tarea_limpieza_meses)}"></label>
         <label>💧 Revisar el agua (días) <input type="number" name="agua" min="0" max="365" step="1" required value="${esc(a.tarea_agua_dias)}"></label>
         <label>🌽 Revisar la comida (días) <input type="number" name="comida" min="0" max="365" step="1" required value="${esc(a.tarea_comida_dias)}"></label>
-        <p class="pequeno suave">Inicio avisa a toda la familia cuando toca. Con 0 no hay recordatorio. Las limpiezas quedan en el diario.</p>
+        <label>🔎 Revisar el stock (meses) <input type="number" name="stock" min="0" max="24" step="1" required value="${esc(a.tarea_stock_meses)}"></label>
+        <p class="pequeno suave">Inicio avisa a toda la familia cuando toca. La revisión de stock, solo a los administradores. Con 0 no hay recordatorio. Las limpiezas y las revisiones quedan en el diario.</p>
         <div class="botonera"><button class="btn btn-primario" type="submit">Guardar</button></div>
       </form>
     </section>
@@ -469,6 +470,7 @@ export async function enviarAjustes(form) {
     if (!form.reportValidity()) return;
     estado.ajustes = await api('ajustes.php', { method: 'PUT', body: {
       tarea_limpieza_meses: Number(form.limpieza.value), tarea_agua_dias: Number(form.agua.value), tarea_comida_dias: Number(form.comida.value),
+      tarea_stock_meses: Number(form.stock.value),
     } });
     aviso('Tareas guardadas');
   } else if (tipo === 'enlaces-dias') {

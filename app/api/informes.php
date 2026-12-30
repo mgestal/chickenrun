@@ -78,7 +78,7 @@ switch ($_GET['tipo'] ?? '') {
             'ventas_mes'    => $ventasMes,     // null si no es administrador
             'reservados'    => reservados(),   // huevos de los encargos pendientes (solo totales)
             'prevision_semana' => prevision_semana(),
-            'tareas'        => tareas_estado(),
+            'tareas'        => tareas_estado((bool) $yo['admin']),
             'pienso'        => $yo['admin'] ? prevision_pienso() : null,
             'ubicacion'     => ubicacion(),    // para el aviso de calor de Inicio (previsión de Open-Meteo)
         ]);
@@ -538,6 +538,10 @@ switch ($_GET['tipo'] ?? '') {
         }
         foreach ($q("SELECT t.fecha, t.nota, u.nombre AS autor FROM tareas_hechas t $autor WHERE t.tarea = 'limpieza' AND t.fecha BETWEEN ? AND ? ORDER BY t.fecha") as $r) {
             $filas[] = [$r['fecha'], 'Limpieza del gallinero', '', '', '', '', $r['nota'], $r['autor']];
+        }
+        foreach ($q("SELECT t.*, u.nombre AS autor FROM revisiones t $autor WHERE t.fecha BETWEEN ? AND ? ORDER BY t.id") as $r) {
+            $filas[] = [$r['fecha'], 'Revisión de stock', '', $r['propios'] + $r['recibidos'], '', '',
+                        "Contados {$r['propios']} propios y {$r['recibidos']} recibidos; la app decía {$r['propios_app']} y {$r['recibidos_app']}", $r['autor']];
         }
         usort($filas, fn($a, $b) => $a[0] <=> $b[0]);   // estable: dentro del día, en el orden de arriba
         $csv = fopen('php://temp', 'w+');

@@ -1,5 +1,6 @@
 // Cómo se nombra cada movimiento: motivos de descarte, origen de una salida y entradas del diario.
 import { docenas, euros, fmtNum, huevosTxt, nombreMes } from '../nucleo/util.js';
+import { resultadoRevision } from './revision.js';
 
 /** Texto del origen de una salida para las listas: « · 🔵 recibidos», « · 🥚 8 + 🔵 4» o nada (propios). */
 export function origenSalidaTxt(v) {
@@ -26,6 +27,7 @@ export function textoDiario(e) {
   if (e.tipo === 'nota') return e.texto;
   if (e.tipo === 'mes') return lineasCierre(e)[0];
   if (e.tipo === 'limpieza') return `🧹 Limpieza del gallinero${e.limpieza.nota ? `: ${e.limpieza.nota}` : ''}`;
+  if (e.tipo === 'revision') return `🔎 Revisión de stock: ${huevosTxt(e.revision.propios + e.revision.recibidos)}, ${resultadoRevision(e.revision)}`;
   if (e.tipo === 'gallinas') {
     const m = e.mov;
     const n = Math.abs(m.cantidad);

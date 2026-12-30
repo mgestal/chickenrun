@@ -1,9 +1,10 @@
-// Tareas periódicas del gallinero (limpieza, agua y comida): tarjeta de Inicio y ventana de la limpieza.
+// Tareas periódicas del gallinero (limpieza, agua, comida y, para administradores, revisión de stock): tarjeta de Inicio y ventana de la limpieza.
 import { api } from '../nucleo/api.js';
 import { abrirDialogo, campoFecha } from '../nucleo/componentes.js';
 import { estado } from '../nucleo/estado.js';
 import { refrescar } from '../nucleo/router.js';
 import { aviso, esc, fmtDias, fmtFechaCorta, hoy } from '../nucleo/util.js';
+import { contarStock } from './revision.js';
 
 const cuando = (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${fmtDias(n)}`);
 
@@ -20,7 +21,8 @@ export function htmlTareas(tareas) {
       <li class="fila">
         <div class="princ"><strong>${t.emoji} ${esc(t.nombre)}</strong>
           <span class="sub">${plazo}${u ? ` · última: ${u.fecha === hoy() ? 'hoy' : fmtFechaCorta(u.fecha)}${u.autor ? ` ${esc(u.autor_emoji)} ${esc(u.autor)}` : ''}` : ''}</span></div>
-        ${mia ? `<button class="btn btn-peq" data-accion="tarea-deshacer" data-id="${u.id}">Deshacer</button>`
+        ${t.tarea === 'stock' ? '<button class="btn btn-peq btn-primario" data-accion="tarea-hecha" data-tarea="stock">🔎 Contar</button>'
+          : mia ? `<button class="btn btn-peq" data-accion="tarea-deshacer" data-id="${u.id}">Deshacer</button>`
           : `<button class="btn btn-peq btn-primario" data-accion="tarea-hecha" data-tarea="${t.tarea}" aria-label="Hecho: ${esc(t.nombre)}">✓ Hecho</button>`}
       </li>`;
   };
@@ -31,9 +33,10 @@ export function htmlTareas(tareas) {
     </section>`;
 }
 
-/** Botón «Hecho»: el agua y la comida, al momento; la limpieza va al diario y pregunta el día y una nota. */
+/** Botón «Hecho»: el agua y la comida, al momento; la limpieza va al diario y pregunta el día y una nota; el stock hay que contarlo. */
 export async function marcarTarea(tarea) {
   if (tarea === 'limpieza') return dialogoLimpieza();
+  if (tarea === 'stock') return contarStock();
   await api('tareas.php', { method: 'POST', body: { tarea } });
   aviso('✓ Hecho');
   return refrescar();

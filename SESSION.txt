@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v198 al hosting, con `sw.js` al final (propietario). La v195 ya está subida: confirmar que deja de salir «La app no puede arrancar».
+- Subir la v199 al hosting, con `sw.js` al final (propietario). La v195 ya está subida: confirmar que deja de salir «La app no puede arrancar».
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v199: recordatorio mensual de revisar el stock y lista de revisiones, también en el diario (F06-S5, F07-S6). Probada con tests en Chromium.
 - v198: el resumen del mes se compara con el anterior, entre los mismos días (F23-S15 a S17). Probada con tests en Chromium.
 - v197: resumen del año con los peores, el más lluvioso, la barra de propios y el dinero sin inmovilizado y por origen (F23). Probada con tests en Chromium.
-- v196: el resumen del mes retrocede solo hasta el primer mes con huevos (F23-S10). Probada con tests en Chromium.
 
 BLOCK
 -----

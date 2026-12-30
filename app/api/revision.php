@@ -1,11 +1,13 @@
 <?php
 // Revisión de stock (solo administradores). Ver revision_lib.php.
+// GET → {revisiones: todas, la más reciente primero}
 // POST {propios, recibidos (contados), visto: {propios, recibidos} (lo que decía la app), faltan?: autoconsumo | descarte} → {stock, por_origen}
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/revision_lib.php';
 require __DIR__ . '/juego_lib.php';
 $yo = requerir_admin();
+if (metodo() === 'GET') responder(['revisiones' => revisiones('0000-01-01', '9999-12-31')]);
 if (metodo() !== 'POST') metodo_no_permitido();
 
 $d = cuerpo_json();

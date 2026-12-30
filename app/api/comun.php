@@ -46,6 +46,7 @@ const AJUSTES_DEFECTO = [
     'tarea_limpieza_meses' => '2',
     'tarea_agua_dias'      => '2',
     'tarea_comida_dias'    => '5',
+    'tarea_stock_meses'    => '1',   // revisión de stock (solo administradores)
 ];
 
 // Versión del esquema (PRAGMA user_version). crear_esquema() solo se ejecuta si la BD tiene otra: revisarlo en

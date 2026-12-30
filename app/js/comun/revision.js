@@ -1,26 +1,49 @@
 // Revisión de stock: contar los huevos de casa y ajustar la app si no cuadra (revision_lib.php).
 import { api, ErrorApi } from '../nucleo/api.js';
-import { abrirDialogo } from '../nucleo/componentes.js';
+import { abrirDialogo, abrirVentana } from '../nucleo/componentes.js';
 import { refrescar } from '../nucleo/router.js';
-import { $, aviso, deIso, fmtDias, fmtFechaCorta, fmtNum, hoy, huevosTxt } from '../nucleo/util.js';
+import { $, aviso, deIso, esc, fmtDias, fmtFecha, fmtFechaCorta, fmtNum, hoy, huevosTxt } from '../nucleo/util.js';
 
-const REVISAR_CADA = 31;   // días: la revisión es mensual (ROADMAP)
-
-/** Lo que falta o sobra: «faltan 2 propios y sobra 1 recibido». Vacío si cuadra. */
-function diferenciaTxt(contado, app) {
+/** Lo que falta o sobra: «faltan 2 propios y sobra 1 recibido» (pasado: «faltaban…»). Vacío si cuadra. */
+function diferenciaTxt(contado, app, pasado = false) {
+  const verbo = (d, n) => (d < 0 ? 'falta' : 'sobra') + (pasado ? 'ba' : '') + (n === 1 ? '' : 'n');
   return [['propios', 'propio'], ['recibidos', 'recibido']].map(([o, uno]) => {
     const d = contado[o] - app[o], n = Math.abs(d);
-    return d ? `${d < 0 ? (n === 1 ? 'falta' : 'faltan') : (n === 1 ? 'sobra' : 'sobran')} ${fmtNum(n)} ${n === 1 ? uno : o}` : '';
+    return d ? `${verbo(d, n)} ${fmtNum(n)} ${n === 1 ? uno : o}` : '';
   }).filter(Boolean).join(' y ');
 }
+
+/** Cómo salió una revisión guardada: «cuadraba» o «faltaban 2 propios». */
+export const resultadoRevision = (r) => diferenciaTxt(r, { propios: r.propios_app, recibidos: r.recibidos_app }, true) || 'cuadraba';
 
 /** Línea de la ventana de stock con la última revisión. r: ultima_revision() o null. */
 export function textoRevision(r) {
   if (!r) return 'Todavía no se ha revisado nunca.';
   const dias = Math.round((deIso(hoy()) - deIso(r.fecha)) / 864e5);
-  const dif = diferenciaTxt(r, { propios: r.propios_app, recibidos: r.recibidos_app });
-  const res = dif ? dif.replace('faltan', 'faltaban').replace('falta ', 'faltaba ').replace('sobran', 'sobraban').replace('sobra ', 'sobraba ') : 'cuadraba';
-  return `Última revisión: ${dias ? `${fmtFechaCorta(r.fecha)} (hace ${fmtDias(dias)})` : 'hoy'}, ${res}.${dias > REVISAR_CADA ? ' <b>Toca revisar.</b>' : ''}`;
+  return `Última revisión: ${dias ? `${fmtFechaCorta(r.fecha)} (hace ${fmtDias(dias)})` : 'hoy'}, ${resultadoRevision(r)}.`;
+}
+
+/** Todas las revisiones, la más reciente primero (solo para leer). */
+export async function abrirRevisiones() {
+  const { revisiones } = await api('revision.php');
+  const bien = revisiones.filter((r) => resultadoRevision(r) === 'cuadraba').length;
+  abrirVentana({
+    titulo: '🔎 Revisiones de stock',
+    sub: revisiones.length ? `${fmtNum(revisiones.length)} ${revisiones.length === 1 ? 'revisión' : 'revisiones'} · ${bien === 1 ? 'cuadraba 1' : `cuadraban ${fmtNum(bien)}`}` : '',
+    html: revisiones.length ? `<ul class="lista revisiones">${revisiones.map((r) => {
+      const res = resultadoRevision(r);
+      return `<li class="fila"><div class="princ"><strong>${fmtFecha(r.fecha)}</strong>
+          <span class="sub">${r.autor ? `${esc(r.autor_emoji)} ${esc(r.autor)} · ` : ''}contados ${fmtNum(r.propios)} propios y ${fmtNum(r.recibidos)} recibidos</span></div>
+        <b class="${res === 'cuadraba' ? 'positivo' : 'negativo'}">${res === 'cuadraba' ? '✅ Cuadraba' : res.charAt(0).toUpperCase() + res.slice(1)}</b></li>`;
+    }).join('')}</ul>` : '<p class="vacio">Todavía no se ha revisado nunca.</p>',
+  });
+}
+
+/** Desde Inicio: pide el stock de ahora y abre la ventana para contar. */
+export async function contarStock() {
+  const r = await api('informes.php?tipo=stock');
+  if (r.stock < 0) throw new ErrorApi('Han salido más huevos de los que han entrado: revisa las recogidas y las salidas antes de contar');
+  dialogoRevision(r.por_origen);
 }
 
 /** app: {propios, recibidos} según la app al abrir la ventana. */
