@@ -268,6 +268,43 @@ async function ana() {
     contiene(await recorre('ant'), await mes(D(-60)));
     contiene(await recorre('sig'), await mes(D(0)), 'en curso');
   });
+  await t('F23-S15 Un mes terminado, frente al anterior', async () => {
+    const mes = D(0).slice(0, 7), COMP = {
+      antes: { desde: '2025-02-01', hasta: '2025-02-28', huevos: 1400, media: 50, tasa: 0.8, salidas: { vendidos: 1200, autoconsumo: 24 }, dinero: { ingresos_cent: 123456, gastos_cent: 100000, balance_cent: 23456, inmovilizado: false } },
+      ahora: { desde: '2025-03-01', hasta: '2025-03-31', huevos: 1550, media: 50, tasa: 0.7, salidas: { vendidos: 1300, autoconsumo: 24 }, dinero: { ingresos_cent: 133456, gastos_cent: 120000, balance_cent: 13456, inmovilizado: true } },
+    };
+    // Con una respuesta fija: las cifras del servidor las prueba api.php, y la fecha de hoy no cambia el resultado.
+    const abre = async (c) => {
+      await p.ev(`(async () => {
+        const de = window.fetch;
+        window.fetch = async (...a) => { const r = await de(...a); if (!String(a[0]).includes('accion=resumen')) return r;
+          const j = await r.json(); j.comparacion = ${JSON.stringify(c)}; return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+        try { await (await import('./js/comun/resumen.js')).abrirResumen('${mes}'); } finally { window.fetch = de; } })()`);
+      await p.espera(`document.querySelector('dialog.resumen[open]')`, 'el resumen del mes');
+    };
+    const filas = () => p.textos('.res-comparado tbody td:first-child');
+    await p.ir('resumenes');
+    for (const a of [360, 400]) {
+      await p.ancho(a);
+      await abre({ entero: true, completo: true, datos_desde: '2025-02-01', ...COMP });
+      igual(['Huevos', 'Al día', 'Por gallina y día', 'Vendidos', 'Comidos en casa', 'Ingresos', 'Gastos', 'Balance'], await filas());
+      contiene(await p.texto('.res-comparado'), 'Frente a febrero', 'Los dos meses enteros', 'sin el inmovilizado', '▲ 11 %', '▼ 100,00 €');
+      igual(true, await p.ev(`(() => { const c = document.querySelector('dialog.resumen .res-cuerpo'); return c.scrollWidth <= c.clientWidth; })()`), `cabe a ${a}`);
+      await p.sana(`resumen del mes comparado a ${a}`);
+      await p.cierra();
+    }
+    await abre({ entero: false, completo: true, datos_desde: '2025-02-01', antes: { ...COMP.antes, hasta: '2025-02-10', dinero: undefined }, ahora: { ...COMP.ahora, hasta: '2025-03-10', dinero: undefined } });
+    contiene(await p.texto('.res-comparado'), 'Del 1 al 10 de marzo, frente a los días 1 al 10 de febrero');
+    igual(5, (await filas()).length);
+    await p.cierra();
+    await abre({ entero: true, completo: false, datos_desde: '2025-02-09', ...COMP });
+    contiene(await p.texto('.res-comparado'), 'desde el 9 feb', 'solo se comparan las medias');
+    igual(['Al día', 'Por gallina y día'], await filas());
+    await p.cierra();
+    await abre(null);
+    igual(false, await p.hay('.res-comparado'));
+    await p.cierra();
+  });
   await t('F23-S3 Cambiar de año', async () => {
     await p.ir('resumenes');
     const anio = Number(await p.texto('.anio-resumen .nav-anio b'));

@@ -9,13 +9,14 @@
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/juego_lib.php';
+require_once __DIR__ . '/anio_lib.php';
 $yo = requerir_sesion();
 $accion = $_GET['accion'] ?? '';
 
 if (metodo() === 'GET' && $accion === 'resumen') {
     $mes = $_GET['mes'] ?? date('Y-m', strtotime(date('Y-m-01') . ' -1 month'));
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes) || $mes > date('Y-m')) error_json('Mes no válido');
-    responder(resumen_mes($mes, $yo));
+    responder(resumen_mes($mes, $yo) + ['comparacion' => mes_comparacion($mes, (bool) $yo['admin'])]);
 }
 if (metodo() === 'GET' && $accion === 'periodo') {
     $desde = validar_fecha($_GET['desde'] ?? null, 'desde');

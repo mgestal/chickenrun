@@ -756,9 +756,6 @@ function resumen_mes(string $mes, array $yo): array
     $total = array_sum($dias);
     $mejorDia = null;
     foreach ($dias as $f => $h) if (!$mejorDia || $h > $mejorDia['huevos']) $mejorDia = ['fecha' => $f, 'huevos' => $h];
-    $antDesde = date('Y-m-01', strtotime("$desde -1 month"));
-    $st->execute([$antDesde, date('Y-m-t', strtotime($antDesde))]);
-    $totalAnt = array_sum(array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR)));
     $diasMes = $desde > $hoy ? 0 : (int) ((strtotime($hastaEf) - strtotime($desde)) / 86400) + 1;
 
     $clas = clasificacion($usuarios, $diario, $desde, $hasta);
@@ -813,7 +810,7 @@ function resumen_mes(string $mes, array $yo): array
     $out = [
         'mes' => $mes, 'desde' => $desde, 'hasta' => $hasta, 'en_curso' => $hasta >= $hoy,
         'primer_mes' => substr((string) $pdo->query('SELECT MIN(fecha) FROM puestas')->fetchColumn(), 0, 7) ?: null,   // hasta dónde se retrocede; null sin recogidas
-        'total' => $total, 'total_anterior' => $totalAnt, 'dias_anotados' => count($dias),
+        'total' => $total, 'dias_anotados' => count($dias),
         'media' => $diasMes ? round($total / $diasMes, 1) : 0, 'mejor_dia' => $mejorDia,
         'podio' => array_values(array_filter($clas, fn($f) => $f['puesto'] !== null && $f['puesto'] <= 3)),
         'clasificacion' => $clas,

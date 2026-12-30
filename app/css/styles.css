@@ -501,6 +501,9 @@ dialog.resumen:not([open]) { display: none; }
 .res-cab h2 { flex: 1; text-align: center; margin: 0; font-size: 1.15rem; }
 .res-cuerpo { overflow-y: auto; padding: .2rem 1rem 1rem; display: grid; gap: .55rem; }
 .res-grande { text-align: center; padding: .4rem 0 .6rem; }
+.res-comparado h3 { margin: 0; font-size: 1rem; }
+.res-comparado .g-sub { margin: .15rem 0 .3rem; }
+@media (max-width: 480px) { .res-comparado .tabla-compacta { font-size: .78rem; } .res-comparado .tabla-compacta :is(th, td) { padding-left: .1rem; padding-right: .1rem; } }
 .res-grande .val { font-size: 2.8rem; font-weight: 800; line-height: 1; }
 .res-item { display: flex; gap: .7rem; align-items: flex-start; padding: .5rem .6rem; border-radius: 10px; background: var(--fondo, #FFF8EC); }
 .res-emoji { font-size: 1.4rem; line-height: 1.2; min-width: 1.8rem; text-align: center; }
@@ -1247,7 +1250,6 @@ dialog.ficha { width: min(760px, 94vw); }
 .anio-dinero .cifra .val { font-size: 1.4rem; }
 @media (min-width: 900px) { .anio-resumen .cifras, .anio-dinero .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .anio-resumen .anio-items { margin-top: .8rem; }
-.anio-comparado table { width: 100%; }
 .anio-comparado td { white-space: nowrap; }
 .anio-comparado td:first-child { white-space: normal; }
 .anio-extremos { table-layout: fixed; }

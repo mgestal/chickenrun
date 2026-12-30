@@ -1,14 +1,14 @@
 // Resumen del mes.
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
-import { docenas, esc, euros, fmtFechaCorta, fmtNum, hoy, huevosTxt, nombreMes, sumarMeses } from '../nucleo/util.js';
+import { deIso, diaMes, docenas, esc, euros, fmtFechaCorta, fmtNum, hoy, huevosTxt, nombreMes, sumarMeses } from '../nucleo/util.js';
+import { tablaComparada } from './anio.js';
 import { htmlParticipantes } from './participantes.js';
 
 export async function abrirResumen(mes) {
   const r = await api(`juego.php?accion=resumen&mes=${mes}`);
   const hoyMes = hoy().slice(0, 7);
   const p = (x) => `${esc(x.emoji)} <b>${esc(x.nombre)}</b>`;
-  const varPct = r.total_anterior ? Math.round((r.total - r.total_anterior) / r.total_anterior * 100) : null;
   const item = (emoji, titulo, cuerpo) => (cuerpo ? `<div class="res-item"><span class="res-emoji">${emoji}</span><div><div class="res-tit">${titulo}</div><div>${cuerpo}</div></div></div>` : '');
   const t = r.tu;
   const dlg = document.createElement('dialog');
@@ -20,9 +20,9 @@ export async function abrirResumen(mes) {
       <button type="button" class="btn btn-icono" data-r="sig" aria-label="Mes siguiente" ${mes >= hoyMes ? 'disabled' : ''}>›</button>
     </div>
     <div class="res-cuerpo">
-      <div class="res-grande"><div class="val c-puesta">${fmtNum(r.total)}</div><div>huevos · ${docenas(r.total)}</div>
-        ${varPct !== null ? `<div class="pequeno ${varPct >= 0 ? 'positivo' : 'negativo'}">${varPct >= 0 ? '▲' : '▼'} ${Math.abs(varPct)} % respecto al mes anterior</div>` : ''}</div>
-      ${item('📅', 'Días', `${r.dias_anotados} días con huevos · media de <b>${r.media.toLocaleString('es-ES')}</b> al día`)}
+      <div class="res-grande"><div class="val c-puesta">${fmtNum(r.total)}</div><div>huevos · ${docenas(r.total)}</div></div>
+      ${htmlFrenteAlAnterior(r.comparacion)}
+      ${item('📅', 'Días', `${r.dias_anotados} ${r.dias_anotados === 1 ? 'día' : 'días'} con huevos${r.comparacion ? '' : ` · media de <b>${r.media.toLocaleString('es-ES')}</b> al día`}`)}
       ${item('🏅', 'Mejor día', r.mejor_dia && `${esc(fmtFechaCorta(r.mejor_dia.fecha))}: <b>${huevosTxt(r.mejor_dia.huevos)}</b>`)}
       ${item('🏆', 'Podio y participantes', r.podio.length && htmlParticipantes(r.clasificacion))}
       ${item('🔥', 'Racha más larga', r.racha && `${r.racha.personas.map(p).join(', ')}: <b>${r.racha.dias} días seguidos</b>`)}
@@ -51,4 +51,22 @@ export async function abrirResumen(mes) {
     if (b.dataset.r === 'sig') abrirResumen(sumarMeses(mes + '-01', 1).slice(0, 7));
   });
   dlg.showModal();
+}
+
+/** El mes frente al anterior; el que está en curso, entre los mismos días. */
+function htmlFrenteAlAnterior(c) {
+  if (!c) return '';
+  const { antes: A, ahora: B } = c;
+  const mes = (f, month) => deIso(f).toLocaleDateString('es-ES', { month });
+  const dia = (f) => Number(f.slice(8));
+  const tramo = (x) => (dia(x.hasta) === 1 ? `el 1 de ${mes(x.desde, 'long')}` : `del 1 al ${dia(x.hasta)} de ${mes(x.desde, 'long')}`);
+  const T = (t) => t.replace(/^./, (l) => l.toUpperCase());
+  const que = !c.completo ? `En ${mes(A.desde, 'long')} las recogidas se apuntan desde el ${diaMes(c.datos_desde)}: solo se comparan las medias.`
+    : c.entero ? 'Los dos meses enteros.' : `${T(tramo(B))}, frente ${dia(A.hasta) === 1 ? `al 1 de ${mes(A.desde, 'long')}` : `a los días 1 al ${dia(A.hasta)} de ${mes(A.desde, 'long')}`}.`;
+  const dinero = A.dinero ? [A.dinero, B.dinero] : null;
+  return `<div class="res-comparado">
+        <h3>⚖️ Frente a ${esc(mes(A.desde, 'long'))}</h3>
+        <p class="g-sub">${esc(que)}${dinero?.some((d) => d.inmovilizado) ? ' El dinero, sin el inmovilizado.' : ''}</p>
+        ${tablaComparada([mes(A.desde, 'short'), mes(B.desde, 'short')], A, B, c.completo, dinero)}
+      </div>`;
 }

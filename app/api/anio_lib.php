@@ -1,6 +1,6 @@
 <?php
-// Resumen de un año (Informes → Resúmenes). Lo ve toda la familia: aquí no va dinero. La interfaz pide el balance y los
-// compradores aparte, que son solo para administradores.
+// Resumen de un año (Informes → Resúmenes) y comparación de un mes con el anterior. Lo ve toda la familia: el año no lleva dinero (la
+// interfaz pide el balance y los compradores aparte, solo para administradores) y el mes, solo si quien lo pide es administrador.
 declare(strict_types=1);
 require_once __DIR__ . '/gallinas_lib.php';
 require_once __DIR__ . '/juego_lib.php';
@@ -166,4 +166,50 @@ function resumen_anio(?int $anio): array
         'clasificacion' => clasificacion(juego_usuarios(), juego_diario(), $desde, $hasta),
         'apuestas' => anio_apuestas($desde, $hasta), 'salidas_propios' => anio_salidas_propios($desde, $hasta), 'ubicacion' => ubicacion(),
     ] + anio_cifras($desde, $hasta);
+}
+
+/**
+ * Un mes frente al anterior, para el resumen del mes; null si en el anterior no hay huevos. El mes en curso se compara hasta hoy (hasta
+ * ayer si hoy aún no hay huevos) con los mismos días del anterior, o con el anterior entero si es más corto. completo: había recogidas
+ * desde el día 1 del anterior (si no, solo valen las medias). dinero (sin inmovilizado), solo si $admin y completo.
+ * {entero, completo, datos_desde, ahora, antes: {desde, hasta, …anio_cifras, dinero?: {ingresos_cent, gastos_cent, balance_cent, inmovilizado}}}
+ */
+function mes_comparacion(string $mes, bool $admin): ?array
+{
+    $hoy = date('Y-m-d');
+    $desde = "$mes-01";
+    $fin = $hasta = date('Y-m-t', strtotime($desde));
+    if ($fin >= $hoy) {
+        $st = db()->prepare('SELECT 1 FROM puestas WHERE fecha = ? LIMIT 1');
+        $st->execute([$hoy]);
+        $hasta = $st->fetchColumn() ? $hoy : date('Y-m-d', strtotime("$hoy -1 day"));
+        if ($hasta < $desde) return null;   // día 1 sin recogidas: nada que comparar
+    }
+    $entero = $hasta === $fin;
+    $antDesde = date('Y-m-01', strtotime("$desde -1 month"));
+    $antFin = date('Y-m-t', strtotime($antDesde));
+    $antHasta = $entero ? $antFin : min($antFin, substr($antDesde, 0, 8) . substr($hasta, 8));
+    $antes = ['desde' => $antDesde, 'hasta' => $antHasta] + anio_cifras($antDesde, $antHasta);
+    if (!$antes['huevos']) return null;
+    $ahora = ['desde' => $desde, 'hasta' => $hasta] + anio_cifras($desde, $hasta);
+    $primera = (string) db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn();
+    $completo = $primera <= $antDesde;
+    if ($admin && $completo) {
+        $antes['dinero'] = mes_dinero($antDesde, $antHasta);
+        $ahora['dinero'] = mes_dinero($desde, $hasta);
+    }
+    return ['entero' => $entero, 'completo' => $completo, 'datos_desde' => max($primera, $antDesde), 'antes' => $antes, 'ahora' => $ahora];
+}
+
+/** Ingresos y gastos de caja de [desde, hasta], sin las compras de inmovilizado; inmovilizado: si hubo alguna. Solo para administradores. */
+function mes_dinero(string $desde, string $hasta): array
+{
+    $st = db()->prepare('SELECT COALESCE(SUM(total_cent), 0) FROM ventas WHERE fecha BETWEEN ? AND ?');
+    $st->execute([$desde, $hasta]);
+    $ingresos = (int) $st->fetchColumn();
+    $st = db()->prepare('SELECT COALESCE(SUM(CASE WHEN c.amortiza = 1 THEN 0 ELSE g.importe_cent END), 0), COALESCE(SUM(c.amortiza = 1), 0)
+                         FROM gastos g JOIN categorias c ON c.id = g.categoria_id WHERE g.fecha BETWEEN ? AND ?');
+    $st->execute([$desde, $hasta]);
+    [$gastos, $inmov] = array_map('intval', $st->fetch(PDO::FETCH_NUM));
+    return ['ingresos_cent' => $ingresos, 'gastos_cent' => $gastos, 'balance_cent' => $ingresos - $gastos, 'inmovilizado' => $inmov > 0];
 }

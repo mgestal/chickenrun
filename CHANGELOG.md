@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v198 - 2026-12-31
+
+### Añadido
+
+- Resumen del mes: una tabla frente al mes anterior con huevos, medias, vendidos y comidos en casa; los administradores ven también el dinero, sin el inmovilizado.
+
+### Corregido
+
+- Resumen del mes: el mes en curso ya no se compara con el anterior entero, sino con sus mismos días.
+
 ## v197 - 2026-12-31
 
 ### Añadido

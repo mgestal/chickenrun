@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: resumen_anio() en api/anio_lib.php, informes.php?tipo=anio, js/comun/anio.js y js/pantallas/informes.js.
+# Código: resumen_anio() y mes_comparacion() en api/anio_lib.php, js/comun/resumen.js, informes.php?tipo=anio, js/comun/anio.js y js/pantallas/informes.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F23
@@ -112,3 +112,26 @@ Feature: Resúmenes del mes y del año
       When una persona abre 2025
       Then solo se comparan las medias, no los totales
       And se dice desde cuándo hay datos
+
+  Rule: El resumen de cada mes se debe comparar con el mes anterior, entre días iguales
+
+    @F23-S15
+    Scenario: Un mes terminado, frente al anterior
+      Given hay recogidas desde antes del mes anterior
+      When una persona abre el resumen de un mes terminado
+      Then ve, de los dos meses enteros, los huevos, la media al día y por gallina, los vendidos y los comidos en casa, y cuánto cambian
+      And solo los administradores ven también ingresos, gastos y balance, sin el inmovilizado
+
+    @F23-S16
+    Scenario: El mes en curso, frente a los mismos días del anterior
+      Given hoy ya se apuntaron huevos
+      When una persona abre el resumen del mes en curso
+      Then se compara con el mes anterior hasta el mismo día, o entero si es más corto
+      And si hoy aún no hay huevos apuntados, se compara hasta ayer
+
+    @F23-S17
+    Scenario: El mes anterior está incompleto
+      Given las recogidas empezaron a apuntarse el 9 de noviembre
+      When una persona abre el resumen de diciembre
+      Then solo se comparan las medias, no los totales ni el dinero
+      And el resumen de noviembre no lleva comparación

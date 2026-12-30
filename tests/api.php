@@ -1102,6 +1102,43 @@ test('F23-S9 El año anterior está incompleto', function () {
     cerca(10 / 184, $r['anterior']['media'], 1e-9);
     igual([null, 2024, true], [$r['datos_desde'], $r['primer_anio'], $r['ultimo_anio'] >= 2026]);
 });
+function mes_frente(string $mes, string $quien = 'Leo'): ?array { return bien(200, 'GET', "juego.php?accion=resumen&mes=$mes", null, $quien)['comparacion']; }
+test('F23-S15 Un mes terminado, frente al anterior', function () {
+    global $P;
+    foreach (['2025-01-31' => 9, '2025-02-01' => 6, '2025-02-28' => 8, '2025-03-01' => 10, '2025-03-31' => 21, '2025-04-01' => 50] as $f => $n) puestas($P, $f, $n);
+    foreach (['2025-02-10' => 100, '2025-03-10' => 250] as $f => $cent) alta($P, 'ventas', ['fecha' => $f, 'comprador_id' => $GLOBALS['VECINA'], 'huevos' => 4, 'precio_docena_cent' => 300, 'total_cent' => $cent]);
+    gasto($P, '2025-02-28', 'Pienso', 40); gasto($P, '2025-03-31', 'Pienso', 300); gasto($P, '2025-03-05', 'Inmovilizado', 9000, ['vida_meses' => 12]);
+    $c = mes_frente('2025-03');
+    igual([true, true, '2025-02-01', '2025-02-28', '2025-03-31'], [$c['entero'], $c['completo'], $c['antes']['desde'], $c['antes']['hasta'], $c['ahora']['hasta']]);
+    igual([14, 28, 4, 31, 31, 4], [$c['antes']['huevos'], $c['antes']['dias'], $c['antes']['salidas']['vendidos'], $c['ahora']['huevos'], $c['ahora']['dias'], $c['ahora']['salidas']['vendidos']]);
+    igual(false, str_contains(json_encode($c), 'cent'));   // Leo no es administrador
+    $c = mes_frente('2025-03', 'Ana');
+    igual(['ingresos_cent' => 100, 'gastos_cent' => 40, 'balance_cent' => 60, 'inmovilizado' => false], $c['antes']['dinero']);
+    igual(['ingresos_cent' => 250, 'gastos_cent' => 300, 'balance_cent' => -50, 'inmovilizado' => true], $c['ahora']['dinero']);
+});
+test('F23-S16 El mes en curso, frente a los mismos días del anterior', function () {
+    global $P;
+    $este = date('Y-m'); $ant = date('Y-m', strtotime("$este-01 -1 month")); $dias = (int) date('t', strtotime("$ant-01"));
+    $dia = (int) date('j');
+    puestas($P, date('Y-m-d', strtotime("$ant-01 -1 day")), 1);
+    for ($d = 1; $d <= $dias; $d++) puestas($P, sprintf('%s-%02d', $ant, $d), 2);
+    if ($dia > 1) puestas($P, D(-1), 5);
+    $c = mes_frente($este);   // hoy, sin huevos: hasta ayer
+    if ($dia === 1) igual(null, $c);
+    else igual([false, D(-1), 2 * min($dia - 1, $dias), 5], [$c['entero'], $c['ahora']['hasta'], $c['antes']['huevos'], $c['ahora']['huevos']]);
+    puestas($P, HOY, 3);
+    $c = mes_frente($este);
+    $hasta = $dia === (int) date('t') ? $dias : min($dia, $dias);   // el último día ya son los dos meses enteros
+    igual([$dia === (int) date('t'), HOY, sprintf('%s-%02d', $ant, $hasta), 2 * $hasta], [$c['entero'], $c['ahora']['hasta'], $c['antes']['hasta'], $c['antes']['huevos']]);
+});
+test('F23-S17 El mes anterior está incompleto', function () {
+    global $P;
+    foreach (['2025-11-09' => 6, '2025-11-30' => 5, '2025-12-01' => 7, '2025-12-31' => 7] as $f => $n) puestas($P, $f, $n);
+    $c = mes_frente('2025-12', 'Ana');
+    igual([false, '2025-11-09', 22, false], [$c['completo'], $c['datos_desde'], $c['antes']['dias'], isset($c['antes']['dinero'])]);
+    cerca(11 / 22, $c['antes']['media'], 1e-9);
+    igual(null, mes_frente('2025-11'));
+});
 
 ejecutar('API', function () {
     global $P, $VECINA;

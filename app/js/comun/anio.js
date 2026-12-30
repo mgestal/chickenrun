@@ -94,35 +94,45 @@ function htmlHuevos(r) {
       <p class="pequeno suave">Para lo peor solo cuentan los días, semanas y meses enteros y ya terminados; un día sin recogidas son 0 huevos.</p>`;
 }
 
-/** Frente al año anterior: los totales, solo si está completo; las medias, siempre. bueno: 1 si subir es bueno, −1 si es malo, 0 neutro. */
+/**
+ * Tabla de dos periodos, también en el resumen del mes: antes y ahora = {huevos, media, tasa, salidas}; dinero = [antes, ahora] con
+ * {ingresos_cent, gastos_cent, balance_cent}, o null. Los totales y el dinero, solo si el de antes está completo; las medias, siempre.
+ */
+export function tablaComparada([etqAntes, etqAhora], antes, ahora, completo, dinero = null) {
+  // bueno: 1 si subir es bueno, −1 si es malo, 0 neutro.
+  const fila = (txt, a, b, fmt, bueno = 1, enEuros = false) => {
+    if (a === null || b === null) return '';
+    const d = b - a, p = a ? Math.round(d / Math.abs(a) * 100) : null;
+    const nada = enEuros ? !d : !p;
+    const cambio = !d ? '=' : enEuros ? `${d > 0 ? '▲' : '▼'} ${euros(Math.abs(d))}` : p === null ? 'nuevo' : p ? `${p > 0 ? '▲' : '▼'} ${Math.abs(p)} %` : '=';
+    return `<tr><td>${txt}</td><td>${fmt(a)}</td><td><b>${fmt(b)}</b></td><td class="${!bueno || (nada && p !== null) ? 'suave' : (d > 0) === (bueno > 0) ? 'positivo' : 'negativo'}">${cambio}</td></tr>`;
+  };
+  const doc = (n) => (n >= 12 ? `${dec(n / 12)} doc.` : huevosTxt(n));
+  const [dA, dB] = (completo && dinero) || [];
+  return `
+      <table class="tabla-compacta anio-comparado">
+        <thead><tr><th></th><th>${esc(etqAntes)}</th><th>${esc(etqAhora)}</th><th>Cambio</th></tr></thead>
+        <tbody>
+          ${completo ? fila('Huevos', antes.huevos, ahora.huevos, doc) : ''}
+          ${fila('Al día', antes.media, ahora.media, (x) => dec(x))}
+          ${fila('Por gallina y día', antes.tasa, ahora.tasa, (x) => dec(x, 2))}
+          ${completo ? fila('Vendidos', antes.salidas.vendidos, ahora.salidas.vendidos, doc)
+            + fila('Comidos en casa', antes.salidas.autoconsumo, ahora.salidas.autoconsumo, doc, 0) : ''}
+          ${dA ? fila('Ingresos', dA.ingresos_cent, dB.ingresos_cent, euros) + fila('Gastos', dA.gastos_cent, dB.gastos_cent, euros, -1)
+            + fila('Balance', dA.balance_cent, dB.balance_cent, euros, 1, true) : ''}
+        </tbody>
+      </table>`;
+}
+
 function htmlComparacion(r, bal, balAnt, hayInmov) {
   const A = r.anterior;
   if (!A || !r.huevos) return '';
-  const fila = (txt, antes, ahora, fmt, bueno = 1, enEuros = false) => {
-    if (antes === null || ahora === null) return '';
-    const d = ahora - antes, p = antes ? Math.round(d / Math.abs(antes) * 100) : null;
-    const nada = enEuros ? !d : !p;
-    const cambio = !d ? '=' : enEuros ? `${d > 0 ? '▲' : '▼'} ${euros(Math.abs(d))}` : p === null ? 'nuevo' : p ? `${p > 0 ? '▲' : '▼'} ${Math.abs(p)} %` : '=';
-    return `<tr><td>${txt}</td><td>${fmt(antes)}</td><td><b>${fmt(ahora)}</b></td><td class="${!bueno || (nada && p !== null) ? 'suave' : (d > 0) === (bueno > 0) ? 'positivo' : 'negativo'}">${cambio}</td></tr>`;
-  };
-  const doc = (n) => (n >= 12 ? `${dec(n / 12)} doc.` : huevosTxt(n));
   return `
-    <section class="tarjeta bloque anio-comparado">
+    <section class="tarjeta bloque">
       <h2>⚖️ Frente a ${A.anio}</h2>
       <p class="g-sub">${!A.completo ? `En ${A.anio} las recogidas se apuntan desde el ${esc(diaMes(A.datos_desde))}: solo se comparan las medias.`
         : r.en_curso ? `Los dos años, del 1 de enero al ${esc(diaMes(A.hasta))}.` : 'Los dos años completos.'}${balAnt && hayInmov ? ` El dinero, ${estado.anioConInmov ? 'con' : 'sin'} el inmovilizado.` : ''}</p>
-      <table class="tabla-compacta">
-        <thead><tr><th></th><th>${A.anio}</th><th>${r.anio}</th><th>Cambio</th></tr></thead>
-        <tbody>
-          ${A.completo ? fila('Huevos', A.huevos, r.huevos, doc) : ''}
-          ${fila('Al día', A.media, r.media, (x) => dec(x))}
-          ${fila('Por gallina y día', A.tasa, r.tasa, (x) => dec(x, 2))}
-          ${A.completo ? fila('Vendidos', A.salidas.vendidos, r.salidas.vendidos, doc)
-            + fila('Comidos en casa', A.salidas.autoconsumo, r.salidas.autoconsumo, doc, 0) : ''}
-          ${balAnt ? fila('Ingresos', balAnt.ingresos_cent, bal.ingresos_cent, euros) + fila('Gastos', balAnt.gastos_cent, bal.gastos_cent, euros, -1)
-            + fila('Balance', balAnt.balance_cent, bal.balance_cent, euros, 1, true) : ''}
-        </tbody>
-      </table>
+      ${tablaComparada([String(A.anio), String(r.anio)], A, r, A.completo, balAnt && [balAnt, bal])}
     </section>`;
 }
 
