@@ -60,6 +60,7 @@ export function registrarGrafica(cfg) {
  * cfg: { titulo, puntos:[{corto, largo, valor, extra?}], fmt(v), fmtEje(v), pasoMin, colEtq, colValor, tono? }
  * También: media (nombre de una línea con p.media, null = sin dato) e hitos: [{i (punto), pos (posición en puntos, con decimales),
  * clase, emoji, texto}], líneas verticales con su emoji arriba y su texto en el recuadro del punto. valor null = sin dato.
+ * apilada: valor y valor2, uno encima del otro en columnas seguidas; la etiqueta del máximo y el recuadro llevan la suma.
  * tono: 'venta' (verde); por defecto, el naranja de las puestas.
  */
 export function htmlGrafico(cfg) {
@@ -115,7 +116,8 @@ function dibujarGrafico(cont, cfg) {
   const tres = dos && !!cfg.serie3;             // tercera serie (valor3), otra barra al lado
   const cuatro = dos && !!cfg.serie4;           // cuarta serie (valor4), solo en gráficas de líneas
   const k = tres ? 3 : dos ? 2 : 1;             // barras por punto
-  const max = Math.max(0, ...P.map((p) => p.valor));
+  const alto = (p) => (cfg.apilada ? p.valor + (p.valor2 ?? 0) : p.valor);
+  const max = Math.max(0, ...P.map(alto));
   const maxEje = Math.max(max, ...(dos ? P.map((p) => p.valor2 ?? 0) : []), ...(tres ? P.map((p) => p.valor3 ?? 0) : []), ...(cuatro ? P.map((p) => p.valor4 ?? 0) : []));
   const { paso, tope } = escalaNice(maxEje, 4, cfg.pasoMin ?? 1);
   const y = (v) => m.t + ph - (tope ? (v / tope) * ph : 0);
@@ -138,7 +140,11 @@ function dibujarGrafico(cont, cfg) {
   }
   s += `<rect class="g-hover" y="${m.t}" height="${ph}" width="${slot}" x="0" visibility="hidden"/>`;
 
-  if (linea) {
+  if (cfg.apilada) {
+    const paso = (f) => P.map((p, i) => `${i ? 'V' : 'M' + m.l + ','}${y(f(p)).toFixed(1)}H${(m.l + slot * (i + 1)).toFixed(1)}`).join('');
+    const suelo = `V${base}H${m.l}Z`;
+    s += `<path class="g-bar2" d="${paso(alto)}${suelo}"/><path class="g-bar" d="${paso((p) => p.valor)}${suelo}"/>`;
+  } else if (linea) {
     const pts = P.map((p, i) => `${xc(i).toFixed(1)},${y(p.valor).toFixed(1)}`);
     const trazo = rutaConHuecos(P.map((p, i) => [xc(i), p.valor === null ? null : y(p.valor)]));
     s += `<path class="g-area" d="M${xc(0)},${base}L${pts.join('L')}L${xc(n - 1)},${base}Z"/>`;
@@ -163,7 +169,7 @@ function dibujarGrafico(cont, cfg) {
     if (h.fila !== null) s += `<text class="g-hito-emoji" x="${x}" y="${altoHitos - 16 * h.fila - 3}" text-anchor="middle">${h.emoji}</text>`;
   });
   // Etiqueta selectiva: solo el máximo.
-  const iMax = P.findIndex((p) => p.valor === max);
+  const iMax = P.findIndex((p) => alto(p) === max);
   if (max > 0 && iMax >= 0) {
     const medio = cfg.fmt(max).length * 3.6;   // la mitad de su ancho, más o menos: que no se salga por la derecha
     const tx = Math.min(W - Math.max(m.r + 4, medio), Math.max(m.l + 4, xc(iMax)));
@@ -183,13 +189,13 @@ function dibujarGrafico(cont, cfg) {
     hov.setAttribute('visibility', 'visible');
     if (mk) { mk.setAttribute('cx', xc(i)); mk.setAttribute('cy', y(p.valor)); mk.setAttribute('visibility', 'visible'); }
     tip.innerHTML = dos
-      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}${cuatro ? `<br>${esc(cfg.serie4)}: ${esc(cfg.fmt(p.valor4 ?? 0))}` : ''}${p.extra && cfg.extraEnVarias ? `<br>${p.extra}` : ''}`
+      ? `<b>${esc(p.largo)}</b><br>${esc(cfg.colValor)}: ${esc(cfg.fmt(p.valor))}<br>${esc(cfg.serie2)}: ${esc(cfg.fmt(p.valor2 ?? 0))}${cfg.apilada ? `<br>Total: <b>${esc(cfg.fmt(alto(p)))}</b>` : ''}${tres ? `<br>${esc(cfg.serie3)}: ${esc(cfg.fmt(p.valor3 ?? 0))}` : ''}${cuatro ? `<br>${esc(cfg.serie4)}: ${esc(cfg.fmt(p.valor4 ?? 0))}` : ''}${p.extra && cfg.extraEnVarias ? `<br>${p.extra}` : ''}`
       : `<b>${esc(p.largo)}</b><br>${esc(cfg.fmt(p.valor))}${[p.extra ?? []].flat().map((t) => `<br>${esc(t)}`).join('')}`;
     tip.innerHTML += (cfg.hitos ?? []).filter((x) => x.i === i).map((x) => `<br>${x.emoji} ${esc(x.texto)}`).join('');
     tip.hidden = false;
     const left = Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2));
     tip.style.left = `${left}px`;
-    tip.style.top = `${Math.max(0, y(p.valor) - tip.offsetHeight - 10)}px`;
+    tip.style.top = `${Math.max(0, y(alto(p)) - tip.offsetHeight - 10)}px`;
   };
   svg.addEventListener('pointermove', mover);
   svg.addEventListener('pointerdown', mover);

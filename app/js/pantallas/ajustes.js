@@ -6,7 +6,7 @@ import {
 } from '../nucleo/estado.js';
 import { refrescar } from '../nucleo/router.js';
 import { fijarSesion } from '../nucleo/sesion.js';
-import { $$, aviso, esc, euros, eurosPlano, fmtAnios, fmtDias, fmtFecha, hoy, parseEuros, sumarDias } from '../nucleo/util.js';
+import { $$, aviso, esc, euros, eurosPlano, fmtAnios, fmtDias, fmtFecha, hoy, parseEuros, sumarDias, urlMapa } from '../nucleo/util.js';
 import { emojiSaco } from '../comun/gastos.js';
 
 // Ajustes: una tarjeta con secciones; cada una abre su ventana (estado.ajustesVentana). La ventana es un <dialog>
@@ -387,9 +387,17 @@ async function ventanaGallinero() {
         <label>Longitud <input name="lon" inputmode="decimal" value="${esc(a.lon)}" placeholder="-3,7038"></label>
         <p class="pequeno suave">Para mostrar la temperatura y las horas de luz de cada día en el calendario (datos de Open-Meteo). Deja las dos vacías para no mostrarlo.</p>
         <div class="botonera"><button type="button" class="btn" data-accion="usar-ubicacion">📍 Usar mi ubicación</button>
+          <a class="btn" data-mapa-enlace target="_blank" rel="noopener noreferrer" ${urlMapa(a.lat, a.lon) ? `href="${esc(urlMapa(a.lat, a.lon))}"` : 'hidden'}>🗺️ Ver en el mapa</a>
           <button class="btn btn-primario" type="submit">Guardar</button></div>
       </form>
     </section>`;
+}
+
+/** El enlace al mapa sigue a lo escrito en las casillas, antes de guardar; sin un punto válido no se ve. */
+export function enlaceMapa(form) {
+  const a = form.querySelector('[data-mapa-enlace]'), url = urlMapa(form.lat.value, form.lon.value);
+  a.hidden = !url;
+  if (url) a.href = url; else a.removeAttribute('href');
 }
 
 async function ventanaJuego() {

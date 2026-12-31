@@ -54,6 +54,8 @@ export async function refrescar() {
     el.dataset.vista = nombre;
     dibujarGraficos(el);
     window.scrollTo(0, scroll);
+    if (estado.irA) $(estado.irA, el)?.scrollIntoView({ block: 'center' });   // un enlace a una parte de la pantalla
+    estado.irA = null;
   } catch (e) {
     if (id !== renderId || e.status === 401) return;
     el.innerHTML = `<div class="tarjeta"><p class="error">${esc(e.message)}</p><button class="btn" data-accion="recargar">Reintentar</button></div>`;

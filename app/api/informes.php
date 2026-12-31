@@ -127,6 +127,8 @@ switch ($_GET['tipo'] ?? '') {
         //   periodo {propios, recibidos, todos: {huevos, edad_media}, tipos: {vendidos|regalados|autoconsumo|descartados: {huevos, edad_media}}};
         //   meses [[AAAA-MM, edad propios|null, edad recibidos|null, huevos propios, huevos recibidos]]: los 12 meses hasta 'hasta';
         //   stock_fin {propios, recibidos: {huevos, edad_media}}: lo que queda al final del periodo y su edad.
+        //   dias [[fecha, propios, recibidos]]: huevos en casa al acabar cada día del periodo, o de los 30 días hasta 'hasta' si es más corto;
+        //   primer_dia: el del primer movimiento de siempre.
         //   Cuentan todas las salidas (también el autoconsumo y los descartes). Edades de stock_simular.
         [$desde, $hasta] = rango();
         $hastaEf = min($hasta, date('Y-m-d'));
@@ -174,6 +176,8 @@ switch ($_GET['tipo'] ?? '') {
             'meses' => array_map(fn($k, $x) => [$k, $media($x['propios'])['edad_media'], $media($x['recibidos'])['edad_media'],
                                                 $x['propios']['n'], $x['recibidos']['n']], array_keys($meses), $meses),
             'stock_fin' => ['propios' => $media($fin['propios']), 'recibidos' => $media($fin['recibidos'])],
+            'dias' => stock_por_dia($sim, min($desde, date('Y-m-d', strtotime("$hastaEf 12:00 -29 days"))), $hastaEf),
+            'primer_dia' => array_key_first($sim['por_dia']),
         ]);
 
     case 'records':                                 // Puestas → Mejor día: récords de siempre

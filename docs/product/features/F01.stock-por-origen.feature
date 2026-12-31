@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: stock_lib.php (stock_total, stock_simular, comprobar_origen).
+# Código: stock_lib.php (stock_total, stock_simular, stock_por_dia, comprobar_origen), js/pantallas/salidas.js (htmlStockDiario) y js/comun/stock.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F01
@@ -62,3 +62,27 @@ Feature: Stock por origen y antigüedad
       When el administrador apunta una venta de 12 huevos con origen «Ambos» y 8 propios
       Then la API responde con el código 409 y dice cuántos huevos recibidos hay
       And la venta no se guarda
+
+  Rule: Salidas debe enseñar los huevos que había en casa al acabar cada día del periodo, y nunca menos de 30 días
+
+    @F01-S8
+    Scenario: El stock de cada día, por origen
+      Given hace 9 días se recogieron 6 huevos y hace 5 días se recibieron 12
+      And hace 3 días se vendieron 4 huevos propios
+      When el administrador pide la rotación de hoy
+      Then hace 9 días había 6 propios; hace 5, 6 propios y 12 recibidos; y hoy, 2 propios y 12 recibidos
+      And los días sin movimientos repiten los huevos del día anterior
+      And no hay ningún día anterior a la primera recogida
+
+    @F01-S9
+    Scenario: Un periodo largo se enseña entero
+      Given la primera recogida fue hace 50 días
+      When el administrador pide la rotación de los últimos 45 días
+      Then hay 45 días, y el primero ya cuenta los huevos que había
+
+    @F01-S10
+    Scenario: La gráfica, desde la ventana de Stock
+      When Ana pulsa el stock en Inicio y después «Ver evolución»
+      Then se abre Salidas en «Huevos en casa cada día», con los propios y los recibidos apilados
+      And una línea dice los huevos de hoy, el máximo, el mínimo y la media
+      And al tocar un día salen sus huevos propios, los recibidos y el total

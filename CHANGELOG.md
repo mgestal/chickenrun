@@ -6,6 +6,18 @@
 
 - Nada todavía.
 
+## v201 - 2026-12-31
+
+### Añadido
+
+- Salidas, en «Rotación del stock»: gráfica con los huevos que había en casa cada día, propios y recibidos, con el máximo, el mínimo y la media. También se abre con «Ver evolución» desde la ventana de Stock.
+
+## v200 - 2026-12-31
+
+### Añadido
+
+- Ubicación del gallinero: enlace a Google Maps en Ajustes → Gallinero, para comprobar el punto antes de guardarlo, y en el calendario, para toda la familia.
+
 ## v199 - 2026-12-31
 
 ### Añadido

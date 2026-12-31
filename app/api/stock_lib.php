@@ -86,7 +86,8 @@ function stock_tomar_mezcla(array &$pool, int $n, bool $antiguos, array &$tomado
  * 'fechas' => [id => [origen => [desde, hasta]]]: de qué días eran los huevos que se llevó cada salida
  * (día de puesta o de recepción); solo los orígenes de los que tomó alguno;
  * 'edades' => [id => [edad en días al salir => huevos]], de todos sus huevos (los que faltaban no cuentan);
- * 'edades_origen' => [id => [origen => [edad => huevos]]], lo mismo separado por origen].
+ * 'edades_origen' => [id => [origen => [edad => huevos]]], lo mismo separado por origen;
+ * 'por_dia' => [fecha => [origen => huevos]], lo que quedaba al acabar cada día con movimientos].
  */
 function stock_simular(?string $hasta = null, ?array $candidata = null): array
 {
@@ -117,6 +118,7 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
     $fechasSal = [];
     $edadesSal = [];
     $edadesOri = [];
+    $porDia = [];
     foreach ($dias as $f => $d) {
         if (!empty($d['p'])) $pool['propios'][] = [$f, $d['p']];
         if (!empty($d['r'])) $pool['recibidos'][] = [$f, $d['r']];
@@ -172,9 +174,29 @@ function stock_simular(?string $hasta = null, ?array $candidata = null): array
                 }
             }
         }
+        foreach (ORIGENES as $o) $porDia[$f][$o] = array_sum(array_column($pool[$o], 1));
     }
     foreach (ORIGENES as $o) $pool[$o] = array_values($pool[$o]);
-    return ['pool' => $pool, 'corto' => $corto, 'corto_origen' => $cortoOrigen, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal, 'edades_origen' => $edadesOri];
+    return ['por_dia' => $porDia, 'pool' => $pool, 'corto' => $corto, 'corto_origen' => $cortoOrigen, 'salidas' => $salidas, 'fechas' => $fechasSal, 'edades' => $edadesSal, 'edades_origen' => $edadesOri];
+}
+
+/**
+ * Huevos en casa al acabar cada día: [[fecha, propios, recibidos]] seguidos hasta $hasta, desde $desde o, si es más tarde,
+ * desde el primer movimiento. Los días sin movimientos repiten el anterior. $sim: stock_simular($hasta).
+ */
+function stock_por_dia(array $sim, string $desde, string $hasta): array
+{
+    $dias = $sim['por_dia'];
+    if (!$dias) return [];
+    $ini = max($desde, array_key_first($dias));
+    $n = ['propios' => 0, 'recibidos' => 0];
+    foreach ($dias as $f => $x) if ($f < $ini) $n = $x;
+    $out = [];
+    for ($f = $ini; $f <= $hasta; $f = date('Y-m-d', strtotime("$f 12:00 +1 day"))) {
+        $n = $dias[$f] ?? $n;
+        $out[] = [$f, $n['propios'], $n['recibidos']];
+    }
+    return $out;
 }
 
 /** Lotes que quedan en stock: [{fecha, huevos, origen}] del más antiguo al más nuevo (por origen). */

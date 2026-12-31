@@ -74,6 +74,30 @@ function stock(): array
 
 function dos_lotes(): void { global $P; puestas($P, D(-9), 6); puestas($P, HOY, 6); }
 
+/** Los días de la rotación, por fecha: [propios, recibidos]. */
+function dias_stock(int $desde): array
+{
+    $dias = bien(200, 'GET', 'informes.php?tipo=rotacion&desde=' . D($desde) . '&hasta=' . HOY)['dias'];
+    return array_combine(array_column($dias, 0), array_map(fn($d) => [$d[1], $d[2]], $dias));
+}
+
+test('F01-S8 El stock de cada día, por origen', function () {
+    global $P;
+    puestas($P, D(-9), 6);
+    alta($P, 'entradas', ['fecha' => D(-5), 'huevos' => 12]);
+    vende(201, 4, ['fecha' => D(-3), 'origen' => 'propios']);
+    $d = dias_stock(0);
+    igual([D(-9), HOY, 10], [array_key_first($d), array_key_last($d), count($d)]);
+    igual([[6, 0], [6, 0], [6, 12], [6, 12], [2, 12], [2, 12]], array_map(fn($n) => $d[D($n)], [-9, -6, -5, -4, -3, 0]));
+    igual(stock()['por_origen'], ['propios' => $d[HOY][0], 'recibidos' => $d[HOY][1]]);
+});
+test('F01-S9 Un periodo largo se enseña entero', function () {
+    global $P;
+    puestas($P, D(-50), 6);
+    puestas($P, D(-10), 5);
+    $d = dias_stock(-44);
+    igual([D(-44), 45, [6, 0], [11, 0]], [array_key_first($d), count($d), $d[D(-44)], $d[HOY]]);
+});
 test('F01-S1 Una venta se lleva los propios más antiguos', function () {
     dos_lotes();
     vende(201, 6);

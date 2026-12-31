@@ -304,6 +304,7 @@ async function ana() {
     await p.ir('resumenes');
     for (const a of [360, 400]) {
       await p.ancho(a);
+      await p.espera('document.documentElement.scrollWidth <= document.documentElement.clientWidth', `la gráfica del año, redibujada a ${a}`);   // la app espera un poco tras el cambio de ancho
       await abre({ entero: true, completo: true, datos_desde: '2025-02-01', ...COMP });
       igual(['Huevos', 'Al día', 'Por gallina y día', 'Vendidos', 'Comidos en casa', 'Ingresos', 'Gastos', 'Balance'], await filas());
       contiene(await p.texto('.res-comparado'), 'Frente a febrero', 'Los dos meses enteros', 'sin el inmovilizado', '▲ 11 %', '▼ 100,00 €');
@@ -600,6 +601,40 @@ async function ana() {
     await p.sana('ajustes de ventas');
     await p.pulsa('[data-accion="ajustes-cerrar"]');
   });
+  await t('F01-S10 La gráfica, desde la ventana de Stock', async () => {
+    await p.ir('inicio');
+    await p.pulsa('[data-accion="ver-stock"]');
+    await p.espera(`document.querySelector('[data-s="evolucion"]')`, 'la ventana de Stock');
+    await p.sana('ventana de stock');
+    await p.repinta(() => p.pulsa('[data-s="evolucion"]'));
+    igual(['#ventas', false], [await p.ev('location.hash'), await p.hay('dialog[open]')]);
+    await p.espera(`(() => { const r = document.querySelector('#stock-diario .grafico').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`, 'la gráfica, a la vista');
+    const s = await p.api('GET', 'informes.php?tipo=stock');
+    const linea = await p.texto('#stock-diario p');
+    contiene(linea, `Hoy ${s.stock} ·`, 'máximo', 'mínimo', 'media');
+    igual('Propios Recibidos', (await p.texto('#stock-diario .g-leyenda')).replace(/\s+/g, ' '));
+    igual([1, 1], [await p.n('#stock-diario .g-bar'), await p.n('#stock-diario .g-bar2')]);
+    // El último día, al tocarlo.
+    await p.ev(`(() => { const g = document.querySelector('#stock-diario .grafico svg'), r = g.getBoundingClientRect(); g.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.right - 12, clientY: r.top + 60, bubbles: true })); })()`);
+    contiene(await p.texto('#stock-diario .g-tip'), `Propios: ${s.por_origen.propios} huevos`, `Recibidos: ${s.por_origen.recibidos} huevos`, `Total: ${s.stock} huevos`);
+    await p.sana('salidas con el stock diario');
+    await p.repinta(() => p.pulsa('[data-preset="anio"]'));
+    await p.sana('stock diario de todo el año');
+  });
+  await t('F24-S1 Comprobar la ubicación en Ajustes', async () => {
+    const mapa = '[data-mapa-enlace]', en = (q) => `https://www.google.com/maps/search/?api=1&query=${q}`;
+    const pon = (campo, v) => p.ev(`(() => { const i = document.querySelector('[data-form="ubicacion"]')[${JSON.stringify(campo)}]; i.value = '${v}'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const enlace = () => p.ev(`(() => { const a = document.querySelector('${mapa}'); return a.offsetParent ? a.getAttribute('href') : null; })()`);
+    await p.ir('ajustes');
+    await p.repinta(() => p.pulsa('[data-ventana="gallinero"]'));
+    igual([en('40.4168,-3.7038'), '_blank'], [await enlace(), await p.ev(`document.querySelector('${mapa}').target`)]);
+    await p.ev(`document.querySelector('${mapa}').scrollIntoView({ block: 'center' })`);
+    await p.sana('ajustes del gallinero');
+    await pon('lat', '41,5');
+    igual(en('41.5,-3.7038'), await enlace());
+    for (const v of ['', '95', 'norte']) { await pon('lat', v); igual(null, await enlace(), `latitud «${v}»`); }
+    await p.pulsa('[data-accion="ajustes-cerrar"]');
+  });
   await t('F17-S6 Venta y encargo ya rellenados', async () => {
     await p.ir('ventas');
     await p.pulsa(`[data-accion="ficha-comprador"][data-id="${ID.carmen}"]`);
@@ -684,6 +719,12 @@ async function leo() {
       igual([false, false, true], [await p.hay('.pestanas'), /€|Dinero|del diario|más compró/.test(await p.texto('#vista')), await p.hay('.anio-resumen')]);
     }
     contiene((await p.textos('.menu a:not([hidden]) span:last-child')).join(), 'Informes');
+  });
+  await t('F24-S2 Ver el mapa desde el calendario', async () => {
+    await p.ir('calendario');
+    await p.repinta(() => p.pulsa('[data-accion="cal-modo"][data-modo="mes"]'));   // otra prueba lo deja en Notas
+    igual(['🗺️ Ver el gallinero en el mapa'], await p.textos('#vista [data-mapa-enlace]'));
+    contiene(await p.ev(`document.querySelector('#vista [data-mapa-enlace]').href`), 'query=40.4168,-3.7038');
   });
   await t('F16-S6 La temperatura y la luz, para toda la familia', async () => {
     await p.ir('puestas');

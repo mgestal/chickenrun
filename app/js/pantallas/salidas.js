@@ -5,7 +5,7 @@ import { cargarCompradores, estado } from '../nucleo/estado.js';
 import {
   etiquetasGrupo, fmtDoc, fmtEurosEje, granularidad, htmlGrafico, periodoEfectivo, serieTemporal,
 } from '../nucleo/graficas.js';
-import { cadaDias, docenas, esc, euros, fechaTabla, fmtFechaCorta, fmtNum, hoy, huevosTxt } from '../nucleo/util.js';
+import { cadaDias, docenas, esc, euros, fechaTabla, fmtFecha, fmtFechaCorta, fmtNum, hoy, huevosTxt, sumarDias } from '../nucleo/util.js';
 import { htmlEncargos } from '../comun/encargos.js';
 import { chipEdad, chipRango, edadTxt, FRESCURA } from '../comun/frescura.js';
 import { filaVenta } from '../comun/salidas.js';
@@ -128,6 +128,30 @@ function htmlDestinoHuevos(bal, conComprador) {
 }
 
 /**
+ * «Huevos en casa cada día» (en Rotación del stock): propios y recibidos apilados y una línea con las cifras. El mínimo no
+ * cuenta la primera semana de siempre, cuando se empezaba de cero.
+ */
+function htmlStockDiario(rot) {
+  const dias = rot.dias.map(([fecha, p, r]) => ({ fecha, p, r, n: p + r }));
+  if (dias.length < 2) return '';
+  const ult = dias.at(-1), arranque = sumarDias(rot.primer_dia, 7);
+  const max = dias.reduce((a, d) => (d.n > a.n ? d : a));
+  const conMin = dias.filter((d) => d.fecha >= arranque);
+  const min = conMin.length ? conMin.reduce((a, d) => (d.n < a.n ? d : a)) : null;
+  const variosMeses = dias[0].fecha.slice(0, 7) !== ult.fecha.slice(0, 7);
+  const hayRec = dias.some((d) => d.r > 0);
+  const puntos = dias.map((d) => ({ clave: d.fecha, corto: etiquetasGrupo(d.fecha, 'dia', variosMeses).corto, largo: fmtFecha(d.fecha), valor: d.p, valor2: d.r }));
+  return `
+    <div id="stock-diario">
+      <h3 class="pequeno">Huevos en casa cada día</h3>
+      <p class="pequeno">${ult.fecha === hoy() ? 'Hoy' : `El ${fmtFechaCorta(ult.fecha)}`} <b>${fmtNum(ult.n)}</b> · máximo <b>${fmtNum(max.n)}</b> (${fechaTabla(max.fecha)})${min ? ` · mínimo <b>${fmtNum(min.n)}</b> (${fechaTabla(min.fecha)})` : ''} · media <b>${fmtNum(Math.round(dias.reduce((a, d) => a + d.n, 0) / dias.length))}</b></p>
+      ${htmlGrafico({ titulo: 'Huevos en casa al acabar cada día', tono: 'stock', apilada: true, puntos, fmt: huevosTxt, fmtEje: (v) => fmtNum(v),
+        colEtq: 'Día', colValor: 'Propios', ...(hayRec ? { serie2: 'Recibidos' } : {}) })}
+      <p class="pequeno suave">Los que quedaban al acabar el día. Si el periodo elegido es más corto, salen 30 días.</p>
+    </div>`;
+}
+
+/**
  * Tarjeta «Rotación del stock» (Salidas): días que pasa un huevo en casa hasta que sale (desde la puesta o la
  * recepción), por origen y por tipo de salida, la edad de lo que queda y la evolución de los últimos 12 meses.
  */
@@ -160,6 +184,7 @@ function htmlRotacion(rot) {
       ${sf.propios.huevos || sf.recibidos.huevos ? `<p class="pequeno">En casa ${finTxt}: ${[
         sf.propios.huevos ? `${huevosTxt(sf.propios.huevos)} propios con <b>${dias(sf.propios.edad_media)}</b> de media` : '',
         sf.recibidos.huevos ? `${huevosTxt(sf.recibidos.huevos)} recibidos con <b>${dias(sf.recibidos.edad_media)}</b>` : ''].filter(Boolean).join(' y ')}.</p>` : ''}
+      ${htmlStockDiario(rot)}
       ${puntos.length > 1 ? `<h3 class="pequeno">Últimos meses</h3>${htmlGrafico({ titulo: 'Días en casa al salir, por mes', puntos,
         fmt: dias, fmtEje: (v) => fmtNum(v), pasoMin: 1, colEtq: 'Mes', colValor: hayRec ? 'Propios' : 'Días en casa',
         ...(hayRec ? { serie2: 'Recibidos', extraEnVarias: true } : {}) })}` : ''}

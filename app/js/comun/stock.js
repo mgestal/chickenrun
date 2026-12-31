@@ -114,6 +114,7 @@ export async function abrirStock() {
         <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
           : `${r.stock >= 12 ? `${huevosDebajo(r.stock)}: ` : ''}${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
         ${r.stock >= 0 && r.reservados?.huevos ? `<p class="pequeno">${textoReservados(r.stock, r.reservados)}</p>` : ''}
+        ${estado.admin ? '<p class="pequeno"><button type="button" class="btn btn-peq" data-s="evolucion">📈 Ver evolución</button></p>' : ''}
         ${estado.admin && r.stock >= 0 ? `<p class="pequeno"><button type="button" class="btn btn-peq" data-s="revisar">🔎 Revisar stock</button> ${r.revision ? '<button type="button" class="btn btn-peq" data-s="revisiones">Ver anteriores</button> ' : ''}<span class="suave">${textoRevision(r.revision)}</span></p>` : ''}
       </div>
       <button type="button" class="btn btn-icono" data-s="cerrar" aria-label="Cerrar">✕</button>
@@ -132,6 +133,7 @@ export async function abrirStock() {
   dlg.addEventListener('close', () => dlg.remove());
   dlg.addEventListener('click', (ev) => {
     if (ev.target === dlg || ev.target.closest('[data-s="cerrar"]')) dlg.close();
+    if (ev.target.closest('[data-s="evolucion"]')) { dlg.close(); estado.irA = '#stock-diario'; location.hash = 'ventas'; }
     if (ev.target.closest('[data-s="revisar"]')) { dlg.close(); dialogoRevision(r.por_origen); }
     if (ev.target.closest('[data-s="revisiones"]')) abrirRevisiones().catch((e) => { if (e.status !== 401) aviso(e.message, true); });
     // «Descartar N fuera de fecha preferente»: abre el descarte ya rellenado para confirmar (o cambiar) cuántos.

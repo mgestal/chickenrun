@@ -95,3 +95,10 @@ export function edadTexto(desde) {
   const an = Math.floor(meses / 12), m = meses % 12;
   return [an && `${an} ${an === 1 ? 'año' : 'años'}`, m && `${m} ${m === 1 ? 'mes' : 'meses'}`].filter(Boolean).join(' y ');
 }
+
+/** Google Maps en un punto; '' si falta una coordenada o no es válida. Admite la coma decimal («40,4168»). */
+export function urlMapa(lat, lon) {
+  const num = (x) => { const t = String(x ?? '').trim().replace(',', '.'); return t === '' ? NaN : Number(t); };
+  const a = num(lat), b = num(lon);
+  return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? `https://www.google.com/maps/search/?api=1&query=${a},${b}` : '';
+}

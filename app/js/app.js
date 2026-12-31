@@ -24,7 +24,7 @@ import { abrirParticipantes } from './comun/participantes.js';
 import { abrirRecords } from './comun/records.js';
 import { abrirStock } from './comun/stock.js';
 import { deshacerTarea, marcarTarea } from './comun/tareas.js';
-import { dialogoUsuario, enviarAjustes, trasRestaurar, vistaAjustes } from './pantallas/ajustes.js';
+import { dialogoUsuario, enlaceMapa, enviarAjustes, trasRestaurar, vistaAjustes } from './pantallas/ajustes.js';
 import { vistaAlmacen } from './pantallas/almacen.js';
 import { vistaCalendario } from './pantallas/calendario.js';
 import { vistaDiario } from './pantallas/diario.js';
@@ -196,6 +196,7 @@ async function accion(btn) {
           form.lat.value = pos.coords.latitude.toFixed(4).replace('.', ',');
           form.lon.value = pos.coords.longitude.toFixed(4).replace('.', ',');
           btn.disabled = false;
+          enlaceMapa(form);
           aviso('Ubicación obtenida: pulsa Guardar');
         }, () => { btn.disabled = false; aviso('No se pudo obtener la ubicación', true); }, { enableHighAccuracy: false, timeout: 15000 });
         return;
@@ -304,10 +305,11 @@ function instalarEventos() {
     }
   });
 
-  // Deslizadores con su porcentaje al lado (<output name="…"> del mismo formulario).
+  // Deslizadores con su porcentaje al lado (<output name="…"> del mismo formulario) y enlace al mapa de la ubicación.
   $('#vista').addEventListener('input', (ev) => {
     const o = ev.target.dataset?.rangoPct && ev.target.form?.elements[ev.target.dataset.rangoPct];
     if (o) o.value = `${ev.target.value} %`;
+    if (ev.target.form?.dataset.form === 'ubicacion') enlaceMapa(ev.target.form);
   });
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {

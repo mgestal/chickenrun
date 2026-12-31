@@ -586,6 +586,8 @@ rect[data-accion] { cursor: pointer; }
 .destino-ley { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 .destino-ley i { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
 .rotacion .cifras { margin: .3rem 0 .6rem; }
+.grafico.stock .g-bar2, .g-leyenda.stock .m2 { fill: var(--c-entrada); background: var(--c-entrada); }
+.sg-cab p .btn-peq { margin: .15rem 0; }
 .origen-linea { display: grid; grid-template-columns: 3.6em 1fr 3.6em; align-items: center; gap: .5rem; font-size: .85rem; white-space: nowrap; }
 .origen-linea b:last-child { text-align: right; }
 .origen-ley { display: flex; gap: .8rem; color: var(--tinta-suave); }

@@ -36,6 +36,7 @@ export const estado = {
   anioConInmov: localStorage.getItem('ponedero-anio-con-inmov') === '1',   // Informes → Resúmenes → Dinero: con el inmovilizado
   salidasTipos: { venta: true, regalo: false, autoconsumo: false, descarte: false },   // qué salidas se ven en el listado de Salidas
   tiempo: new Map(),       // fecha → {max, min, media, lluvia, luz, ith, estres, estresDesde, estresHasta, fuente} (estación u Open-Meteo), según se va pidiendo
+  irA: null,               // selector de la parte a la que bajar al pintar la próxima pantalla
   ubicacion: null,         // {lat, lon} del gallinero (viene con el calendario)
   mapaUsuario: '',         // mapa de calor: '' = todos, o id de persona
   personas: null,          // [{id, nombre, emoji}] para el selector del mapa  // gráfica de docenas: añadir las regaladas como segunda barra

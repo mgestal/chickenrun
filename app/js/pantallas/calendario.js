@@ -2,7 +2,7 @@
 import { api } from '../nucleo/api.js';
 import { estado } from '../nucleo/estado.js';
 import {
-  $$, deIso, docenas, esc, finMes, fmtFecha, hoy, huevosTxt, inicioMes, lunesDe, sumarDias,
+  $$, deIso, docenas, esc, finMes, fmtFecha, hoy, huevosTxt, inicioMes, lunesDe, sumarDias, urlMapa,
 } from '../nucleo/util.js';
 import { textoDiario } from '../comun/movimientos.js';
 import { cargarTiempo, fmtLuz, fuenteTiempo, ITH_ALERTA, textoIth, textoLluvia, textoTemp, textoTiempo } from '../comun/tiempo.js';
@@ -170,7 +170,8 @@ export async function vistaCalendario(el) {
           <span class="escala-calor"><span class="barra" style="background:${escalaCalor()}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
         <span class="ley-calor-fila">Franja de abajo: <b>mínima</b>
           <span class="escala-calor"><span class="barra franja" style="background:${escalaCalor(colorFranja)}"></span><span class="marcas"><span>${CALOR_CENTRO - CALOR_RANGO}°</span><span>${CALOR_CENTRO}°</span><span>${CALOR_CENTRO + CALOR_RANGO}°</span></span></span></span>
-        <p>Mantén el dedo (o deja el ratón) sobre un día para ver las temperaturas máxima, media y mínima, las horas de luz y el ITH (índice de temperatura y humedad). La última línea dice de dónde salen: 🐔 el sensor de dentro del gallinero, 📡 la estación meteorológica o, los días sin ellos, 🌐 Open-Meteo. 🥵 = día con estrés por calor (ITH de ${ITH_ALERTA} o más).</p></div>`
+        <p>Mantén el dedo (o deja el ratón) sobre un día para ver las temperaturas máxima, media y mínima, las horas de luz y el ITH (índice de temperatura y humedad). La última línea dice de dónde salen: 🐔 el sensor de dentro del gallinero, 📡 la estación meteorológica o, los días sin ellos, 🌐 Open-Meteo. 🥵 = día con estrés por calor (ITH de ${ITH_ALERTA} o más).</p>
+        <p><a href="${esc(urlMapa(datos.ubicacion.lat, datos.ubicacion.lon))}" target="_blank" rel="noopener noreferrer" data-mapa-enlace>🗺️ Ver el gallinero en el mapa</a></p></div>`
       : estado.admin ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz de cada día, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a>.</p>' : ''}`;
   $$('[data-t]', el).forEach((b) => {
     if (!conNotas.has(b.dataset.t)) return;
