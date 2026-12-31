@@ -50,7 +50,7 @@ export async function abrirEnlaceHuevera(ventaId) {
         <button type="button" class="btn" data-e="entregada">🥚 Ver huevera entregada</button>
         <button type="button" class="btn btn-peligro" data-e="anular">Anular</button>
       </div>
-      <p class="pequeno suave">Llena la huevera en ese orden: el huevo más antiguo, arriba a la izquierda; el segundo, debajo; y así, columna a columna. Los huevos quedan fijos: solo cambian si corriges esta salida.</p>` : `
+      <p class="pequeno suave">Llena la huevera en ese orden: el huevo más antiguo, arriba a la izquierda; el segundo, debajo; y así, columna a columna. Si hay más de una, escribe en cada huevera su número. Los huevos quedan fijos: solo cambian si corriges esta salida.</p>` : `
       <p>Crea un enlace para que quien recibe los huevos vea cuáles son los más antiguos y dónde están en la huevera.</p>
       <p class="pequeno suave">${datos} Puedes anularlo cuando quieras.</p>
       <div class="enlace-botones">

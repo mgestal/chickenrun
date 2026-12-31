@@ -37,6 +37,16 @@ export async function abrirStock() {
   const docTxt = (n) => (n === 1 ? '1 docena' : `${fmtNum(n)} docenas`);
   const sueltosTxt = (n) => (n === 1 ? '1 suelto' : `${n} sueltos`);
 
+  // Número de cada huevera, seguido entre los dos orígenes y contando los cartones de sueltos; con una sola, ninguno.
+  const enCajas = r.lotes.reduce((a, l) => {
+    if (l.origen === 'propios') a.propios += l.huevos; else { a.docenas += Math.floor(l.huevos / 12); a.sueltos += l.huevos % 12; }
+    return a;
+  }, { propios: 0, docenas: 0, sueltos: 0 });
+  const nCajas = Math.ceil(enCajas.propios / 12) + enCajas.docenas + Math.ceil(enCajas.sueltos / 12);
+  let ultima = 0;
+  const numero = () => { ultima++; return nCajas > 1 ? `<b class="num-caja">${ultima}</b>` : ''; };
+  const deNumero = () => (nCajas > 1 ? ` ${ultima}` : '');
+
   /** Cartón de 6 × 2 con hasta 12 sueltos (los más antiguos, primero). */
   const carton = (sueltos, nombre) => {
     // Lleno por filas: el huevo i va en la fila ⌊i/6⌋ y la columna i mod 6.
@@ -51,8 +61,9 @@ export async function abrirStock() {
       .map((i) => `<span class="carton-fecha" style="grid-row:${i / 6 + 1}">${esc(corta(sueltos[i]))}</span>`).join('');
     const u = sueltos.length - 1;
     const ultimo = `<span class="carton-ultimo" style="grid-column:${(u % 6) + 2}">▲<br>${esc(corta(sueltos[u]))}</span>`;
-    return `<div class="carton" role="img" aria-label="Cartón con ${huevosTxt(sueltos.length)} ${nombre} sueltos: ${esc(fechasTxt(sueltos))}">
-          <span class="carton-fondo" aria-hidden="true"></span>${inicioFila}${celdas}${ultimo}</div>`;
+    const num = numero();
+    return `<div class="carton" role="img" aria-label="Cartón${deNumero()} con ${huevosTxt(sueltos.length)} ${nombre} sueltos: ${esc(fechasTxt(sueltos))}">
+          <span class="carton-fondo" aria-hidden="true">${num}</span>${inicioFila}${celdas}${ultimo}</div>`;
   };
 
   /** Bloque de un origen: sus hueveras y su cartón (o cartones) de sueltos. */
@@ -75,12 +86,13 @@ export async function abrirStock() {
       sueltos = fechas.slice(nDoc * 12);
     }
     // Cada huevera toma la frescura de su huevo más antiguo (franja de color bajo la tapa y edad).
-    const hueveras = grupos.map((g, i) => {
+    const hueveras = grupos.map((g) => {
+      const num = numero();
       const gr = gradoFrescura(g[0], r.fecha);
       const e = edadHuevo(g[0], r.fecha);
       return `
-        <li class="huevera ${gr.clase}" title="${esc(desglose(g))}" aria-label="Huevera ${i + 1} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}; ${esc(gr.txt)}">
-          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}<b>${i + 1}</b><span class="fr-franja"></span></span>
+        <li class="huevera ${gr.clase}" title="${esc(desglose(g))}" aria-label="Huevera${deNumero()} de huevos ${nombre}: 12 huevos, ${esc(fechasTxt(g))}; ${esc(gr.txt)}">
+          <span class="huevera-tapa" aria-hidden="true">${'<i></i>'.repeat(12)}${num}<span class="fr-franja"></span></span>
           <span class="sg-fechas" aria-hidden="true">${fechasExtremos(g)}</span>
           <span class="sg-fresc" aria-hidden="true">${esc(edadTxt(e))} · ${esc(gr.txt)}</span>
         </li>`;
@@ -103,8 +115,6 @@ export async function abrirStock() {
   for (const l of r.lotes) { const g = gradoFrescura(l.fecha, r.fecha); porGrado.set(g, (porGrado.get(g) ?? 0) + l.huevos); }
   const frescura = FRESCURA.filter((g) => porGrado.get(g) > 0)
     .map((g) => `<span class="${g.clase}">${fmtNum(porGrado.get(g))} ${g.txt.charAt(0).toLowerCase() + g.txt.slice(1)}</span>`).join('');
-  const nDocTotal = Math.floor(r.por_origen.propios / 12)
-    + r.lotes.filter((l) => l.origen === 'recibidos').reduce((a, l) => a + Math.floor(l.huevos / 12), 0);
   const dlg = document.createElement('dialog');
   dlg.className = 'stock-graf';
   dlg.innerHTML = `
@@ -112,7 +122,7 @@ export async function abrirStock() {
       <div>
         <h2 class="en-docenas">Stock: ${r.stock < 0 ? huevosTxt(r.stock) : htmlDocenas(r.stock)}</h2>
         <p class="pequeno suave">${r.stock < 0 ? 'Revisa puestas y salidas: han salido más huevos de los que han entrado.'
-          : `${r.stock >= 12 ? `${huevosDebajo(r.stock)}: ` : ''}${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nDocTotal === 1 ? '1 huevera' : `${fmtNum(nDocTotal)} hueveras`}`}</p>
+          : `${r.stock >= 12 ? `${huevosDebajo(r.stock)}: ` : ''}${fmtNum(r.por_origen.propios)} propios · ${fmtNum(r.por_origen.recibidos)} recibidos · ${nCajas === 1 ? '1 huevera' : `${fmtNum(nCajas)} hueveras`}`}</p>
         ${r.stock >= 0 && r.reservados?.huevos ? `<p class="pequeno">${textoReservados(r.stock, r.reservados)}</p>` : ''}
         ${estado.admin ? '<p class="pequeno"><button type="button" class="btn btn-peq" data-s="evolucion">📈 Ver evolución</button></p>' : ''}
         ${estado.admin && r.stock >= 0 ? `<p class="pequeno"><button type="button" class="btn btn-peq" data-s="revisar">🔎 Revisar stock</button> ${r.revision ? '<button type="button" class="btn btn-peq" data-s="revisiones">Ver anteriores</button> ' : ''}<span class="suave">${textoRevision(r.revision)}</span></p>` : ''}

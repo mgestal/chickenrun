@@ -195,3 +195,13 @@ Feature: Enlace de la huevera
       When alguien abre un enlace, o Ana ve la huevera entregada
       Then ve los días de cada etiqueta: 0-2, 3-9, 10-21, 22-28 y más de 28
       And puede leer de qué norma salen los límites de 9, 21 y 28 días
+
+  Rule: Si la entrega lleva más de una huevera, cada una debe tener su número en un recuadro
+
+    @F14-S26
+    Scenario: Una venta de 18 huevos
+      Given una venta de 18 huevos y otra de 12, con enlace
+      When alguien abre los dos enlaces
+      Then en el de 18 las hueveras llevan un recuadro con el 1 y con el 2, y la 1 tiene los más antiguos
+      And en el de 12 no hay número
+      And la ventana del enlace recuerda escribir su número en cada huevera al entregarlas

@@ -86,3 +86,14 @@ Feature: Stock por origen y antigüedad
       Then se abre Salidas en «Huevos en casa cada día», con los propios y los recibidos apilados
       And una línea dice los huevos de hoy, el máximo, el mínimo y la media
       And al tocar un día salen sus huevos propios, los recibidos y el total
+
+  Rule: Si hay más de una huevera, la ventana de Stock debe darle a cada una un número distinto
+
+    @F01-S11
+    Scenario: Las hueveras del stock, numeradas
+      Given hay docenas de huevos propios, sueltos y huevos recibidos
+      When Ana abre la ventana de Stock
+      Then cada huevera lleva su número en un recuadro, también las de sueltos
+      And los recibidos siguen la cuenta de los propios: ningún número se repite
+      And el total de hueveras de arriba es el último número
+      And si solo hay una huevera, no lleva número

@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v202 - 2026-12-31
+
+### Añadido
+
+- Enlace de la huevera: con más de una huevera, cada una lleva su número en un recuadro, para escribirlo en ella al entregarla.
+
+### Cambiado
+
+- Ventana de Stock: el número de cada huevera va en un recuadro, no se repite entre propios y recibidos y lo llevan también las de sueltos, que ahora cuentan en el total.
+
 ## v201 - 2026-12-31
 
 ### Añadido

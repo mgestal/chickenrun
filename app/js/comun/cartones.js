@@ -26,7 +26,8 @@ export function htmlCartones(lotes, ref, cuando) {
   const celda = (f) => (f ? `<li class="${gradoFrescura(f, ref).clase}" aria-label="${esc(`${cuando}, ${edadTxt(edadHuevo(f, ref))}: ${gradoFrescura(f, ref).txt}`)}">
         <span class="hv-huevo">${edadHuevo(f, ref)}</span></li>` : '<li class="hv-vacio" aria-hidden="true"></li>');
   return `<p class="pequeno suave">En cada huevo, los días que ${cuando === 'hoy' ? 'tiene hoy' : 'tenía al entregarlo'}.</p>
-      ${cajas.map((c, i) => `${cajas.length > 1 ? `<h3>Huevera ${i + 1} de ${cajas.length}</h3>` : ''}
+      ${cajas.length > 1 ? '<p class="pequeno">La huevera 1 tiene los huevos más antiguos.</p>' : ''}
+      ${cajas.map((c, i) => `${cajas.length > 1 ? `<h3 class="hv-num"><span class="num-caja" aria-hidden="true">${i + 1}</span> Huevera ${i + 1} de ${cajas.length}</h3>` : ''}
       <ol class="hv-caja">${Array.from({ length: HUEVERA }, (_, k) => celda(c[k])).join('')}</ol>`).join('')}
       <table class="hv-leyenda"><thead><tr><th>Etiqueta</th><th>Días</th><th>Huevos</th></tr></thead>
         <tbody>${cuenta.map(([g, n]) => `<tr><td><span class="chip-fr ${g.clase}">${esc(g.txt)}</span></td><td>${rango(g)}</td><td>${n ? `<b>${n}</b>` : '<span class="suave" aria-label="ninguno">–</span>'}</td></tr>`).join('')}</tbody></table>

@@ -573,6 +573,7 @@ async function ana() {
     igual(true, url.startsWith(`${BASE}huevera.html?c=`));
     igual(true, await p.ev(`import('./js/comun/etiqueta.js').then((m) => { const d = document.createElement('div'); d.innerHTML = m.svgQr(${JSON.stringify(url)}); return d.innerHTML === document.querySelector('.enlace-qr').innerHTML; })`));
     igual(true, await p.hay(`${enlace} [data-e="qr"]`));
+    contiene(await p.texto(enlace), 'escribe en cada huevera su número');   // F14-S26
     await p.sana('enlace');
   });
   await t('F14-S25 Imprimir la etiqueta de una venta', async () => {
@@ -620,6 +621,27 @@ async function ana() {
     await p.sana('salidas con el stock diario');
     await p.repinta(() => p.pulsa('[data-preset="anio"]'));
     await p.sana('stock diario de todo el año');
+  });
+  await t('F01-S11 Las hueveras del stock, numeradas', async () => {
+    await p.ir('inicio');
+    await p.pulsa('[data-accion="ver-stock"]');
+    await p.espera(`document.querySelector('.stock-graf[open] .huevera')`, 'la ventana de Stock');
+    const nums = await p.textos('.stock-graf .num-caja');
+    igual(await p.n('.stock-graf .huevera, .stock-graf .carton'), nums.length);
+    igual(nums.map((_, i) => String(i + 1)), nums);
+    igual([true, true, true], [await p.hay('.propios .huevera .num-caja'), await p.hay('.propios .carton .num-caja'), await p.hay('.recibidos .num-caja')]);
+    contiene(await p.texto('.stock-graf .sg-cab'), `${nums.length} hueveras`);
+    await p.ev(`document.querySelector('.stock-graf .recibidos').scrollIntoView({ block: 'end' })`);
+    await p.sana('hueveras numeradas');
+    await p.cierra();
+    // Una sola, con una respuesta fija.
+    await p.ev(`(async () => { const de = window.fetch;
+      window.fetch = async (...a) => { const x = await de(...a); if (!String(a[0]).includes('tipo=stock')) return x;
+        const j = { ...await x.json(), stock: 10, por_origen: { propios: 10, recibidos: 0 }, lotes: [{ fecha: '${D(-1)}', huevos: 10, origen: 'propios' }] };
+        return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+      try { await (await import('./js/comun/stock.js')).abrirStock(); } finally { window.fetch = de; } })()`);
+    igual([1, 0], [await p.n('.stock-graf[open] .carton'), await p.n('.stock-graf[open] .num-caja')]);
+    contiene(await p.texto('.stock-graf[open] .sg-cab'), '1 huevera');
   });
   await t('F24-S1 Comprobar la ubicación en Ajustes', async () => {
     const mapa = '[data-mapa-enlace]', en = (q) => `https://www.google.com/maps/search/?api=1&query=${q}`;
@@ -680,6 +702,15 @@ async function publica(codigo, lotes) {
     igual(edades, orden);
     igual(true, edades[0] > edades.at(-1));
     await p.sana('enlace público');
+  });
+  await t('F14-S26 Una venta de 18 huevos', async () => {
+    igual(0, await p.n('.num-caja'));   // la de 12, ya abierta
+    await abre('hoy');
+    igual([['1', '2'], ['1 Huevera 1 de 2', '2 Huevera 2 de 2']], [await p.textos('.num-caja'), await p.textos('.hv-num')]);
+    const dias = await p.ev(`[...document.querySelectorAll('.hv-caja')].map((c) => [...c.querySelectorAll('.hv-huevo')].map((h) => Number(h.innerText)))`);
+    igual([12, 6, true], [dias[0].length, dias[1].length, Math.min(...dias[0]) >= Math.max(...dias[1])]);
+    await p.sana('enlace con dos hueveras');
+    await abre('hace3');
   });
   await t('F14-S11 Frescura de cada huevo', async () => {
     const grado = (d) => (d <= 2 ? 'Extrafrescos (recién puestos)' : d <= 9 ? 'Extrafrescos' : d <= 21 ? 'Frescos estándar' : d <= 28 ? 'Consumir pronto' : 'Fuera de fecha preferente');
