@@ -202,6 +202,86 @@ function puesta_por_dia_semana(): ?array
     }, $por)];
 }
 
+const CONTROL_BASE = 28;      // días anteriores con los que se calcula lo normal
+const CONTROL_MINIMO = 14;    // con menos, no hay banda
+const CONTROL_ANCHO = 2.5;    // desviaciones típicas a cada lado: por casualidad se sale un 2 % de los días (simulado)
+
+/**
+ * Gráfico de control: la media de 3 días (huevos ÷ gallina-días) frente a los CONTROL_BASE días anteriores a esos 3. Solo días terminados,
+ * entre la primera y la última recogida, y al menos 30 días aunque el periodo sea más corto. Lo recogido tras un día
+ * sin recogida se reparte entre los dos: así no hay falsas alarmas (huevos sí es lo apuntado). null si no hay días.
+ * → {desde, hasta, hitos, dias: [{fecha, huevos, gallinas, media3, centro, bajo, alto, fuera: 'bajo' | 'alto' | null}]}, por gallina;
+ *   media3 y la banda son null si faltan días.
+ */
+function control_puesta(string $desde, string $hasta): ?array
+{
+    [$primera, $ultima] = db()->query('SELECT MIN(fecha), MAX(fecha) FROM puestas')->fetch(PDO::FETCH_NUM);
+    if (!$primera) return null;
+    $mas = fn(string $f, int $n) => date('Y-m-d', strtotime("$f $n days"));
+    $hasta = min($hasta, $ultima, $mas(date('Y-m-d'), -1));
+    $desde = max($primera, min($desde, $mas($hasta, -29)));
+    if ($desde > $hasta) return null;
+    $serie = [];
+    foreach (puesta_y_censo(max($primera, $mas($desde, -CONTROL_BASE - 2)), $hasta) as $f => [$h, $g]) $serie[] = [$f, $h, $g, $h];
+    for ($i = 0, $hueco = 0; $i < count($serie); $i++) {          // lo recogido tras uno o más días sin recogida, a partes iguales entre todos
+        if (!$serie[$i][1]) { $hueco++; continue; }
+        for ($j = $i - $hueco, $parte = $serie[$i][1] / ($hueco + 1); $hueco && $j <= $i; $j++) $serie[$j][1] = $parte;
+        $hueco = 0;
+    }
+    $tasa = fn(array $dias) => array_sum(array_column($dias, 1)) / array_sum(array_column($dias, 2));
+    $out = [];
+    foreach ($serie as $i => [$f, , $gallinas, $huevos]) {
+        if ($f < $desde || !$gallinas) continue;
+        $d = ['fecha' => $f, 'huevos' => $huevos, 'gallinas' => $gallinas, 'media3' => null, 'centro' => null, 'bajo' => null, 'alto' => null, 'fuera' => null];
+        $tres = array_filter(array_slice($serie, max(0, $i - 2), min(3, $i + 1)), fn($x) => $x[2] > 0);
+        if (count($tres) === 3) {
+            $d['media3'] = $tasa($tres);
+            $ini = max(0, $i - 2 - CONTROL_BASE);
+            $base = array_filter(array_slice($serie, $ini, $i - 2 - $ini), fn($x) => $x[2] > 0);
+            $n = count($base);
+            if ($n >= CONTROL_MINIMO) {
+                $centro = $tasa($base);
+                $sd = sqrt(array_sum(array_map(fn($x) => ($x[1] / $x[2] - $centro) ** 2, $base)) / ($n - 1));
+                $sd = max($sd, 0.5 / $gallinas);   // con puestas casi iguales, un huevo de más no es una alarma
+                $margen = CONTROL_ANCHO * $sd * sqrt(1 / 3 + 1 / $n);   // de la media de 3 días y de la propia base
+                $d = ['centro' => $centro, 'bajo' => max(0, $centro - $margen), 'alto' => $centro + $margen,
+                      'fuera' => $d['media3'] < $centro - $margen - 1e-9 ? 'bajo' : ($d['media3'] > $centro + $margen + 1e-9 ? 'alto' : null)] + $d;
+            }
+        }
+        $out[] = $d;
+    }
+    return $out ? ['desde' => $desde, 'hasta' => $hasta, 'hitos' => hitos_puesta($desde, $hasta), 'dias' => $out] : null;
+}
+
+/**
+ * Días para el reparto de la puesta (histograma): los 365 que acaban ayer o en la última recogida. Se quitan los días sin recogida y el
+ * siguiente, que suele llevar los huevos de los dos. No depende del filtro. null si no queda ninguno.
+ * → {desde, hasta, quitados, gallinas (las de más días), dias: [[huevos, gallinas]]}. Los cálculos, en js/nucleo/estadistica.js.
+ */
+function reparto_puesta(): ?array
+{
+    $ayer = date('Y-m-d', strtotime('-1 day'));
+    [$primera, $ultima] = db()->query('SELECT MIN(fecha), MAX(fecha) FROM puestas')->fetch(PDO::FETCH_NUM);
+    if (!$primera || $primera > $ayer) return null;
+    $hasta = min($ultima, $ayer);
+    $desde = max($primera, date('Y-m-d', strtotime("$hasta -364 days")));
+    $dias = $censo = [];
+    $quitados = 0;
+    $antes = 1;
+    foreach (puesta_y_censo($desde, $hasta) as [$huevos, $gallinas]) {
+        if ($gallinas && $huevos && $antes) {
+            $dias[] = [$huevos, $gallinas];
+            $censo[$gallinas] = ($censo[$gallinas] ?? 0) + 1;
+        } elseif ($gallinas) {
+            $quitados++;
+        }
+        $antes = $huevos;
+    }
+    if (!$dias) return null;
+    arsort($censo);
+    return ['desde' => $desde, 'hasta' => $hasta, 'quitados' => $quitados, 'gallinas' => array_key_first($censo), 'dias' => $dias];
+}
+
 /**
  * Récords de puesta de siempre, hasta hoy, con todas las recogidas (también las que no tienen autor); null si no hay ninguna.
  * dia, semana (de lunes a domingo), mes y anio: {desde, hasta, huevos, dias (con huevos), repetido (veces más), actual (huevos del

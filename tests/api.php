@@ -1038,6 +1038,43 @@ test('F08-S6 Un día fuera de lo normal', function () {
     igual([4, 5, [20]], [$d['bajo'], $d['alto'], $d['atipicos']]);
 });
 
+/** 10 gallinas y una recogida por día: el último valor es de ayer. */
+function dias_puesta(array $huevos): void
+{
+    global $P;
+    alta($P, 'gallinas', ['fecha' => D(-90), 'cantidad' => 10, 'motivo' => 'inicial', 'usuario_id' => 1]);
+    foreach ($huevos as $i => $h) if ($h) puestas($P, D($i - count($huevos)), $h);
+}
+$alterna = fn(int $n) => array_map(fn($i) => $i % 2 ? 8 : 6, range(0, $n - 1));
+test('F08-S7 La puesta baja de lo normal', function () use ($alterna) {
+    dias_puesta([...$alterna(28), 4, 4, 4]);
+    $c = graficas(D(-2))['control'];
+    $d = end($c['dias']);
+    igual([D(-1), 0.4, 0.7, 0.55, 0.85, 'bajo'], [$d['fecha'], round($d['media3'], 2), round($d['centro'], 2), round($d['bajo'], 2), round($d['alto'], 2), $d['fuera']]);
+    igual(30, count($c['dias']));
+});
+test('F08-S8 Aún no se sabe qué es lo normal', function () use ($alterna) {
+    global $P;
+    igual([null, null], [graficas(D(-6))['control'], graficas(D(-6))['reparto']]);
+    dias_puesta($alterna(16));
+    igual([], array_values(array_filter(array_column(graficas(D(-6))['control']['dias'], 'centro'), fn($x) => $x !== null)));
+    puestas($P, D(-17), 7);
+    $dias = graficas(D(-6))['control']['dias'];
+    igual([17, true, true], [count($dias), end($dias)['centro'] !== null, $dias[15]['centro'] === null]);
+});
+test('F08-S9 Un día se olvida la recogida', function () use ($alterna) {
+    dias_puesta([...$alterna(30), 0, 14, 6, 8]);
+    $dias = array_slice(graficas(D(-6))['control']['dias'], -4);
+    igual([[null, null, null, null], [0, 14, 6, 8]], [array_column($dias, 'fuera'), array_column($dias, 'huevos')]);
+});
+test('F08-S10 Los días sin recogida no deforman el reparto', function () {
+    global $P;
+    dias_puesta([6, 6, 0, 12, 6]);
+    puestas($P, HOY, 20);
+    $r = graficas(D(-1))['reparto'];
+    igual([[[6, 10], [6, 10], [6, 10]], 2, 10, D(-5), D(-1)], [$r['dias'], $r['quitados'], $r['gallinas'], $r['desde'], $r['hasta']]);
+});
+
 // ---------------------------------------------------------------- F09 Récords de puesta
 
 function records(): array { return bien(200, 'GET', 'informes.php?tipo=records', null, 'Leo')['records']; }

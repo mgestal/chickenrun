@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 (async () => {
-  const { rectaRegresion, formulaRecta, correlacionIntervalo } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
+  const { rectaRegresion, formulaRecta, correlacionIntervalo, repartoPuesta } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
   const { matrizQr } = await import(pathToFileURL(path.join(process.argv[2], 'qr.js')));
   const { htmlDocenas, huevosDebajo } = await import(pathToFileURL(path.join(process.argv[2], 'util.js')));
   let mal = 0;
@@ -32,6 +32,27 @@ const { pathToFileURL } = require('url');
     igual('Y = 0,714 − 0,0096 · x', formulaRecta(rectaRegresion([0, 10, 20, 30], [0.7, 0.6, 0.6, 0.38])));
     igual('Y = −0,5 + 0,1 · x', formulaRecta({ corte: -0.5, pendiente: 0.1 }));
   });
+  const dias = (o) => Object.entries(o).flatMap(([h, n]) => Array(n).fill([Number(h), 10]));
+  test('F08-S11 Un reparto compatible con la normal', () => {
+    const r = repartoPuesta(dias({ 3: 4, 4: 8, 5: 16, 6: 8, 7: 4 }), 10);
+    cerca(5, r.media, 'media');
+    cerca(Math.sqrt(48 / 39), r.desv, 'desviación típica');   // 1,11
+    cerca(Math.exp(-40 / 12 * 0.25 / 4), r.ajuste.p, 'p');    // curtosis 2,5: JB = 40/6 · 0,5²/4; p = 0,81
+    cerca(0.8, r.ajuste.dentro, 'a ±1 desviación');
+    if (!r.ajuste.normal || Math.abs(r.ajuste.parecido - 0.899909) > 1e-5) throw new Error(`parecido ${r.ajuste.parecido}`);   // calculado aparte con erf
+    if (r.barras.map((b) => b.n.toFixed(6) * 1).join() !== '0,0,0,4,8,16,8,4') throw new Error(r.barras.map((b) => b.n).join());
+    const mezcla = repartoPuesta([[5, 5], [5, 10]], 10).barras;   // 1 huevo de 5 gallinas ocupa dos barras: 9 a 11
+    cerca(0.75, mezcla[10].n, 'barra del 10');
+    cerca(0.25, mezcla[9].n, 'barra del 9');
+    cerca(1, mezcla[5].n, 'barra del 5');
+    if (repartoPuesta(dias({ 3: 14, 4: 15 }), 10).ajuste !== null || repartoPuesta(dias({ 5: 40 }), 10).ajuste !== null) throw new Error('tenía que salir null');
+    const muchas = repartoPuesta([[40, 50], [20, 50], [0, 50]], 50).barras;   // 3 huevos por barra
+    if (muchas.length !== 14 || muchas.reduce((a, b) => a + b.n, 0).toFixed(6) !== '3.000000') throw new Error(`${muchas.length} barras`);
+  });
+  test('F08-S12 Un reparto que no es normal', () => {
+    const a = repartoPuesta(dias({ 8: 35, 0: 5 }), 10).ajuste;
+    if (a.normal || !(a.asimetria < 0)) throw new Error(JSON.stringify(a));
+  });
   test('F21-S1 Cómo se escribe un total', () => {
     const lee = (h) => [htmlDocenas(h).replace(/<[^>]+>/g, ''), huevosDebajo(h)].join('|');
     for (const [h, sale] of [[99, '8 doc. + 3 🥚|99 huevos'], [78, '6½ doc.|78 huevos'], [24, '2 doc.|24 huevos'], [9, '9 huevos|'], [6, '6 huevos|'], [1, '1 huevo|'], [0, '0 huevos|'], [12, '1 doc.|12 huevos'], [13, '1 doc. + 1 🥚|13 huevos']])
@@ -45,6 +66,6 @@ const { pathToFileURL } = require('url');
       if (h !== huella) throw new Error(`${n} letras: el código no es el de referencia`);
     }
   });
-  console.log(`cálculos: 5 tests, ${mal} fallos\n`);
+  console.log(`cálculos: 7 tests, ${mal} fallos\n`);
   process.exit(mal ? 1 : 0);
 })();

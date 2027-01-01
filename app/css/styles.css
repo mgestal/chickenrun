@@ -397,7 +397,7 @@ dialog h2 { margin: 0; }
 .g-hover { fill: rgba(224, 122, 31, .10); }
 .g-linea.tenue { stroke-width: 1.5; opacity: .45; }
 .g-media { fill: none; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-/* Hitos del diario: línea vertical con su emoji (HITOS en puestas.js) */
+/* Hitos del diario: línea vertical con su emoji (HITOS en hitos.js) */
 .g-hito { stroke: var(--hito); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .g-hito-emoji { font-size: 12px; }
 .g-hito.pienso, .hitos-ley .pienso { --hito: #8A6A00; }
@@ -1193,6 +1193,31 @@ circle.b-atipico { fill: none; stroke: var(--primario-osc); stroke-width: 1.5; }
 .g-leyenda i.b-mediana { background: var(--tinta); height: 3px; vertical-align: 3px; }
 .g-leyenda i.b-media, .g-leyenda i.b-atipico { width: .6rem; height: .6rem; border-radius: 50%; border: 2px solid var(--tinta); }
 .g-leyenda i.b-atipico { border: 1.5px solid var(--primario-osc); }
+
+/* Gráfico de control (control.js) */
+path.c-banda { fill: #CFE6D2; opacity: .75; }
+path.c-centro { fill: none; stroke: var(--c-venta); stroke-width: 1.5; stroke-dasharray: 5 4; }
+circle.c-dia { fill: var(--primario); fill-opacity: .55; }
+circle.c-fuera { fill: #C62828; stroke: #fff; stroke-width: 1.5; }
+.control-estado { margin: 0 0 .6rem; padding: .5rem .7rem; border-radius: 10px; background: var(--fondo); border: 1px solid var(--borde); }
+.control-estado.bajo { border-color: #C62828; }
+.control-ley, .reparto-ley { flex-wrap: wrap; gap: .2rem .9rem; margin: .3rem 0 .5rem; }
+.g-leyenda i.c-banda { background: #CFE6D2; }
+.g-leyenda i.c-centro { width: 1.2rem; height: 0; border-radius: 0; border-top: 2px dashed var(--c-venta); vertical-align: 3px; }
+.g-leyenda i.c-media, .g-leyenda i.r-curva { width: 1.2rem; height: 0; border-radius: 0; border-top: 2px solid var(--tinta); vertical-align: 3px; }
+.g-leyenda i.c-dia, .g-leyenda i.c-fuera { width: .55rem; height: .55rem; border-radius: 50%; background: var(--primario); opacity: .7; }
+.g-leyenda i.c-fuera { background: #C62828; opacity: 1; }
+
+/* Reparto de la puesta (reparto.js) */
+path.r-curva { fill: none; stroke: var(--tinta); stroke-width: 2; }
+line.r-media { stroke: var(--primario-osc); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.g-leyenda i.r-media { width: 0; height: .9em; border-radius: 0; border-left: 2px dashed var(--primario-osc); vertical-align: -2px; }
+.reparto-veredicto { margin: 0 0 .5rem; }
+.reparto-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; margin: 0 0 .6rem; }
+.reparto-datos > div { background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: .4rem .6rem; }
+.reparto-datos dt { font-size: .78rem; color: var(--tinta-suave); }
+.reparto-datos dd { margin: 0; font-weight: 700; }
+.reparto-datos small { font-weight: 400; color: var(--tinta-suave); }
 
 /* Gráfica de puntos de un factor del tiempo y la puesta (dispersion.js) */
 dialog.dispersion { width: min(640px, 94vw); }

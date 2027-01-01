@@ -7,15 +7,14 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v203 al hosting, con `sw.js` al final (propietario). La v195 ya está subida: confirmar que deja de salir «La app no puede arrancar».
+- Subir la v204 a InfinityFree (propietario).
+- En un móvil real: confirmar que ya no sale «La app no puede arrancar» y probar las gráficas de Puestas (también las dos de la v204), los récords, el podio y Tirachinas.
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
-- Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
-- v203: aviso en Inicio de los huevos que envejecen, desde los 18 días (F01-S12 a S14). Probada con tests en Chromium.
-- v202: hueveras numeradas en un recuadro, en el stock y en el enlace (F01-S11, F14-S26). Probada con tests en Chromium.
-- v201: gráfica del stock de cada día en Salidas y acceso desde la ventana de Stock (F01-S8 a S10). Probada con tests en Chromium.
+- v204: gráfico de control y reparto con la curva normal, en Puestas (F08-S7 a S13). Probada con tests en Chromium y con una copia de los datos.
+- v203 subida al hosting (1 ene 2027): los 59 ficheros de la interfaz son iguales a los del repositorio.
 
 BLOCK
 -----

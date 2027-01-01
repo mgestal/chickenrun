@@ -386,6 +386,19 @@ async function ana() {
     contiene(x, 'Compra del', '1 año y 1 mes', '57 semanas', '8 semanas');
     igual(2, await p.n('.edad-gallinas tbody tr'));
   });
+  await t('F08-S13 Las dos gráficas en el móvil', async () => {
+    await p.ir('puestas');
+    igual([1, 1, 30], [await p.n('.control-puesta path.c-banda'), await p.n('.control-puesta path.c-centro'), await p.n('.control-puesta circle.c-dia')]);
+    contiene(await p.texto('.control-estado'), 'lo normal, de');
+    igual(1, await p.n('.reparto-puesta path.r-curva'));
+    if (await p.n('.reparto-puesta path.g-bar') < 3) throw new Error('faltan barras');
+    contiene(await p.texto('.reparto-puesta'), 'N(', 'Parecido con la curva', 'Jarque-Bera');
+    for (const g of ['.control-puesta', '.reparto-puesta']) {
+      await p.ev(`(() => { const s = document.querySelector('${g} svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + r.width * .8, clientY: r.top + 60, bubbles: true })); })()`);
+      contiene(await p.texto(`${g} .g-tip`), 'gallinas');
+    }
+    await p.sana('control y reparto');
+  });
   await t('F19-S6 Del formulario a las tarjetas', async () => {
     await p.ir('puestas');
     await p.pulsa('[data-accion="nuevo-gallo"]');

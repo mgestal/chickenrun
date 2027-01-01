@@ -83,12 +83,12 @@ export function rutaBarra(x, yTop, w, yBase) {
 }
 
 /** Ruta de una línea que se corta donde no hay dato (y: null). */
-const rutaConHuecos = (pts) => pts.map(([x, y], i) => (y === null ? '' : `${i && pts[i - 1][1] !== null ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`)).join('');
+export const rutaConHuecos = (pts) => pts.map(([x, y], i) => (y === null ? '' : `${i && pts[i - 1][1] !== null ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`)).join('');
 
 const FILAS_HITOS = 3;   // filas de emojis sobre la gráfica; los que no caben se quedan sin emoji, pero con su línea
 
 /** Una línea por hito (los repetidos del mismo tipo y sitio, una vez), con la fila de su emoji para que no se pisen (null: no cabe). */
-function colocarHitos(hitos, slot) {
+export function colocarHitos(hitos, slot) {
   const ultimo = [];   // x del último emoji de cada fila
   const vistos = new Set();
   return hitos.filter((h) => { const k = `${h.pos}|${h.clase}`; return !vistos.has(k) && vistos.add(k); })

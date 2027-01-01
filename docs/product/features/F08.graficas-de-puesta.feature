@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js.
+# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js y reparto.js, con los cálculos de js/nucleo/estadistica.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F08
@@ -56,3 +56,56 @@ Feature: Gráficas de puesta con los hitos del gallinero
       When una persona abre Puestas
       Then los 20 huevos salen como un punto suelto
       And el bigote llega solo hasta 5
+
+  Rule: El gráfico de control debe comparar la media de 3 días con las 4 semanas anteriores, solo con días terminados
+
+    @F08-S7
+    Scenario: La puesta baja de lo normal
+      Given 10 gallinas que pusieron 6 y 8 huevos, un día sí y otro no, durante 28 días
+      When ponen 4 huevos cada uno de los 3 días siguientes
+      Then lo normal es de 5,5 a 8,5 huevos por cada 10 gallinas
+      And el tercer día sale marcado por debajo de lo normal
+
+    @F08-S8
+    Scenario: Aún no se sabe qué es lo normal
+      Given solo hay 16 días con puestas terminados
+      When una persona abre Puestas
+      Then ningún día tiene banda ni sale marcado
+      And con un día más, el último ya tiene banda
+
+    @F08-S9
+    Scenario: Un día se olvida la recogida
+      Given 10 gallinas que pusieron 6 y 8 huevos, un día sí y otro no, durante 30 días
+      When un día no se recoge, al siguiente se recogen los 14 huevos de los dos y después ponen 6 y 8
+      Then ninguno de esos cuatro días sale marcado
+
+  Rule: El reparto debe contar huevos por cada 10 gallinas, del último año, y decir si se parece a una distribución normal
+
+    @F08-S10
+    Scenario: Los días sin recogida no deforman el reparto
+      Given 5 días seguidos con 6, 6, 0, 12 y 6 huevos recogidos, y hoy 20
+      When una persona abre Puestas
+      Then el reparto cuenta 3 días
+      And dice que ha dejado fuera 2
+
+    @F08-S11
+    Scenario: Un reparto compatible con la normal
+      Given 40 días de 10 gallinas: 4 con 3 huevos, 8 con 4, 16 con 5, 8 con 6 y 4 con 7
+      When se compara con la normal
+      Then la media es 5, la desviación típica 1,11 y el valor p 0,81
+      And el reparto es compatible con una normal
+      And un día con otro número de gallinas se reparte entre las barras que abarca
+
+    @F08-S12
+    Scenario: Un reparto que no es normal
+      Given 40 días de 10 gallinas: 35 con 8 huevos y 5 con ninguno
+      When se compara con la normal
+      Then el reparto no es compatible con una normal
+      And se alarga hacia los días con pocos huevos
+
+    @F08-S13
+    Scenario: Las dos gráficas en el móvil
+      Given 60 días con puestas
+      When una persona abre Puestas con las fechas del mes
+      Then el gráfico de control enseña al menos 30 días, con su banda
+      And el reparto enseña las barras, la curva normal, N(media; desviación típica) y el parecido

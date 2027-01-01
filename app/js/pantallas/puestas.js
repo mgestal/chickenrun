@@ -7,26 +7,13 @@ import {
   $, claseDocenas, deIso, diasEntre, docenas, esc, fmtFechaCorta, fmtNum, hoy, htmlDocenas, huevosDebajo, huevosTxt, lunesDe, sumarDias,
 } from '../nucleo/util.js';
 import { htmlClima, rellenarClima } from '../comun/clima.js';
+import { htmlControl } from '../comun/control.js';
 import { htmlDiaSemana } from '../comun/diasemana.js';
 import { htmlGallinas } from '../comun/gallinas.js';
+import { hitosEnPuntos, leyendaHitos } from '../comun/hitos.js';
 import { filaEntrada } from '../comun/recibidos.js';
 import { filaRecogida, recogidasPorDia } from '../comun/recogidas.js';
-
-// Hitos del diario que se marcan en las gráficas con una línea vertical (hitos_puesta() de diario_lib.php).
-const HITOS = {
-  pienso: { emoji: '🌾', nombre: 'saco de pienso abierto' },
-  limpieza: { emoji: '🧹', nombre: 'limpieza' },
-  gallinas: { emoji: '🐔', nombre: 'altas y bajas de gallinas' },
-};
-
-/** Coloca los hitos sobre los puntos de una gráfica por días (dias = 1) o por semanas (dias = 7), en su día exacto. */
-function hitosEnPuntos(hitos, puntos, dias) {
-  return hitos.flatMap((h) => {
-    const n = diasEntre(puntos[0].clave, h.fecha), i = Math.floor(n / dias);
-    if (i < 0 || i >= puntos.length) return [];
-    return [{ i, pos: (n + 0.5) / dias, clase: h.tipo, emoji: HITOS[h.tipo].emoji, texto: dias > 1 ? `${fmtFechaCorta(h.fecha)}: ${h.texto}` : h.texto }];
-  });
-}
+import { htmlReparto } from '../comun/reparto.js';
 
 export async function pintarMapa(sec) {
   if (!sec) return;
@@ -101,7 +88,6 @@ export async function vistaPuestas(el) {
         <button type="button" class="tarjeta cifra cifra-boton" data-accion="ver-records"><span class="etq">Mejor día <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${fmtNum(mejor.huevos)}</span><span class="det">${fmtFechaCorta(mejor.fecha)}<br>Ver récords</span></button>
       </div>`;
     const hitos = gallinas.hitos.filter((x) => x.fecha >= desde && x.fecha <= hasta);
-    const tipos = Object.entries(HITOS).filter(([k]) => hitos.some((x) => x.tipo === k));
     // Huevos por gallina, un punto por día; sin dato (null) si no hay censo o aún no se ha recogido.
     const tasas = new Map(gallinas.dias.map((d) => [d.fecha, d]));
     const dec = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 2 });
@@ -113,7 +99,7 @@ export async function vistaPuestas(el) {
     const conMedia = porGallina.some((p) => p.media !== null);
     const comun = { fmt: (v) => huevosTxt(v), fmtEje: (v) => fmtNum(v), pasoMin: 1, colValor: 'Huevos' };
     cuerpo = `
-      ${tipos.length ? `<p class="g-sub hitos-ley">Líneas verticales: ${tipos.map(([k, t]) => `<span><i class="${k}"></i>${t.emoji} ${t.nombre}</span>`).join(' ')}</p>` : ''}
+      ${leyendaHitos(hitos)}
       ${tasas.size ? `<div class="grafico-bloque">
         <h2>Huevos por gallina y día</h2>
         <p class="g-sub">Huevos del día entre las gallinas que había: se puede comparar aunque cambie el número de gallinas.${conMedia ? ' La línea oscura es la media de los últimos 7 días.' : ''}</p>
@@ -135,6 +121,8 @@ export async function vistaPuestas(el) {
     ${cifras}
     ${htmlGallinas(gallinas)}
     <section class="tarjeta">${cuerpo}</section>
+    ${htmlControl(gallinas.control)}
+    ${htmlReparto(gallinas.reparto)}
     ${htmlDiaSemana(gallinas.semana)}
     ${htmlClima()}
     <section class="tarjeta bloque" id="mapa-calor">

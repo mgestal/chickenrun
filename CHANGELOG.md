@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v204 - 2027-01-01
+
+### Añadido
+
+- Puestas, «¿Es normal la puesta?»: gráfico de control con la media de 3 días frente a lo normal de las 4 semanas anteriores. Marca en rojo los días que se salen, con los sacos, las limpiezas y las altas y bajas encima.
+- Puestas, «Reparto de la puesta»: histograma del último año en huevos por cada 10 gallinas, con la curva normal de la misma media y desviación típica, el parecido y el test de Jarque-Bera.
+
 ## v203 - 2027-01-01
 
 ### Añadido
