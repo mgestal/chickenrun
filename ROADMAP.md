@@ -30,5 +30,6 @@ Nada todavía.
 > Son ideas, no planes. Añade la tuya en una línea.
 
 - Saber con un año de datos si la luz, la temperatura o la edad de las gallinas explican la puesta, y si Gallinator puede usarlo.
+- Cascada de «en qué se va el dinero», en el Balance de Informes: de lo cobrado a lo que queda, restando cada categoría de gasto. Merece la pena si hay tres o más gastos con peso.
 - Comparar cada día de los violines con lo normal de sus semanas vecinas, para separar la temperatura de la época del año. Hacen falta más meses de datos.
 - Guardar también la radiación solar y la lluvia de la estación, para compararlas con la puesta.
