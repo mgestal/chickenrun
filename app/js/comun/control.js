@@ -11,11 +11,11 @@ const normalTxt = (d) => `con ${fmtNum(d.gallinas)} ${d.gallinas === 1 ? 'gallin
 /** Cómo está la puesta el último día con banda, en una frase. */
 function estadoActual(dias) {
   const d = dias.at(-1);
-  if (d.centro === null) return '<p class="control-estado">⏳ Aún no hay días suficientes para saber qué es lo normal: hacen falta unos 17 días seguidos con puestas.</p>';
+  if (d.centro === null) return '<p class="control-estado">⏳ Aún no tenéis días suficientes para saber qué es lo normal: hacen falta unos 17 días seguidos con puestas.</p>';
   let n = 0;
   while (d.fuera && dias.at(-1 - n)?.fuera === d.fuera) n++;
   const desde = n > 1 ? `, desde hace ${n} días` : '';
-  const [clase, texto] = d.fuera === 'bajo' ? ['bajo', `⚠️ Por debajo de lo normal${desde}`] : d.fuera === 'alto' ? ['alto', `📈 Por encima de lo normal${desde}`] : ['', '✅ Dentro de lo normal'];
+  const [clase, texto] = d.fuera === 'bajo' ? ['bajo', `⚠️ Vuestras gallinas ponen menos de lo normal${desde}`] : d.fuera === 'alto' ? ['alto', `📈 Vuestras gallinas ponen más de lo normal${desde}`] : ['', '✅ Vuestras gallinas ponen lo normal'];
   return `<p class="control-estado ${clase}"><b>${texto}.</b> Media de los últimos 3 días: ${enHuevos(d.media3, d)} huevos al día. Lo normal ${normalTxt(d)}.</p>`;
 }
 

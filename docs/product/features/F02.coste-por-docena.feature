@@ -170,7 +170,14 @@ Feature: Coste de los huevos propios por docena
     Scenario: El semáforo no depende de las fechas elegidas
       Given el administrador elige otro periodo en Informes
       When mira el semáforo
-      Then sigue enseñando el mes en curso y los últimos 30 días, con su color escrito también en palabras
+      Then sigue enseñando lo mismo, con su color escrito también en palabras
+
+    @F02-S22
+    Scenario: El semáforo del mes sale desde el día 5
+      Given es día 4
+      When el administrador abre Informes
+      Then solo ve el semáforo de los últimos 30 días, y que el del mes sale a partir del día 5
+      And el día 5 ve los dos
 
   Rule: El margen neto por huevo debe ser lo cobrado por los huevos propios menos el coste, entre los huevos propios puestos
 

@@ -229,6 +229,21 @@ async function ana() {
     igual(['💶 Dinero', '🍳 Autoconsumo', '🐔 Gallinas', '🎉 Resúmenes'], await p.textos('.pestanas a'));
     igual(fechas, await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value).join()`));
   });
+  await t('F16-S7 Los últimos 30 días', async () => {
+    const fila = () => p.ev(`(() => { const c = [...document.querySelectorAll('#vista .presets .chip')], r = c.map((e) => e.getBoundingClientRect()), s = document.querySelector('#vista .presets').closest('section').getBoundingClientRect();
+      return [c.length, new Set(r.map((x) => Math.round(x.top))).size, Math.max(...r.map((x) => x.right)) <= s.right - 8, c.every((e) => e.scrollWidth <= e.clientWidth + 1)]; })()`);
+    for (const a of [360, 400, 440, 500, 560, 700, 850]) {
+      await p.ancho(a);
+      for (const h of ['puestas', 'ventas', 'compras', 'dinero']) { await p.ir(h); igual([5, 1, true, true], await fila(), `${h} a ${a}`); }
+      if (a === 360) await p.sana('periodos a 360');
+    }
+    await p.ancho(400);
+    await p.ir('puestas');
+    await p.repinta(() => p.pulsa('#vista [data-preset="30"]'));
+    igual([D(-29), D(0), '30 días'], [...await p.ev(`['desde', 'hasta'].map((n) => document.querySelector('[data-filtro]')[n].value)`), await p.texto('#vista .presets .activo')]);
+    await p.sana('30 días');
+    await p.repinta(() => p.pulsa('#vista [data-preset="mes"]'));
+  });
   await t('F07-S6 Ver las revisiones anteriores', async () => {   // y F06-S5: el botón de la tarea
     await p.ir('inicio');
     await p.ev(`document.querySelectorAll('.tareas details').forEach((d) => { d.open = true; })`);
@@ -390,7 +405,7 @@ async function ana() {
   await t('F08-S13 Las dos gráficas en el móvil', async () => {
     await p.ir('puestas');
     igual([1, 1, 30], [await p.n('.control-puesta path.c-banda'), await p.n('.control-puesta path.c-centro'), await p.n('.control-puesta circle.c-dia')]);
-    contiene(await p.texto('.control-estado'), 'huevos al día', 'Lo normal con 8 gallinas, de');
+    contiene(await p.texto('.control-estado'), 'Vuestras gallinas ponen', 'huevos al día', 'Lo normal con 8 gallinas, de');
     igual(1, await p.n('.reparto-puesta path.r-curva'));
     if (await p.n('.reparto-puesta path.g-bar') < 3) throw new Error('faltan barras');
     contiene(await p.texto('.reparto-puesta'), 'N(', 'Parecido con la curva', 'Jarque-Bera');
@@ -447,12 +462,20 @@ async function ana() {
   await t('F02-S20 El semáforo no depende de las fechas elegidas', async () => {
     await p.ir('dinero');
     const antes = await p.texto('.salud');
-    contiene(antes.toLowerCase(), 'salud financiera', 'este mes', 'últimos 30 días', 'cobrados');
-    igual(2, await p.n('.salud-luz'));
-    igual(true, (await p.textos('.salud-luz .det b')).every((x) => ['Gana dinero', 'Queda a la par', 'Pierde dinero'].includes(x)));
+    contiene(antes.toLowerCase(), 'salud financiera', 'últimos 30 días', 'habéis cobrado');
+    igual(new Date().getDate() < 5 ? 1 : 2, await p.n('.salud-luz'));
+    igual(true, (await p.textos('.salud-luz .det b')).every((x) => ['Ganáis dinero', 'Quedáis a la par', 'Perdéis dinero'].includes(x)));
     await p.repinta(() => p.pulsa('.filtro-informes [data-preset="todo"]'));
     igual(antes, await p.texto('.salud'));
     await p.sana('salud');
+  });
+  await t('F02-S22 El semáforo del mes sale desde el día 5', async () => {
+    const sale = (dia) => p.ev(`(async () => {
+      const x = { desde: '2026-12-01', hasta: '2026-12-${dia}', ingresos_cent: 900, coste_cent: 500, resultado_cent: 400, color: 'ambar', antes: null };
+      const c = document.createElement('div'); c.innerHTML = (await import('./js/comun/salud.js')).htmlSalud({ mes: x, dias30: x });
+      return [[...c.querySelectorAll('.salud-luz .etq')].map((e) => e.textContent).join(), c.textContent.includes('a partir del día 5'), c.textContent.includes('Quedáis a la par')]; })()`);
+    igual(['Últimos 30 días', true, true], await sale('04'));
+    igual(['Este mes,Últimos 30 días', false, true], await sale('05'));
   });
   await t('F02-S21 El margen por huevo, junto al de la docena', async () => {
     const [a, b] = await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value)`);

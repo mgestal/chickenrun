@@ -901,9 +901,9 @@ dialog.stock-graf:not([open]) { display: none; }
 .g-leyenda.acumulado .m4 { height: 0; border-top: 3px dashed var(--c-venta); border-radius: 0; vertical-align: 3px; width: 1.2rem; }
 .g-leyenda.acumulado { flex-wrap: wrap; gap: .2rem .9rem; }
 /* Informes: exportar (a la derecha de los atajos de fechas; en el móvil, solo el icono) */
-.presets-fila { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.presets-fila { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem; }   /* si no caben, los iconos pasan debajo */
 .presets-fila .presets { flex: 1 1 auto; min-width: 0; }
-.presets-acciones { display: flex; gap: .4rem; flex-shrink: 0; }
+.presets-acciones { display: flex; gap: .4rem; flex-shrink: 0; margin-left: auto; }
 .presets-acciones .btn { min-height: 30px; padding-top: .15rem; padding-bottom: .15rem; }
 a.btn { text-decoration: none; }
 @media (max-width: 640px) {
@@ -916,10 +916,12 @@ a.btn { text-decoration: none; }
   .presets-fila .presets { gap: .2rem; }
   .presets-fila .presets .chip { padding: .2rem .32rem; font-size: .74rem; }
 }
-@media (max-width: 400px) {   /* no caben en una línea: los iconos pasan debajo, a la derecha */
+@media (max-width: 480px) {   /* no caben en una línea: los iconos pasan debajo, a la derecha */
   .presets-fila { flex-wrap: wrap; justify-content: flex-end; }
   .presets-fila .presets { flex-basis: 100%; margin-bottom: 0; }
 }
+@media (max-width: 480px) { .presets, .presets-fila .presets { gap: .2rem; } .presets .chip, .presets-fila .presets .chip { padding-inline: .28rem; font-size: .73rem; } }
+@media (max-width: 380px) { .presets, .presets-fila .presets { gap: .15rem; } .presets .chip, .presets-fila .presets .chip { padding-inline: .22rem; font-size: .7rem; } }
 .impresion { display: none; }
 .vista.fuera { position: absolute; left: -10000px; top: 0; }   /* informes que se están preparando para imprimir */
 /* Encargos: previsión */
@@ -1212,6 +1214,7 @@ circle.c-fuera { fill: #C62828; stroke: #fff; stroke-width: 1.5; }
 
 /* Semáforo de salud financiera (salud.js) */
 .salud .cifras { margin: .3rem 0 .6rem; }
+.salud .cifras.una { grid-template-columns: 1fr; }
 @media (max-width: 560px) { .salud .cifras.dos { grid-template-columns: 1fr; } }
 .salud-luz { border-left: 6px solid #E0A100; }
 .salud-luz.verde { border-left-color: var(--c-venta); }

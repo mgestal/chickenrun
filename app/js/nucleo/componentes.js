@@ -1,6 +1,6 @@
 // Piezas de interfaz para cualquier pantalla: diálogo, campos, listas con «Ver más» y filtro de fechas.
 import { estado } from './estado.js';
-import { $, $$, esc, finMes, fmtFechaCorta, hoy, inicioMes, sumarMeses } from './util.js';
+import { $, $$, esc, finMes, fmtFechaCorta, hoy, inicioMes, sumarDias, sumarMeses } from './util.js';
 
 /** Ventana solo para leer, con título, subtítulo y ✕ (como la de las hueveras). html y sub ya van escapados. */
 export function abrirVentana({ titulo, sub = '', html }) {
@@ -153,6 +153,7 @@ export function rangoPreset(p) {
   const h = hoy();
   switch (p) {
     case 'mes': return [inicioMes(h), finMes(h)];
+    case '30': return [sumarDias(h, -29), h];   // como el semáforo de Informes
     case 'mes-ant': { const m = sumarMeses(h, -1); return [m, finMes(m)]; }
     case 'anio': return [`${h.slice(0, 4)}-01-01`, `${h.slice(0, 4)}-12-31`];
     case 'todo': return ['2000-01-01', '2099-12-31'];
@@ -160,8 +161,8 @@ export function rangoPreset(p) {
   }
 }
 export function htmlFiltroFechas(f, extra = '', acciones = '') {
-  const presets = [['mes', 'Este mes'], ['mes-ant', 'Mes anterior'], ['anio', 'Este año'], ['todo', 'Todo']];
-  const chips = `<div class="chips presets">${presets.map(([k, t]) => `<button class="chip ${f.preset === k ? 'activo' : ''}" data-accion="preset" data-preset="${k}">${t}</button>`).join('')}</div>`;
+  const presets = [['mes', 'Este mes'], ['30', '30 días', 'Últimos 30 días'], ['mes-ant', 'Mes anterior'], ['anio', 'Este año'], ['todo', 'Todo']];
+  const chips = `<div class="chips presets">${presets.map(([k, t, largo]) => `<button class="chip ${f.preset === k ? 'activo' : ''}" data-accion="preset" data-preset="${k}"${largo ? ` title="${largo}" aria-label="${largo}"` : ''}>${t}</button>`).join('')}</div>`;
   return `
     ${acciones ? `<div class="presets-fila">${chips}<div class="presets-acciones">${acciones}</div></div>` : chips}
     <form class="filtro filtro-fechas" data-filtro>

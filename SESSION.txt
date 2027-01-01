@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v207 a InfinityFree (propietario).
+- Subir la v208 a InfinityFree (propietario).
 - En un móvil real: confirmar que ya no sale «La app no puede arrancar» y probar las gráficas de Puestas (también las dos de la v204), los récords, el podio y Tirachinas.
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 
 LAST
 ----
+- v208: botón «30 días» en los periodos (F16-S7). Probada con tests en Chromium, de 360 a 500 px.
 - v207: semáforo de salud financiera y margen neto por huevo en Informes (F02-S18 a S21). Probada con tests en Chromium.
 - v206: flujo de los huevos en Salidas (F22-S3 y S4) y cifras en huevos en el gráfico de control (F08-S15).
-- v205: el reparto se convierte a huevos con las gallinas de hoy (F08-S14).
 
 BLOCK
 -----

@@ -6,6 +6,17 @@
 
 - Nada todavía.
 
+## v208 - 2027-01-01
+
+### Añadido
+
+- Puestas, Salidas, Gastos e Informes: botón «30 días» junto a «Este mes», con hoy y los 29 días anteriores. Las pantallas se siguen abriendo en «Este mes».
+
+### Cambiado
+
+- El semáforo del dinero del mes en curso sale desde el día 5; antes, solo el de los últimos 30 días.
+- Los semáforos del dinero y de la puesta hablan de tú a tú: «Quedáis a la par», «Vuestras gallinas ponen lo normal».
+
 ## v207 - 2027-01-01
 
 ### Añadido

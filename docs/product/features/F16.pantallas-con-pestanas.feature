@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: js/app.js (pestañas y vistas que se componen), js/nucleo/router.js, js/pantallas/informes.js y js/pantallas/calendario.js.
+# Código: js/app.js (pestañas y vistas que se componen), js/nucleo/router.js, js/nucleo/componentes.js (botones de periodo), js/pantallas/informes.js y js/pantallas/calendario.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F16
@@ -54,3 +54,13 @@ Feature: Pantallas con pestañas
       When Leo o Ana abren Puestas
       Then ven «Puestas, temperatura y luz»
       And la gráfica tiene la temperatura máxima, la media y la mínima
+
+  Rule: Las pantallas con fechas deben tener los mismos botones de periodo, en una sola fila también en el móvil, y abrirse en «Este mes»
+
+    @F16-S7
+    Scenario: Los últimos 30 días
+      Given Ana abre Puestas y está elegido «Este mes»
+      When pulsa «30 días»
+      Then las fechas van de hace 29 días a hoy
+      And en Salidas, Gastos e Informes está el mismo botón
+      And los botones caben en una fila a 360 y a 400 px
