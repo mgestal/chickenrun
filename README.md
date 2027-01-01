@@ -64,7 +64,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 - En Puestas, las gráficas de huevos **por gallina y día** (con su media de 7 días) y por semana marcan con líneas verticales los sacos de pienso abiertos, las limpiezas y las altas y bajas de gallinas, para ver si cambian la puesta.
 - **¿Es normal la puesta?** (en Puestas): gráfico de control que compara la media de 3 días con las 4 semanas anteriores y marca los días que se salen.
 - **Flujo de los huevos** (en Salidas): diagrama de flujo desde los puestos y los recibidos hasta las ventas, los regalos, el autoconsumo, los descartes y el stock.
-- **Velas** (en Puestas, «Huevos por semana», botón «Barras / Velas»): la media de cada semana terminada frente a la anterior, con el peor y el mejor día y la temperatura media.
+- **Velas** (en Puestas, «Huevos por semana», botón «Barras / Velas»): la media de cada semana terminada frente a la anterior, con el peor y el mejor día, la temperatura media y las horas de luz.
 - **Tendencia de la puesta** (en Puestas): escalera sobre el calendario que solo cambia cuando la media de 14 días sube o baja un huevo al día, con la fecha de cada escalón.
 - **Reparto de la puesta** (en Puestas): histograma del último año en huevos por cada 10 gallinas, con la curva normal y su parecido. **Por meses**, una curva por cada mes con datos (hasta 12), con el color de su temperatura media o de sus horas de luz.
 - **Huevos por día de la semana** (en Puestas): diagrama de bigotes con el último año de datos, sin depender de las fechas elegidas.

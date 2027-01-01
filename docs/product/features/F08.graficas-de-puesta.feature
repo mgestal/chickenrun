@@ -205,5 +205,5 @@ Feature: Gráficas de puesta con los hitos del gallinero
     Scenario: Cambiar entre barras y velas
       Given 60 días con puestas y tiempo
       When una persona pulsa «Velas» en «Huevos por semana»
-      Then sale una vela por semana, con su temperatura media debajo
+      Then sale una vela por semana, con su temperatura media y sus horas de luz medias debajo
       And al pulsar «Barras» vuelven las barras

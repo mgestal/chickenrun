@@ -1364,6 +1364,7 @@ path.t-media { fill: none; stroke: var(--primario); stroke-width: 1.2; opacity: 
 .ve-cuerpo { fill: var(--ve); }
 .ve-signo { fill: var(--ve); font-size: 10px; }
 .ve-temp { fill: #C0392B; font-size: 11px; }
+.ve-luz { fill: #5E35B1; font-size: 10px; }
 .g-leyenda i.ve-sube, .g-leyenda i.ve-baja, .g-leyenda i.ve-igual { background: var(--ve); }
 
 /* Ingresos y beneficio (resultados.js) */

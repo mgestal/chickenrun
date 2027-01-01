@@ -480,10 +480,10 @@ async function ana() {
     igual([true, false], await p.ev(`['barras', 'velas'].map((v) => document.querySelector('[data-semana="' + v + '"]').hidden)`));
     let completas = 0;
     for (let n = -60; n <= -7; n++) if (new Date(`${D(n)}T12:00`).getDay() === 1) completas++;
-    igual([completas - 1, completas - 1], [await p.n('.velas g.vela'), await p.n('.velas .ve-temp')]);
+    igual([completas - 1, completas - 1, completas - 1], [await p.n('.velas g.vela'), await p.n('.velas .ve-temp'), await p.n('.velas .ve-luz')]);
     contiene(await p.texto('[data-semana="velas"]'), 'Semana del', 'huevos al día, frente a', 'con las 8 gallinas de ahora');
     await p.ev(`(() => { const s = document.querySelector('.velas svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 50, clientY: r.top + 60, bubbles: true })); })()`);
-    contiene(await p.texto('.velas .g-tip'), 'La anterior', 'Peor y mejor día', '🌡️ media');
+    contiene(await p.texto('.velas .g-tip'), 'La anterior', 'Peor y mejor día', '🌡️ media', 'de luz');
     await p.sana('velas');
     await p.pulsa('[data-semana-vista="barras"]');
     igual(false, await p.ev(`document.querySelector('[data-semana="barras"]').hidden`));

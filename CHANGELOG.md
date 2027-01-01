@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v214 - 2027-01-01
+
+### Añadido
+
+- Velas de la puesta: debajo de la temperatura, las horas de luz medias de cada semana.
+
 ## v213 - 2027-01-01
 
 ### Añadido
