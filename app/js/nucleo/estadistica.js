@@ -145,8 +145,8 @@ export function densidad(dias) {
 export const GRUPOS_TIEMPO = {
   lluvia: { nombre: '🌧️ Lluvia', grupos: [['Secos', 'menos de 1 mm'], ['Lluvia débil', 'de 1 a 10 mm'], ['Lluvia fuerte', 'más de 10 mm']],
     de: (t) => (t?.lluvia == null ? null : t.lluvia < 1 ? 0 : t.lluvia <= 10 ? 1 : 2) },
-  temperatura: { nombre: '🌡️ Temperatura', grupos: [['Con helada', 'mín. 0° o menos'], ['Templados', 'el resto'], ['Calor', 'máx. 28° o más']],
-    de: (t) => (t?.min == null || t.max == null ? null : t.min <= 0 ? 0 : t.max >= 28 ? 2 : 1) },
+  temperatura: { nombre: '🌡️ Temperatura', grupos: [['Con helada', 'mín. 0° o menos'], ['Templados', 'el resto'], ['Calor', 'máx. 24° o más']],
+    de: (t) => (t?.min == null || t.max == null ? null : t.min <= 0 ? 0 : t.max >= 24 ? 2 : 1) },
 };
 
 /** Reparte los días en los tres grupos. tiempo: Map fecha → {lluvia, max, min}; retraso: 0, el tiempo del mismo día; 1, el del día anterior. */

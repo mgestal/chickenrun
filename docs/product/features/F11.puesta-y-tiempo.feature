@@ -125,7 +125,7 @@ Feature: Relación de la puesta con el tiempo
       Given días terminados con 0,9, 1, 10 y 10,1 mm de lluvia
       When una persona mira los violines de la lluvia
       Then el primero es «Secos», los dos siguientes «Lluvia débil» y el último «Lluvia fuerte»
-      And por temperatura, una mínima de 0° es «Con helada», una máxima de 28° es «Calor» y el resto es «Templados»
+      And por temperatura, una mínima de 0° es «Con helada», una máxima de 24° es «Calor» y el resto es «Templados»
       And un día sin lluvia conocida no va a ningún grupo
       And con «Al día siguiente», la puesta de cada día va al grupo del tiempo del día anterior
 

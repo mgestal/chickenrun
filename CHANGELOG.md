@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v210 - 2027-01-01
+
+### Cambiado
+
+- Violines de la puesta: un día es de calor desde 24° de máxima; antes, desde 28°.
+
 ## v209 - 2027-01-01
 
 ### Añadido

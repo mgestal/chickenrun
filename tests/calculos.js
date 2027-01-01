@@ -78,7 +78,7 @@ const { pathToFileURL } = require('url');
     const lluvia = new Map([0.9, 1, 10, 10.1, null].map((mm, i) => [fs[i], { lluvia: mm }]));
     mismo([[1], [2, 3], [4]], ver(lluvia, 'lluvia'));
     mismo([[2], [3, 4], [5]], ver(lluvia, 'lluvia', 1));
-    const temp = new Map([[0, 12], [0.1, 27.9], [15, 28], [null, null]].map(([min, max], i) => [fs[i], { min, max }]));
+    const temp = new Map([[0, 12], [0.1, 23.9], [15, 24], [null, null]].map(([min, max], i) => [fs[i], { min, max }]));
     mismo([[1], [2], [3]], ver(temp, 'temperatura'));
   });
   test('F21-S1 Cómo se escribe un total', () => {
