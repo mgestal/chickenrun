@@ -453,6 +453,26 @@ async function ana() {
     contiene(await p.texto('[data-violin-pie]'), 'los de menos luz');
     await p.sana('violines');
   });
+  await t('F08-S23 La escalera en el móvil', async () => {
+    contiene(await p.texto('.tendencia'), 'Estable: sin cambios desde el', 'con las 8 gallinas', 'Todavía no hay ningún escalón');
+    igual([1, 0], [await p.n('.tendencia line.t-nivel'), await p.n('.tendencia line.t-sube, .tendencia line.t-baja')]);
+    // Con dos escalones puestos a mano en la respuesta: los datos de prueba son estables.
+    await p.ev(`void (() => { const de = window.fetch; window.fetchDe = de;
+      window.fetch = async (...a) => { const x = await de(...a); if (!String(a[0]).includes('gallinas.php?desde')) return x;
+        const j = await x.json(), t = j.tendencia, e = (i, sentido, de, a) => ({ fecha: t.dias[i].fecha, sentido, de, a });
+        t.escalones = [e(25, 'sube', .5, .75), e(50, 'baja', .75, .5)]; t.estado = { sentido: 'baja', desde: t.dias[50].fecha };
+        t.dias.forEach((d, i) => { if (d.nivel !== null) d.nivel = i >= 25 && i < 50 ? .75 : .5; });
+        return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } }); }; })()`);
+    try {
+      await p.ir('inicio');
+      await p.ir('puestas');
+    } finally { await p.ev('void (window.fetch = window.fetchDe)'); }
+    igual([3, 1, 1, 2, 2], [await p.n('.tendencia line.t-nivel'), await p.n('.tendencia line.t-sube'), await p.n('.tendencia line.t-baja'), await p.n('.tendencia .t-fecha'), await p.n('.tendencia-lista li')]);
+    contiene(await p.texto('.tendencia'), 'Bajando desde el', 'de 6 a 4 huevos al día', 'de 4 a 6 huevos al día');
+    await p.ev(`(() => { const s = document.querySelector('.tendencia svg'), l = s.querySelector('.t-sube').getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: l.left + 2, clientY: l.top, bubbles: true })); })()`);
+    contiene(await p.texto('.tendencia .g-tip'), 'Media de 14 días', 'Tendencia', '▲');
+    await p.sana('tendencia');
+  });
   await t('F08-S15 Las cifras se leen en huevos', async () => {
     const d = (await p.api('GET', `gallinas.php?desde=${D(-5)}&hasta=${D(0)}`)).control.dias.at(-1);
     const n = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 });

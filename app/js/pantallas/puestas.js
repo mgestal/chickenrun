@@ -15,6 +15,7 @@ import { hitosEnPuntos, leyendaHitos } from '../comun/hitos.js';
 import { filaEntrada } from '../comun/recibidos.js';
 import { filaRecogida, recogidasPorDia } from '../comun/recogidas.js';
 import { htmlReparto } from '../comun/reparto.js';
+import { htmlTendencia } from '../comun/tendencia.js';
 
 export async function pintarMapa(sec) {
   if (!sec) return;
@@ -123,6 +124,7 @@ export async function vistaPuestas(el) {
     ${htmlGallinas(gallinas)}
     <section class="tarjeta">${cuerpo}</section>
     ${htmlControl(gallinas.control)}
+    ${htmlTendencia(gallinas.tendencia)}
     ${htmlReparto(gallinas.reparto)}
     ${htmlDiaSemana(gallinas.semana)}
     ${htmlClima()}

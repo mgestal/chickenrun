@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js, reparto.js y cresta.js (por meses), con los cálculos de js/nucleo/estadistica.js.
+# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, tendencia_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js, tendencia.js, reparto.js y cresta.js (por meses), con los cálculos de js/nucleo/estadistica.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F08
@@ -146,3 +146,39 @@ Feature: Gráficas de puesta con los hitos del gallinero
       When una persona pulsa «Por meses» en el reparto
       Then sale una fila por cada mes con datos, con su temperatura media
       And al elegir «Horas de luz», cada fila enseña las horas de luz del mes
+
+  Rule: La tendencia debe cambiar solo cuando la media de 14 días se aleja un huevo al día, con su fecha en el calendario
+
+    @F08-S19
+    Scenario: La puesta sube de verdad
+      Given 10 gallinas que ponen 5 huevos al día durante 20 días y después 7 durante 20 días
+      When una persona abre Puestas
+      Then hay un escalón de 5 a 6 el séptimo día de la subida y otro de 6 a 7 el decimocuarto
+      And la tendencia es «Subiendo» desde el primero
+
+    @F08-S20
+    Scenario: El ruido de cada día no hace escalones
+      Given 10 gallinas que ponen 6 y 8 huevos, un día sí y otro no, durante 60 días
+      When una persona abre Puestas
+      Then no hay ningún escalón y la tendencia es «Estable»
+      And con menos de 14 días aún no hay tendencia
+
+    @F08-S21
+    Scenario: Cambiar de sentido cuesta el doble
+      Given una tendencia que acaba de subir a 7 huevos al día con 10 gallinas
+      When la puesta baja a 6 durante 20 días
+      Then no hay ningún escalón nuevo
+      And si después baja a 5, hay un escalón de 7 a 5
+
+    @F08-S22
+    Scenario: Comprar gallinas no es una tendencia
+      Given 10 gallinas que ponen 6 huevos al día durante 30 días
+      When llegan otras 10 y ponen 12 entre todas durante 30 días
+      Then no hay ningún escalón
+
+    @F08-S23
+    Scenario: La escalera en el móvil
+      Given 60 días con puestas
+      When una persona abre Puestas
+      Then la tarjeta dice si la puesta sube, baja o está estable, y desde cuándo
+      And cada escalón sale en verde o en rojo, con su fecha

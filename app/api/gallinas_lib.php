@@ -202,6 +202,82 @@ function puesta_por_dia_semana(): ?array
     }, $por)];
 }
 
+/** Lo recogido tras uno o más días sin recogida, a partes iguales entre todos. $serie: [[fecha, huevos, gallinas, …]], días seguidos. */
+function repartir_huecos(array &$serie): void
+{
+    for ($i = 0, $hueco = 0; $i < count($serie); $i++) {
+        if (!$serie[$i][1]) { $hueco++; continue; }
+        for ($j = $i - $hueco, $parte = $serie[$i][1] / ($hueco + 1); $hueco && $j <= $i; $j++) $serie[$j][1] = $parte;
+        $hueco = 0;
+    }
+}
+
+const TENDENCIA_VENTANA = 14;   // días de la media: con 7, unos 5 escalones falsos al año; con 14, uno (simulado con 9 gallinas)
+const TENDENCIA_ESTABLE = 30;   // días sin escalones para decir que está estable
+
+/** Alto de un escalón en huevos al día: uno hasta 10 gallinas; con más, crece como el ruido de la media. */
+function tendencia_umbral(int $gallinas): float
+{
+    return max(1, sqrt($gallinas / 10));
+}
+
+/**
+ * Tendencia de la puesta, como un gráfico Renko sobre el calendario: el nivel solo cambia cuando la media de TENDENCIA_VENTANA días
+ * (huevos ÷ gallina-días) se aleja un escalón, o dos si es en el sentido contrario al último. Solo días terminados. Se calcula desde la primera recogida,
+ * para que un escalón no cambie de fecha, y devuelve los 365 últimos días. No depende del filtro. null si no hay días.
+ * → {desde, hasta, ventana, gallinas (las de hoy), umbral (en huevos, con ellas), estado: null | {sentido: sube | baja | estable, desde},
+ *    escalones: [{fecha, sentido, de, a}], dias: [{fecha, media, nivel}]}, todo por gallina; media y nivel son null si faltan días.
+ */
+function tendencia_puesta(): ?array
+{
+    [$primera, $ultima] = db()->query('SELECT MIN(fecha), MAX(fecha) FROM puestas')->fetch(PDO::FETCH_NUM);
+    $ayer = date('Y-m-d', strtotime('-1 day'));
+    if (!$primera || $primera > $ayer) return null;
+    $hasta = min($ultima, $ayer);
+    $serie = [];
+    foreach (puesta_y_censo($primera, $hasta) as $f => [$h, $g]) $serie[] = [$f, $h, $g];
+    repartir_huecos($serie);
+    $dias = $escalones = [];
+    $nivel = $primerDia = null;
+    $sentido = 0;
+    foreach ($serie as $i => [$f, , $g]) {
+        $v = array_slice($serie, max(0, $i - TENDENCIA_VENTANA + 1), min($i + 1, TENDENCIA_VENTANA));
+        $media = null;
+        if (count($v) === TENDENCIA_VENTANA && min(array_column($v, 2)) > 0) {
+            $media = array_sum(array_column($v, 1)) / array_sum(array_column($v, 2));
+            $primerDia ??= $f;
+            $antes = $nivel ??= $media;
+            $alto = tendencia_umbral($g) / $g;
+            foreach ([1, -1] as $s) {
+                while ($s * ($media - $nivel) >= $alto * ($sentido === -$s ? 2 : 1) - 1e-9) {
+                    $nivel += $s * $alto * ($sentido === -$s ? 2 : 1);
+                    $sentido = $s;
+                }
+                if ($nivel !== $antes) break;
+            }
+            if ($nivel !== $antes) $escalones[] = ['fecha' => $f, 'sentido' => $nivel > $antes ? 'sube' : 'baja', 'de' => $antes, 'a' => $nivel];
+        }
+        $dias[] = ['fecha' => $f, 'media' => $media, 'nivel' => $nivel];
+    }
+    $estado = null;
+    if ($nivel !== null) {
+        $fin = end($escalones);
+        $estado = ['sentido' => 'estable', 'desde' => $fin['fecha'] ?? $primerDia];
+        if ($fin && dias_entre($fin['fecha'], $hasta) < TENDENCIA_ESTABLE) {
+            // Desde el primer escalón de la racha: mismo sentido y sin pausas largas.
+            $estado['sentido'] = $fin['sentido'];
+            foreach (array_reverse($escalones) as $e) {
+                if ($e['sentido'] !== $fin['sentido'] || dias_entre($e['fecha'], $estado['desde']) >= TENDENCIA_ESTABLE) break;
+                $estado['desde'] = $e['fecha'];
+            }
+        }
+    }
+    $desde = max($primera, date('Y-m-d', strtotime("$hasta -364 days")));
+    $gallinas = gallinas_en() ?: max(1, end($serie)[2]);
+    return ['desde' => $desde, 'hasta' => $hasta, 'ventana' => TENDENCIA_VENTANA, 'gallinas' => $gallinas, 'umbral' => tendencia_umbral($gallinas), 'estado' => $estado,
+            'escalones' => array_values(array_filter($escalones, fn($e) => $e['fecha'] >= $desde)), 'dias' => array_slice($dias, -(dias_entre($desde, $hasta) + 1))];
+}
+
 const CONTROL_BASE = 28;      // días anteriores con los que se calcula lo normal
 const CONTROL_MINIMO = 14;    // con menos, no hay banda
 const CONTROL_ANCHO = 2.5;    // desviaciones típicas a cada lado: por casualidad se sale un 2 % de los días (simulado)
@@ -223,11 +299,7 @@ function control_puesta(string $desde, string $hasta): ?array
     if ($desde > $hasta) return null;
     $serie = [];
     foreach (puesta_y_censo(max($primera, $mas($desde, -CONTROL_BASE - 2)), $hasta) as $f => [$h, $g]) $serie[] = [$f, $h, $g, $h];
-    for ($i = 0, $hueco = 0; $i < count($serie); $i++) {          // lo recogido tras uno o más días sin recogida, a partes iguales entre todos
-        if (!$serie[$i][1]) { $hueco++; continue; }
-        for ($j = $i - $hueco, $parte = $serie[$i][1] / ($hueco + 1); $hueco && $j <= $i; $j++) $serie[$j][1] = $parte;
-        $hueco = 0;
-    }
+    repartir_huecos($serie);
     $tasa = fn(array $dias) => array_sum(array_column($dias, 1)) / array_sum(array_column($dias, 2));
     $out = [];
     foreach ($serie as $i => [$f, , $gallinas, $huevos]) {

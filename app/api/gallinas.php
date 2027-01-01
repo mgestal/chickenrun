@@ -1,6 +1,6 @@
 <?php
 // Censo de gallinas (gallinas_lib.php). Verlo, todos; apuntar altas y bajas, solo los administradores.
-// GET ?desde&hasta → {hoy, movimientos, gallos, motivos} y, si se da el periodo: tasa, dias (tasa_por_dia), hitos (hitos_puesta) semana (puesta_por_dia_semana: último año), control (control_puesta) y reparto (reparto_puesta: último año)
+// GET ?desde&hasta → {hoy, movimientos, gallos, motivos} y, si se da el periodo: tasa, dias (tasa_por_dia), hitos (hitos_puesta) semana (puesta_por_dia_semana: último año), control (control_puesta), tendencia (tendencia_puesta) y reparto (reparto_puesta: último año)
 // GET ?lotes=1 → {lotes, gallos (los que siguen)}: lotes_gallinas(), para la edad
 // POST {fecha, tipo: alta|baja, cantidad > 0, motivo, descripcion?, importe_cent?}   PUT {id, ...}   DELETE ?id
 // importe_cent: solo en las altas por compra; crea (o cambia, o borra) el gasto de la categoría Gallinas.
@@ -105,7 +105,8 @@ switch (metodo()) {
         $desde = fecha_opcional('desde');
         $hasta = fecha_opcional('hasta');
         if ($desde && $hasta) $r += ['tasa' => tasa_puesta($desde, $hasta), 'dias' => tasa_por_dia($desde, $hasta), 'hitos' => hitos_puesta($desde, $hasta),
-                                    'semana' => puesta_por_dia_semana(), 'control' => control_puesta($desde, $hasta), 'reparto' => reparto_puesta()];
+                                    'semana' => puesta_por_dia_semana(), 'control' => control_puesta($desde, $hasta), 'reparto' => reparto_puesta(),
+                                    'tendencia' => tendencia_puesta()];
         responder($r);
 
     case 'POST':

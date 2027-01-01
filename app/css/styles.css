@@ -1339,3 +1339,19 @@ dialog.ficha { width: min(760px, 94vw); }
 .cresta-dia { stroke: var(--tinta); stroke-width: 1; }
 .cresta-ley { display: flex; align-items: center; gap: .5rem; margin: .2rem 0 .5rem; }
 .cresta-ley i { flex: 1; max-width: 180px; height: 10px; border-radius: 5px; }
+
+/* Tendencia de la puesta (tendencia.js) */
+line.t-nivel { stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; }
+line.t-sube { stroke: var(--c-venta); stroke-width: 5; stroke-linecap: round; }
+line.t-baja { stroke: #C62828; stroke-width: 5; stroke-linecap: round; }
+path.t-media { fill: none; stroke: var(--primario); stroke-width: 1.2; opacity: .6; }
+.t-fecha { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
+.t-fecha.sube { fill: var(--c-venta); }
+.t-fecha.baja { fill: #C62828; }
+.g-leyenda i.t-nivel { background: var(--tinta); width: 1.2rem; height: 3px; vertical-align: 3px; }
+.g-leyenda i.t-media { background: var(--primario); width: 1.2rem; height: 2px; opacity: .6; vertical-align: 3px; }
+.g-leyenda i.t-sube, .g-leyenda i.t-baja { width: 4px; height: .9em; background: var(--c-venta); vertical-align: -2px; }
+.g-leyenda i.t-baja { background: #C62828; }
+.tendencia-lista { list-style: none; margin: .2rem 0 .6rem; padding: 0; }
+.tendencia-lista .sube { color: var(--c-venta); }
+.tendencia-lista .baja { color: #C62828; }

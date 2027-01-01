@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v211 - 2027-01-01
+
+### Añadido
+
+- Puestas: tarjeta «Tendencia de la puesta», una escalera sobre el calendario que solo sube o baja cuando la media de 14 días cambia un huevo al día. Dice si la puesta sube, baja o está estable, y desde cuándo.
+
 ## v210 - 2027-01-01
 
 ### Cambiado

@@ -1071,6 +1071,37 @@ test('F08-S9 Un día se olvida la recogida', function () use ($alterna) {
     $dias = array_slice(graficas(D(-6))['control']['dias'], -4);
     igual([[null, null, null, null], [0, 14, 6, 8]], [array_column($dias, 'fuera'), array_column($dias, 'huevos')]);
 });
+$veces = fn(int $n, int $h) => array_fill(0, $n, $h);
+$pasos = fn() => array_map(fn($e) => [$e['fecha'], $e['sentido'], round($e['de'] * 10, 6), round($e['a'] * 10, 6)], graficas(D(-1))['tendencia']['escalones']);
+test('F08-S19 La puesta sube de verdad', function () use ($veces, $pasos) {
+    dias_puesta([...$veces(20, 5), ...$veces(20, 7)]);
+    igual([[D(-14), 'sube', 5.0, 6.0], [D(-7), 'sube', 6.0, 7.0]], $pasos());
+    $t = graficas(D(-1))['tendencia'];
+    igual([['sentido' => 'sube', 'desde' => D(-14)], 10, 40, null, D(-1)], [$t['estado'], $t['gallinas'], count($t['dias']), $t['dias'][12]['media'], end($t['dias'])['fecha']]);
+});
+test('F08-S20 El ruido de cada día no hace escalones', function () use ($alterna) {
+    global $P;
+    igual(null, graficas(D(-1))['tendencia']);
+    dias_puesta($alterna(13));
+    igual([null, []], [graficas(D(-1))['tendencia']['estado'], graficas(D(-1))['tendencia']['escalones']]);
+    for ($n = 14; $n <= 60; $n++) puestas($P, D(-$n), $n % 2 ? 6 : 8);
+    igual([[], ['sentido' => 'estable', 'desde' => D(-47)]], [graficas(D(-1))['tendencia']['escalones'], graficas(D(-1))['tendencia']['estado']]);
+});
+test('F08-S21 Cambiar de sentido cuesta el doble', function () use ($veces, $pasos) {
+    global $P;
+    dias_puesta([...$veces(20, 5), ...$veces(14, 7), ...$veces(20, 6), ...$veces(14, 5)]);
+    igual([['sube', 7.0], ['baja', 5.0]], array_map(fn($e) => [$e[1], $e[3]], array_slice($pasos(), 1)));
+    igual([D(-1), 'baja', 7.0, 5.0], $pasos()[2]);   // la media no llega a 5 hasta el último día
+    $P->exec("DELETE FROM puestas WHERE fecha >= '" . D(-14) . "'");
+    igual(2, count($pasos()));
+});
+test('F08-S22 Comprar gallinas no es una tendencia', function () use ($veces) {
+    global $P;
+    dias_puesta([...$veces(30, 6), ...$veces(30, 12)]);
+    alta($P, 'gallinas', ['fecha' => D(-30), 'cantidad' => 10, 'motivo' => 'compra', 'usuario_id' => 1]);
+    $t = graficas(D(-1))['tendencia'];
+    igual([[], 20, 1.41], [$t['escalones'], $t['gallinas'], round($t['umbral'], 2)]);
+});
 test('F08-S10 Los días sin recogida no deforman el reparto', function () {
     global $P;
     dias_puesta([6, 6, 0, 12, 6]);
