@@ -4,12 +4,12 @@
    /api/: siempre a la red (nunca se cachea). */
 'use strict';
 
-const CACHE = 'ponedero-v206';
+const CACHE = 'ponedero-v207';
 const SHELL = [
   './',
   'index.html',
-  'css/styles.css?v=206',
-  'js/app.js?v=206',
+  'css/styles.css?v=207',
+  'js/app.js?v=207',
   'js/nucleo/api.js',
   'js/nucleo/componentes.js',
   'js/nucleo/estadistica.js',
@@ -50,6 +50,7 @@ const SHELL = [
   'js/comun/resumen.js',
   'js/comun/revision.js',
   'js/comun/salidas.js',
+  'js/comun/salud.js',
   'js/comun/stock.js',
   'js/comun/tareas.js',
   'js/comun/tiempo.js',
@@ -64,9 +65,9 @@ const SHELL = [
   'js/pantallas/juegos.js',
   'js/pantallas/puestas.js',
   'js/pantallas/salidas.js',
-  'js/arcade.js?v=206',
-  'js/arcade-granja.js?v=206',
-  'js/matter.min.js?v=206',
+  'js/arcade.js?v=207',
+  'js/arcade-granja.js?v=207',
+  'js/matter.min.js?v=207',
   'manifest.webmanifest',
   'icons/icon-2-192.png',
   'icons/icon-2-512.png',

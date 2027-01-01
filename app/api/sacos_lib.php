@@ -407,6 +407,45 @@ function costes_periodo(string $desde, string $hasta): array
             'inmovilizado_compras' => $suma('c.amortiza = 1'), 'amortizacion' => $c['amortizacion'], 'coste' => $c['coste']];
 }
 
+const SALUD_MARGEN = 400;   // céntimos: hasta ± 4 € de resultado, el semáforo está en ámbar
+
+/** Color del semáforo para un resultado en céntimos. */
+function salud_color(int $cent): string
+{
+    return $cent > SALUD_MARGEN ? 'verde' : ($cent < -SALUD_MARGEN ? 'rojo' : 'ambar');
+}
+
+/**
+ * Semáforo de Informes: el mes en curso hasta hoy y los últimos 30 días. Resultado = todo lo cobrado − gastos según consumo, sin la
+ * amortización del inmovilizado. El mes se compara con los mismos días del anterior (entero, si hoy es el último del mes) y los 30 días,
+ * con los 30 anteriores; antes es null si entonces aún no había recogidas desde el primer día.
+ * → {mes, dias30: {desde, hasta, ingresos_cent, coste_cent, resultado_cent, color, antes: {desde, hasta, resultado_cent} | null}}
+ */
+function salud_financiera(?string $hoy = null): array
+{
+    $hoy ??= date('Y-m-d');
+    $mas = fn(string $f, string $x) => date('Y-m-d', strtotime("$f 12:00 $x"));
+    $st = db()->prepare('SELECT COALESCE(SUM(total_cent), 0) FROM ventas WHERE fecha BETWEEN ? AND ?');
+    $cifras = function (string $desde, string $hasta) use ($st): array {
+        $st->execute([$desde, $hasta]);
+        $ingresos = (int) $st->fetchColumn();
+        $c = costes_periodo($desde, $hasta);
+        $coste = $c['coste'] - $c['amortizacion'];
+        return ['desde' => $desde, 'hasta' => $hasta, 'ingresos_cent' => $ingresos, 'coste_cent' => $coste, 'resultado_cent' => $ingresos - $coste];
+    };
+    $primera = db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn() ?: null;
+    $frente = function (array $ahora, string $desde, string $hasta) use ($cifras, $primera): array {
+        $antes = $primera && $primera <= $desde ? $cifras($desde, $hasta) : null;
+        return $ahora + ['color' => salud_color($ahora['resultado_cent']), 'antes' => $antes];
+    };
+    $mes = substr($hoy, 0, 8) . '01';
+    $antMes = $mas($mes, '-1 month');
+    $antFin = date('Y-m-t', strtotime($antMes));
+    $antHasta = $hoy === date('Y-m-t', strtotime($hoy)) ? $antFin : min($antFin, substr($antMes, 0, 8) . substr($hoy, 8));
+    return ['mes' => $frente($cifras($mes, $hoy), $antMes, $antHasta),
+            'dias30' => $frente($cifras($mas($hoy, '-29 days'), $hoy), $mas($hoy, '-59 days'), $mas($hoy, '-30 days'))];
+}
+
 /** Coste según consumo acumulado desde $desde hasta cada día: [fecha => coste_segun_consumo()]. El último día coincide con costes_periodo(). */
 function coste_acumulado(string $desde, string $hasta): array
 {

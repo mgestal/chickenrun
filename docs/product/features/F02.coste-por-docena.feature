@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), super_lib.php, informes.php?tipo=balance|acumulado y las tarjetas de Informes.
+# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), super_lib.php, informes.php?tipo=balance|acumulado y las tarjetas de Informes. El semáforo: salud_financiera() de sacos_lib.php y js/comun/salud.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F02
@@ -148,3 +148,35 @@ Feature: Coste de los huevos propios por docena
       Given el saco de pienso abierto se acabará dentro de 6 días y hay otro igual sin abrir de 10 días
       When el administrador abre Inicio
       Then queda pienso para unos 16 días y la app no avisa
+
+  Rule: El semáforo debe ser verde si se ganan más de 4 €, rojo si se pierden más de 4 € y ámbar entre medias, con los gastos según consumo y sin el inmovilizado
+
+    @F02-S18
+    Scenario: El mes en curso, frente a los mismos días del anterior
+      Given es 10 de diciembre y este mes se ha vendido por 9 €, con 5 € de gastos y un comedero nuevo
+      And del 1 al 10 de noviembre se ganaron 7 €, y el 20 de noviembre se gastaron 50 €
+      When el administrador abre Informes
+      Then el semáforo del mes está en ámbar, con 4 € de beneficio
+      And dice que son 3 € menos que del 1 al 10 de noviembre
+      And el de los últimos 30 días está en rojo, con 46 € de pérdida y sin comparación, porque faltan datos
+
+    @F02-S19
+    Scenario: Un saco cuenta por lo consumido
+      Given un saco de pienso de 30 € que dura 30 días, abierto el 1 de diciembre, y 20 € de ventas ese mes
+      When el administrador abre Informes el 10 de diciembre
+      Then el semáforo del mes está en verde, con 10 € de beneficio
+
+    @F02-S20
+    Scenario: El semáforo no depende de las fechas elegidas
+      Given el administrador elige otro periodo en Informes
+      When mira el semáforo
+      Then sigue enseñando el mes en curso y los últimos 30 días, con su color escrito también en palabras
+
+  Rule: El margen neto por huevo debe ser lo cobrado por los huevos propios menos el coste, entre los huevos propios puestos
+
+    @F02-S21
+    Scenario: El margen por huevo, junto al de la docena
+      Given en el periodo hay huevos puestos
+      When el administrador abre Informes
+      Then la tarjeta de beneficio o pérdida por docena dice también el margen neto por huevo, en céntimos
+      And lo cobrado por los huevos recibidos no cuenta

@@ -1,5 +1,6 @@
 <?php
 // ?tipo=resumen | stock | calendario | gastos | compradores | balance   (con &desde&hasta salvo resumen)
+//      | salud (semáforo del mes en curso y de los últimos 30 días, solo administradores)
 //      | records (récords de puesta de siempre)
 //      | clima (&desde&hasta: huevos y gallinas por día del periodo y de los últimos 12 meses)
 //      | anio (&anio: resumen del año, para todos; el dinero no va aquí)
@@ -312,6 +313,9 @@ switch ($_GET['tipo'] ?? '') {
                                      'ultima' => array_key_last($todas), 'frecuencia_dias' => $frecuencia($todas),
                                      'edad_media' => edad_media($edadesTodas),
                                      'edad_max' => $edadesTodas ? max(array_keys($edadesTodas)) : null]]);
+
+    case 'salud':                                   // Informes → Dinero: el semáforo; no depende del periodo
+        responder(salud_financiera());
 
     case 'balance':
         [$desde, $hasta] = rango();

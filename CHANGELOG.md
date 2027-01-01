@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v207 - 2027-01-01
+
+### Añadido
+
+- Informes, Dinero: semáforo de salud financiera del mes en curso, frente a los mismos días del mes anterior, y de los últimos 30 días. Ámbar entre − 4 € y + 4 €. Con los sacos según se gastan y sin el inmovilizado.
+- Informes, «Coste huevos propios por docena»: margen neto por huevo, en céntimos, junto al beneficio o la pérdida por docena.
+
 ## v206 - 2027-01-01
 
 ### Añadido

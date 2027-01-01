@@ -1210,6 +1210,14 @@ circle.c-fuera { fill: #C62828; stroke: #fff; stroke-width: 1.5; }
 
 .control-puesta .g-tip .suave { color: inherit; opacity: .8; }
 
+/* Semáforo de salud financiera (salud.js) */
+.salud .cifras { margin: .3rem 0 .6rem; }
+@media (max-width: 560px) { .salud .cifras.dos { grid-template-columns: 1fr; } }
+.salud-luz { border-left: 6px solid #E0A100; }
+.salud-luz.verde { border-left-color: var(--c-venta); }
+.salud-luz.rojo { border-left-color: #C62828; }
+.salud-luz .det + .det { margin-top: .35rem; }
+
 /* Flujo de los huevos (flujo.js) */
 .flujo { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--borde); }
 path.f-rama { fill: none; stroke: var(--f, #8A9099); stroke-opacity: .38; }

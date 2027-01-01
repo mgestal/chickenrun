@@ -23,6 +23,35 @@ test('F23-S7 En enero se abre el año que acaba de terminar', function () {
     igual(['2027-02-28', '2025-12-31'], array_map('hace_un_anio', ['2028-02-29', '2026-12-31']));
 });
 
+// ---------------------------------------------------------------- Semáforo de salud financiera
+
+test('F02-S18 El mes en curso, frente a los mismos días del anterior', function () {
+    puestas(db(), '2026-11-01', 6);
+    venta('2026-11-05', 1, ['total_cent' => 1000]); gasto(db(), '2026-11-05', 'Medicamentos', 300);
+    gasto(db(), '2026-11-20', 'Medicamentos', 5000);
+    venta('2026-12-05', 1, ['total_cent' => 900]); gasto(db(), '2026-12-05', 'Medicamentos', 500);
+    comedero(db(), '2026-12-01');
+    $s = salud_financiera('2026-12-10');
+    igual(['2026-12-01', '2026-12-10', 900, 500, 400, 'ambar'], array_values(array_slice($s['mes'], 0, 6)));
+    igual(['2026-11-01', '2026-11-10', 700], [$s['mes']['antes']['desde'], $s['mes']['antes']['hasta'], $s['mes']['antes']['resultado_cent']]);
+    igual(['2026-11-11', -4600, 'rojo', null], [$s['dias30']['desde'], $s['dias30']['resultado_cent'], $s['dias30']['color'], $s['dias30']['antes']]);
+});
+test('F02-S19 Un saco cuenta por lo consumido', function () {
+    db()->exec("UPDATE categorias SET saco_dias = 30 WHERE nombre = 'Pienso'");
+    gasto(db(), '2026-12-01', 'Pienso', 3000, ['apertura' => '2026-12-01']);
+    gasto(db(), '2026-12-31', 'Pienso', 3000, ['apertura' => '2026-12-31']);   // cierra el anterior a los 30 días: si no, seguiría abierto hoy
+    venta('2026-12-02', 1, ['total_cent' => 2000]);
+    igual([1000, 'verde'], [salud_financiera('2026-12-10')['mes']['resultado_cent'], salud_financiera('2026-12-10')['mes']['color']]);
+});
+test('Semáforo: límites de ± 4 € y meses de distinta duración', function () {
+    igual(['rojo', 'ambar', 'ambar', 'ambar', 'verde'], array_map('salud_color', [-401, -400, 0, 400, 401]));
+    puestas(db(), '2026-01-01', 6);
+    $antes = fn($h) => array_slice(array_values(salud_financiera($h)['mes']['antes']), 0, 2);
+    igual([['2027-01-01', '2027-01-31'], ['2027-02-01', '2027-02-28'], ['2026-12-01', '2026-12-01']], array_map($antes, ['2027-02-28', '2027-03-30', '2027-01-01']));
+    $d = salud_financiera('2027-03-30')['dias30'];
+    igual(['2027-03-01', '2027-01-30', '2027-02-28'], [$d['desde'], $d['antes']['desde'], $d['antes']['hasta']]);
+});
+
 // ---------------------------------------------------------------- Stock
 
 test('Frescura: último y primer día de cada grado, iguales en el servidor y en la interfaz', function () {

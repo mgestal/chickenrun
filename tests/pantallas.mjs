@@ -444,6 +444,24 @@ async function ana() {
     await p.arranca('dinero');
     if (!await visibles()) throw new Error('no se recuerda');
   });
+  await t('F02-S20 El semáforo no depende de las fechas elegidas', async () => {
+    await p.ir('dinero');
+    const antes = await p.texto('.salud');
+    contiene(antes.toLowerCase(), 'salud financiera', 'este mes', 'últimos 30 días', 'cobrados');
+    igual(2, await p.n('.salud-luz'));
+    igual(true, (await p.textos('.salud-luz .det b')).every((x) => ['Gana dinero', 'Queda a la par', 'Pierde dinero'].includes(x)));
+    await p.repinta(() => p.pulsa('.filtro-informes [data-preset="todo"]'));
+    igual(antes, await p.texto('.salud'));
+    await p.sana('salud');
+  });
+  await t('F02-S21 El margen por huevo, junto al de la docena', async () => {
+    const [a, b] = await p.ev(`[...document.querySelectorAll('.filtro-informes input[type="date"]')].map((i) => i.value)`);
+    const x = await p.api('GET', `informes.php?tipo=balance&desde=${a}&hasta=${b}`);
+    const sin = await p.ev(`!!document.querySelector('[data-coste-sin-amort]')?.checked`);
+    const m = (x.ingresos_propios_cent - x.coste_cent + (sin ? x.amortizacion_cent : 0)) / x.puestos;
+    contiene(await p.texto('.margen-huevo'), 'Margen neto por huevo', `${m < 0 ? '− ' : ''}${Math.abs(Math.round(m * 10) / 10).toLocaleString('es-ES')} cént.`);
+    await p.repinta(() => p.pulsa('.filtro-informes [data-preset="mes"]'));
+  });
   await t('F02-S17 El equilibrio se explica en dos bloques', async () => {
     await p.ir('dinero');
     const b = await p.textos('.acum-bloque');
