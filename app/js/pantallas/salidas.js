@@ -8,6 +8,7 @@ import {
 import { cadaDias, docenas, esc, euros, fechaTabla, fmtFecha, fmtFechaCorta, fmtNum, hoy, huevosTxt, sumarDias } from '../nucleo/util.js';
 import { htmlEncargos } from '../comun/encargos.js';
 import { chipEdad, chipRango, edadTxt, FRESCURA } from '../comun/frescura.js';
+import { htmlFlujo } from '../comun/flujo.js';
 import { filaVenta } from '../comun/salidas.js';
 
 export async function vistaVentas(el) {
@@ -124,6 +125,7 @@ function htmlDestinoHuevos(bal, conComprador) {
       <ul class="destino-ley pequeno">${DESTINOS.filter(([k]) => todos.partes[k]).map(([k, t, c]) =>
         `<li><i class="${c}"></i>${t} <b>${fmtNum(todos.partes[k])}</b> <span class="suave">(${pct(todos.partes[k], todos.base)} %)</span></li>`).join('')}</ul>
       ${frase ? `<p class="pequeno">${frase}</p>` : ''}
+      ${htmlFlujo(g, DESTINOS)}
     </section>`;
 }
 

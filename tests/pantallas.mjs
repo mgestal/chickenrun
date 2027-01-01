@@ -390,7 +390,7 @@ async function ana() {
   await t('F08-S13 Las dos gráficas en el móvil', async () => {
     await p.ir('puestas');
     igual([1, 1, 30], [await p.n('.control-puesta path.c-banda'), await p.n('.control-puesta path.c-centro'), await p.n('.control-puesta circle.c-dia')]);
-    contiene(await p.texto('.control-estado'), 'lo normal, de');
+    contiene(await p.texto('.control-estado'), 'huevos al día', 'Lo normal con 8 gallinas, de');
     igual(1, await p.n('.reparto-puesta path.r-curva'));
     if (await p.n('.reparto-puesta path.g-bar') < 3) throw new Error('faltan barras');
     contiene(await p.texto('.reparto-puesta'), 'N(', 'Parecido con la curva', 'Jarque-Bera');
@@ -399,6 +399,12 @@ async function ana() {
       contiene(await p.texto(`${g} .g-tip`), g === '.reparto-puesta' ? 'con las 8 gallinas de ahora' : 'gallinas');
     }
     await p.sana('control y reparto');
+  });
+  await t('F08-S15 Las cifras se leen en huevos', async () => {
+    const d = (await p.api('GET', `gallinas.php?desde=${D(-5)}&hasta=${D(0)}`)).control.dias.at(-1);
+    const n = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+    await p.ev(`(() => { const s = document.querySelector('.control-puesta svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 12, clientY: r.top + 60, bubbles: true })); })()`);
+    contiene(await p.texto('.control-puesta .g-tip'), `Media de 3 días: ${n(d.media3 * 8)} huevos al día`, `Lo normal con 8 gallinas, de ${n(d.bajo * 8)} a ${n(d.alto * 8)}`, `(${n(d.media3 * 10)} por cada 10 gallinas)`);
   });
   await t('F19-S6 Del formulario a las tarjetas', async () => {
     await p.ir('puestas');
@@ -531,12 +537,31 @@ async function ana() {
     igual(true, d >= 0 && d < e);
     await p.sana('vendidos');
   });
+  const flujo = () => p.ev(`[0, 1, 2].map((c) => [...document.querySelectorAll('.flujo .f-num[data-col="' + c + '"]')].map((e) => Number(e.dataset.n)))`);
+  await t('F22-S3 El flujo de los huevos', async () => {
+    await p.ir('ventas');
+    await p.repinta(() => p.pulsa('[data-preset="todo"]'));
+    const suma = (l) => l.reduce((a, n) => a + n, 0), [ent, ori, des] = await flujo();
+    igual([suma(ent), suma(ent)], [suma(ori), suma(des)]);
+    igual(2, ori.length);
+    contiene(await p.ev(`[...document.querySelectorAll('.flujo .f-txt')].map((e) => e.textContent).join()`), 'Puestos', 'Recibidos', 'Propios', 'Vendidos', 'Regalados', 'Autoconsumo', 'Siguen en casa');
+    igual(true, await p.n('.destino .destino-barra') >= 1);   // las barras siguen
+    await p.ev(`document.querySelector('.flujo .f-vendidos').dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 300, bubbles: true }))`);
+    contiene(await p.texto('.flujo .g-tip'), 'Propios → Vendidos', 'huevos', '% de los propios');
+    await p.sana('flujo');
+    await p.repinta(() => p.pulsa('[data-preset="mes"]'));
+  });
   await t('F22-S2 Un periodo sin huevos recibidos', async () => {
     await p.ir('ventas');
     const pon = (a, b) => p.repinta(() => p.ev(`(() => { const f = document.querySelector('[data-filtro]'); f.desde.value = '${a}'; f.hasta.value = '${b}'; f.requestSubmit(); })()`));
     await pon(D(-40), D(-10));
     igual(1, await p.n('.destino .cifra'));
     contiene(await p.texto('.destino .cifra'), '%');
+  });
+  await t('F22-S4 El flujo sin huevos recibidos', async () => {
+    const [ent, ori, des] = await flujo();   // el mismo periodo
+    igual([2, 1, 0], [ent.length, ori.length, await p.n('.flujo .f-rec, .flujo .f-n-recibidos')]);
+    igual(ent[0] + ent[1], des.reduce((a, n) => a + n, 0));
     await p.repinta(() => p.pulsa('[data-preset="mes"]'));
   });
   await t('F13-S6 La app recuerda el interruptor', async () => {

@@ -6,6 +6,16 @@
 
 - Nada todavía.
 
+## v206 - 2027-01-01
+
+### Añadido
+
+- Salidas, «Destino de los huevos»: debajo de las barras, el flujo de los huevos, desde los puestos, los recibidos y los que había en casa hasta cada destino.
+
+### Cambiado
+
+- Puestas, «¿Es normal la puesta?»: las cifras se leen en huevos al día con las gallinas de ese día, y no por cada 10 gallinas.
+
 ## v205 - 2027-01-01
 
 ### Corregido

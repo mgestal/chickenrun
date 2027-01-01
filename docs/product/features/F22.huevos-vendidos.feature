@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: htmlDestinoHuevos() en js/pantallas/salidas.js, con los datos del balance (informes.php).
+# Código: htmlDestinoHuevos() en js/pantallas/salidas.js y el flujo en js/comun/flujo.js, con los datos del balance (informes.php).
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F22
@@ -24,3 +24,19 @@ Feature: Porcentaje de huevos vendidos
       Given en el periodo no hubo huevos recibidos
       When Ana abre Salidas
       Then solo ve el porcentaje de los propios
+
+  Rule: El flujo debe enseñar todos los huevos del periodo: los que entran por la izquierda son los que salen o siguen en casa por la derecha
+
+    @F22-S3
+    Scenario: El flujo de los huevos
+      Given en el periodo hubo huevos propios y recibidos, con ventas, regalos y autoconsumo
+      When Ana abre Salidas
+      Then debajo de las barras ve un flujo desde «En casa al empezar», «Puestos» y «Recibidos» hasta cada destino
+      And pasa por propios y recibidos, y los dos lados suman lo mismo
+      And al tocar una rama ve cuántos huevos son
+
+    @F22-S4
+    Scenario: El flujo sin huevos recibidos
+      Given en el periodo no hubo huevos recibidos
+      When Ana abre Salidas
+      Then el flujo no enseña ninguna rama de recibidos

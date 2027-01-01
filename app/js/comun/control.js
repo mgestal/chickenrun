@@ -4,6 +4,9 @@ import { $, esc, fmtFecha, fmtFechaCorta, fmtNum, huevosTxt } from '../nucleo/ut
 import { hitosEnPuntos, leyendaHitos } from './hitos.js';
 
 const num = (v) => (10 * v).toLocaleString('es-ES', { maximumFractionDigits: 1 });   // por cada 10 gallinas
+/** Huevos al día con las gallinas de ese día. */
+const enHuevos = (v, d) => (v * d.gallinas).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+const normalTxt = (d) => `con ${fmtNum(d.gallinas)} ${d.gallinas === 1 ? 'gallina' : 'gallinas'}, de ${enHuevos(d.bajo, d)} a ${enHuevos(d.alto, d)}`;
 
 /** Cómo está la puesta el último día con banda, en una frase. */
 function estadoActual(dias) {
@@ -13,7 +16,7 @@ function estadoActual(dias) {
   while (d.fuera && dias.at(-1 - n)?.fuera === d.fuera) n++;
   const desde = n > 1 ? `, desde hace ${n} días` : '';
   const [clase, texto] = d.fuera === 'bajo' ? ['bajo', `⚠️ Por debajo de lo normal${desde}`] : d.fuera === 'alto' ? ['alto', `📈 Por encima de lo normal${desde}`] : ['', '✅ Dentro de lo normal'];
-  return `<p class="control-estado ${clase}"><b>${texto}.</b> Últimos 3 días: ${num(d.media3)}; lo normal, de ${num(d.bajo)} a ${num(d.alto)}.</p>`;
+  return `<p class="control-estado ${clase}"><b>${texto}.</b> Media de los últimos 3 días: ${enHuevos(d.media3, d)} huevos al día. Lo normal ${normalTxt(d)}.</p>`;
 }
 
 /** Tarjeta entera. c: null si no hay días terminados con puestas (entonces no sale). */
@@ -26,7 +29,7 @@ export function htmlControl(c) {
   return `
     <section class="tarjeta bloque control-puesta">
       <h2>🚦 ¿Es normal la puesta?</h2>
-      <p class="g-sub">Huevos por cada 10 gallinas y día, media de 3 días. ${fmtFecha(c.desde)} – ${fmtFecha(c.hasta)}, sin contar hoy.</p>
+      <p class="g-sub">Media de 3 días frente a lo normal. El eje va en huevos por cada 10 gallinas, para comparar aunque cambie su número. ${fmtFecha(c.desde)} – ${fmtFecha(c.hasta)}, sin contar hoy.</p>
       ${estadoActual(c.dias)}
       ${leyendaHitos(c.hitos)}
       <div class="grafico" data-grafico="${id}" role="img" aria-label="${esc(`Gráfico de control de la puesta: ${fuera} de ${c.dias.length} días fuera de lo normal`)}"></div>
@@ -88,9 +91,10 @@ function dibujarControl(cont, { puntos: P, hitos: H0 }) {
     hov.setAttribute('x', m.l + slot * i);
     hov.setAttribute('visibility', 'visible');
     tip.innerHTML = `<b>${esc(fmtFechaCorta(p.fecha))}</b><br>${huevosTxt(p.huevos)} · ${fmtNum(p.gallinas)} ${p.gallinas === 1 ? 'gallina' : 'gallinas'}`
-      + (p.media3 === null ? '' : `<br>Media de 3 días: ${num(p.media3)}`)
-      + (p.centro === null ? '<br>Aún sin banda' : `<br>Lo normal: de ${num(p.bajo)} a ${num(p.alto)}`)
+      + (p.media3 === null ? '' : `<br>Media de 3 días: ${enHuevos(p.media3, p)} huevos al día`)
+      + (p.centro === null ? '<br>Aún sin banda' : `<br>Lo normal ${normalTxt(p)}`)
       + (p.fuera ? `<br><b>Por ${p.fuera === 'bajo' ? 'debajo' : 'encima'} de lo normal</b>` : '')
+      + (p.media3 === null ? '' : `<br><span class="suave">(${num(p.media3)} por cada 10 gallinas)</span>`)
       + H0.filter((h) => h.i === i).map((h) => `<br>${h.emoji} ${esc(h.texto)}`).join('');
     tip.hidden = false;
     tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, xc(i) - tip.offsetWidth / 2))}px`;

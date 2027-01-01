@@ -73,6 +73,13 @@ Feature: Gráficas de puesta con los hitos del gallinero
       Then ningún día tiene banda ni sale marcado
       And con un día más, el último ya tiene banda
 
+    @F08-S15
+    Scenario: Las cifras se leen en huevos
+      Given hay 8 gallinas y el gráfico de control tiene banda
+      When una persona toca un día
+      Then la media de 3 días y lo normal salen en huevos al día con las gallinas de ese día
+      And la media sale también por cada 10 gallinas, que es la medida del eje
+
     @F08-S9
     Scenario: Un día se olvida la recogida
       Given 10 gallinas que pusieron 6 y 8 huevos, un día sí y otro no, durante 30 días

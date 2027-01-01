@@ -1208,6 +1208,23 @@ circle.c-fuera { fill: #C62828; stroke: #fff; stroke-width: 1.5; }
 .g-leyenda i.c-dia, .g-leyenda i.c-fuera { width: .55rem; height: .55rem; border-radius: 50%; background: var(--primario); opacity: .7; }
 .g-leyenda i.c-fuera { background: #C62828; opacity: 1; }
 
+.control-puesta .g-tip .suave { color: inherit; opacity: .8; }
+
+/* Flujo de los huevos (flujo.js) */
+.flujo { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--borde); }
+path.f-rama { fill: none; stroke: var(--f, #8A9099); stroke-opacity: .38; }
+path.f-rama.sel { stroke-opacity: .7; }
+rect.f-nodo { fill: var(--f, #8A9099); }
+.f-prop, .f-n-puestos, .f-n-propios { --f: var(--primario); }
+.f-rec, .f-n-entradas, .f-n-recibidos { --f: var(--c-entrada); }
+.f-ini, .f-n-ini, .f-stock, .f-n-stock { --f: #C9AF87; }
+.f-vendidos, .f-n-vendidos { --f: var(--c-venta); }
+.f-regalados, .f-n-regalados { --f: #8A9099; }
+.f-autoconsumo, .f-n-autoconsumo { --f: #E9B949; }
+.f-descartados, .f-n-descartados { --f: #8E3B30; }
+.f-txt, .f-num { fill: var(--tinta); font-size: 12px; paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.f-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+
 /* Reparto de la puesta (reparto.js) */
 path.r-curva { fill: none; stroke: var(--tinta); stroke-width: 2; }
 line.r-media { stroke: var(--primario-osc); stroke-width: 1.5; stroke-dasharray: 4 3; }
