@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v212 - 2027-01-01
+
+### Añadido
+
+- Puestas, «Huevos por semana»: botón «Barras / Velas». Cada vela compara la media de la semana con la de la anterior: verde alcista, roja bajista o gris si cambia menos de un huevo al día. La línea fina va del peor al mejor día y debajo sale la temperatura media.
+
 ## v211 - 2027-01-01
 
 ### Añadido

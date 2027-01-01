@@ -1355,3 +1355,13 @@ path.t-media { fill: none; stroke: var(--primario); stroke-width: 1.2; opacity: 
 .tendencia-lista { list-style: none; margin: .2rem 0 .6rem; padding: 0; }
 .tendencia-lista .sube { color: var(--c-venta); }
 .tendencia-lista .baja { color: #C62828; }
+
+/* Velas por semana (velas.js) */
+.ve-sube { --ve: var(--c-venta); }
+.ve-baja { --ve: #C62828; }
+.ve-igual { --ve: #A79C8F; }
+.ve-mecha { stroke: var(--ve); stroke-width: 1.8; }
+.ve-cuerpo { fill: var(--ve); }
+.ve-signo { fill: var(--ve); font-size: 10px; }
+.ve-temp { fill: #C0392B; font-size: 11px; }
+.g-leyenda i.ve-sube, .g-leyenda i.ve-baja, .g-leyenda i.ve-igual { background: var(--ve); }

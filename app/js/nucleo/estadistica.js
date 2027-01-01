@@ -1,5 +1,5 @@
 // Cálculos estadísticos, sin interfaz: correlación, su intervalo, recta de regresión y parecido con la normal. Se prueban en tests/calculos.js.
-import { sumarDias } from './util.js';
+import { lunesDe, sumarDias } from './util.js';
 
 /** Medias y sumas de cuadrados y productos de dos listas (null con menos de 3 pares). */
 function sumas(xs, ys) {
@@ -155,6 +155,36 @@ export function agruparPorTiempo(dias, tiempo, factor, retraso = 0) {
   for (const d of dias) {
     const g = GRUPOS_TIEMPO[factor].de(tiempo.get(sumarDias(d.fecha, -retraso)));
     if (g !== null) out[g].push(d);
+  }
+  return out;
+}
+
+/**
+ * Velas de las semanas terminadas (de lunes a domingo) entre dos fechas, cada una frente a la anterior. dias: {fecha: [huevos, gallinas]}.
+ * Lo recogido tras días sin recogida se reparte entre todos, como en repartir_huecos() del servidor. Una semana con algún día sin gallinas no cuenta.
+ * sentido: sube o baja si la media cambia un escalón (umbral, en huevos al día: uno hasta 10 gallinas; con más crece, como tendencia_umbral()); si no, igual.
+ * → [{lunes, de (media de la semana anterior), a (la de esta), min, max (peor y mejor día), gallinas, umbral, sentido}], los valores por gallina.
+ */
+export function velasSemanales(dias, desde, hasta) {
+  const serie = [];
+  let hueco = 0;
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1)) {
+    const [h, g] = dias[f] ?? [0, 0];
+    serie.push({ f, h, g });
+    if (!h) { hueco++; continue; }
+    for (const d of serie.slice(-hueco - 1)) d.h = h / (hueco + 1);
+    hueco = 0;
+  }
+  const semanas = new Map();
+  for (const d of serie) { const k = lunesDe(d.f); semanas.set(k, [...(semanas.get(k) ?? []), d]); }
+  const media = (l) => (l?.length === 7 && l.every((d) => d.g > 0) ? l.reduce((a, d) => a + d.h, 0) / l.reduce((a, d) => a + d.g, 0) : null);
+  const out = [];
+  for (const [lunes, l] of semanas) {
+    const de = media(semanas.get(sumarDias(lunes, -7))), a = media(l);
+    if (de === null || a === null) continue;
+    const gallinas = l[6].g, umbral = Math.max(1, Math.sqrt(gallinas / 10)), cambio = (a - de) * gallinas;
+    out.push({ lunes, de, a, min: Math.min(...l.map((d) => d.h / d.g)), max: Math.max(...l.map((d) => d.h / d.g)), gallinas, umbral,
+      sentido: cambio >= umbral - 1e-9 ? 'sube' : cambio <= -umbral + 1e-9 ? 'baja' : 'igual' });
   }
   return out;
 }

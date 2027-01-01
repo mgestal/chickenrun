@@ -405,7 +405,7 @@ async function ana() {
   await t('F08-S13 Las dos gráficas en el móvil', async () => {
     await p.ir('puestas');
     igual([1, 1, 30], [await p.n('.control-puesta path.c-banda'), await p.n('.control-puesta path.c-centro'), await p.n('.control-puesta circle.c-dia')]);
-    contiene(await p.texto('.control-estado'), 'Vuestras gallinas ponen', 'huevos al día', 'Lo normal con 8 gallinas, de');
+    contiene(await p.texto('.control-puesta .control-estado'), 'Vuestras gallinas ponen', 'huevos al día', 'Lo normal con 8 gallinas, de');
     igual(1, await p.n('.reparto-puesta path.r-curva'));
     if (await p.n('.reparto-puesta path.g-bar') < 3) throw new Error('faltan barras');
     contiene(await p.texto('.reparto-puesta'), 'N(', 'Parecido con la curva', 'Jarque-Bera');
@@ -472,6 +472,21 @@ async function ana() {
     await p.ev(`(() => { const s = document.querySelector('.tendencia svg'), l = s.querySelector('.t-sube').getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: l.left + 2, clientY: l.top, bubbles: true })); })()`);
     contiene(await p.texto('.tendencia .g-tip'), 'Media de 14 días', 'Tendencia', '▲');
     await p.sana('tendencia');
+  });
+  await t('F08-S26 Cambiar entre barras y velas', async () => {
+    await p.irTodo('puestas');
+    await p.espera(`document.querySelector('.velas')`, 'las velas');
+    await p.pulsa('[data-semana-vista="velas"]');
+    igual([true, false], await p.ev(`['barras', 'velas'].map((v) => document.querySelector('[data-semana="' + v + '"]').hidden)`));
+    let completas = 0;
+    for (let n = -60; n <= -7; n++) if (new Date(`${D(n)}T12:00`).getDay() === 1) completas++;
+    igual([completas - 1, completas - 1], [await p.n('.velas g.vela'), await p.n('.velas .ve-temp')]);
+    contiene(await p.texto('[data-semana="velas"]'), 'Semana del', 'huevos al día, frente a', 'con las 8 gallinas de ahora');
+    await p.ev(`(() => { const s = document.querySelector('.velas svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 50, clientY: r.top + 60, bubbles: true })); })()`);
+    contiene(await p.texto('.velas .g-tip'), 'La anterior', 'Peor y mejor día', '🌡️ media');
+    await p.sana('velas');
+    await p.pulsa('[data-semana-vista="barras"]');
+    igual(false, await p.ev(`document.querySelector('[data-semana="barras"]').hidden`));
   });
   await t('F08-S15 Las cifras se leen en huevos', async () => {
     const d = (await p.api('GET', `gallinas.php?desde=${D(-5)}&hasta=${D(0)}`)).control.dias.at(-1);

@@ -16,6 +16,7 @@ import { filaEntrada } from '../comun/recibidos.js';
 import { filaRecogida, recogidasPorDia } from '../comun/recogidas.js';
 import { htmlReparto } from '../comun/reparto.js';
 import { htmlTendencia } from '../comun/tendencia.js';
+import { htmlVistasSemana, rellenarVelas } from '../comun/velas.js';
 
 export async function pintarMapa(sec) {
   if (!sec) return;
@@ -108,10 +109,11 @@ export async function vistaPuestas(el) {
         ${htmlGrafico({ titulo: 'Huevos por gallina y día', puntos: porGallina, hitos: hitosEnPuntos(hitos, porGallina, 1), media: conMedia, pasoMin: 0.1,
           fmt: (v) => (v === null ? 'Sin dato' : `${dec(v)} por gallina`), fmtEje: dec, colEtq: 'Día', colValor: 'Huevos por gallina' })}
       </div>` : ''}
-      <div class="grafico-bloque">
+      <div class="grafico-bloque" data-semanas>
         <h2>Huevos por semana</h2>
+        ${htmlVistasSemana(`
         <p class="g-sub">Semanas de lunes a domingo${porSemana.length && (porSemana[0].clave < desde || sumarDias(porSemana.at(-1).clave, 6) > hasta) ? '; la primera o la última pueden estar incompletas' : ''}.</p>
-        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, hitos: hitosEnPuntos(hitos, porSemana, 7), colEtq: 'Semana' })}
+        ${htmlGrafico({ ...comun, titulo: 'Huevos puestos por semana', puntos: porSemana, hitos: hitosEnPuntos(hitos, porSemana, 7), colEtq: 'Semana' })}`)}
       </div>`;
   }
 
@@ -147,8 +149,9 @@ export async function vistaPuestas(el) {
         : '<p class="vacio">No hay huevos recibidos en este periodo.</p>'}
     </section>`;
   pintarMapa($('#mapa-calor', el)).catch(() => {});
-  // El tiempo llega aparte (Open-Meteo): su tarjeta y el reparto por meses se rellenan solos cuando está (los nodos siguen siendo los mismos al mover la vista).
+  // El tiempo llega aparte (Open-Meteo): su tarjeta, el reparto por meses y las velas se rellenan solos cuando está (los nodos siguen siendo los mismos al mover la vista).
   const clima = cargarClima(f);
   rellenarClima($('[data-clima]', el), clima);
   rellenarCresta($('.reparto-puesta', el), clima);
+  rellenarVelas($('[data-semanas]', el), clima, f);
 }

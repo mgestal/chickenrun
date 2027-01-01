@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, tendencia_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js, tendencia.js, reparto.js y cresta.js (por meses), con los cálculos de js/nucleo/estadistica.js.
+# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, tendencia_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js, tendencia.js, reparto.js, cresta.js (por meses) y velas.js (por semanas), con los cálculos de js/nucleo/estadistica.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F08
@@ -182,3 +182,28 @@ Feature: Gráficas de puesta con los hitos del gallinero
       When una persona abre Puestas
       Then la tarjeta dice si la puesta sube, baja o está estable, y desde cuándo
       And cada escalón sale en verde o en rojo, con su fecha
+
+  Rule: Las velas deben comparar la media de cada semana terminada con la de la anterior, y no dar color a un cambio pequeño
+
+    @F08-S24
+    Scenario: El color de cada vela
+      Given 10 gallinas y cinco semanas con medias de 5, 6, 6,5, 4 y 5 huevos al día
+      When una persona mira las velas
+      Then la segunda semana es alcista, la tercera no tiene cambio claro, la cuarta es bajista y la quinta es alcista
+      And cada vela empieza en la media de la semana anterior y su línea va del peor al mejor día
+      And la primera semana no tiene vela
+
+    @F08-S25
+    Scenario: Lo que no cambia el color
+      Given semanas de 10 gallinas con 6 huevos al día
+      When llegan otras 10 gallinas y ponen 12 entre todas
+      Then la vela no tiene cambio claro
+      And un domingo sin recogida reparte los huevos del lunes entre los dos días
+      And la semana que no ha terminado no sale
+
+    @F08-S26
+    Scenario: Cambiar entre barras y velas
+      Given 60 días con puestas y tiempo
+      When una persona pulsa «Velas» en «Huevos por semana»
+      Then sale una vela por semana, con su temperatura media debajo
+      And al pulsar «Barras» vuelven las barras

@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 (async () => {
-  const { rectaRegresion, formulaRecta, correlacionIntervalo, repartoPuesta, diasDeReparto, porMeses, densidad, agruparPorTiempo } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
+  const { rectaRegresion, formulaRecta, correlacionIntervalo, repartoPuesta, diasDeReparto, porMeses, densidad, agruparPorTiempo, velasSemanales } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
   const { matrizQr } = await import(pathToFileURL(path.join(process.argv[2], 'qr.js')));
   const { htmlDocenas, huevosDebajo } = await import(pathToFileURL(path.join(process.argv[2], 'util.js')));
   let mal = 0;
@@ -72,6 +72,22 @@ const { pathToFileURL } = require('url');
     }
     cerca(1 / (0.5 * Math.sqrt(2 * Math.PI)), densidad(g([5, 5, 5, 5]))(5), 'altura con medio huevo de ancho');
   });
+  const serie = (l, g = () => 10) => Object.fromEntries(l.map((h, i) => [new Date(Date.UTC(2025, 2, 3 + i)).toISOString().slice(0, 10), [h, g(i)]]));   // desde el lunes 3 de marzo
+  const sem = (h) => Array(7).fill(h), r6 = (v) => Math.round(v * 1e6) / 1e6;
+  test('F08-S24 El color de cada vela', () => {
+    const v = velasSemanales(serie([...sem(5), ...sem(6), 6, 7, 6, 7, 6, 7, 6.5, 2, 6, 4, 4, 4, 4, 4, ...sem(5)]), '2025-03-03', '2025-04-06');
+    mismo([['2025-03-10', 0.5, 0.6, 'sube'], ['2025-03-17', 0.6, 0.65, 'igual'], ['2025-03-24', 0.65, 0.4, 'baja'], ['2025-03-31', 0.4, 0.5, 'sube']], v.map((x) => [x.lunes, r6(x.de), r6(x.a), x.sentido]));
+    mismo([0.2, 0.6], [v[2].min, v[2].max]);
+  });
+  test('F08-S25 Lo que no cambia el color', () => {
+    const v = velasSemanales(serie([...sem(6), ...sem(12)], (i) => (i < 7 ? 10 : 20)), '2025-03-03', '2025-03-16');
+    mismo([['igual', 0.6, 0.6]], v.map((x) => [x.sentido, r6(x.de), r6(x.a)]));
+    const h = [...sem(6), ...sem(6), ...sem(6)];
+    h[13] = 0; h[14] = 12;
+    const w = velasSemanales(serie(h), '2025-03-03', '2025-03-23');
+    mismo([[0.6, 0.6], [0.6, 0.6]], w.map((x) => [r6(x.min), r6(x.max)]));
+    mismo(1, velasSemanales(serie(h), '2025-03-03', '2025-03-22').length);
+  });
   test('F11-S16 Cada día va a su grupo', () => {
     const fs = ['2025-03-01', '2025-03-02', '2025-03-03', '2025-03-04', '2025-03-05'], ds = fs.map((fecha) => ({ fecha }));
     const ver = (...a) => agruparPorTiempo(ds, ...a).map((l) => l.map((d) => Number(d.fecha.slice(8))));
@@ -94,6 +110,6 @@ const { pathToFileURL } = require('url');
       if (h !== huella) throw new Error(`${n} letras: el código no es el de referencia`);
     }
   });
-  console.log(`cálculos: 10 tests, ${mal} fallos\n`);
+  console.log(`cálculos: 12 tests, ${mal} fallos\n`);
   process.exit(mal ? 1 : 0);
 })();
