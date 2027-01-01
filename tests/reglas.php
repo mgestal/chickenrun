@@ -43,6 +43,28 @@ test('F02-S19 Un saco cuenta por lo consumido', function () {
     venta('2026-12-02', 1, ['total_cent' => 2000]);
     igual([1000, 'verde'], [salud_financiera('2026-12-10')['mes']['resultado_cent'], salud_financiera('2026-12-10')['mes']['color']]);
 });
+test('F02-S23 El beneficio de cada mes', function () {
+    puestas(db(), '2026-11-09', 6);
+    gasto(db(), '2026-10-20', 'Medicamentos', 999);
+    venta('2026-11-12', 1, ['total_cent' => 1000]); gasto(db(), '2026-11-12', 'Medicamentos', 5300);
+    venta('2026-12-05', 1, ['total_cent' => 900]); gasto(db(), '2026-12-05', 'Medicamentos', 500);
+    comedero(db(), '2026-12-01');
+    $r = resultados_periodos('2026-12-10');
+    igual([['2026-11-01', '2026-11-30', 1000, 5300, -4300, false], ['2026-12-01', '2026-12-10', 900, 500, 400, true]], array_map('array_values', $r['meses']));
+    igual(salud_financiera('2026-12-10')['mes']['resultado_cent'], $r['meses'][1]['resultado_cent']);
+});
+test('F02-S24 El beneficio de cada semana', function () {
+    igual(['meses' => [], 'semanas' => []], resultados_periodos('2026-12-10'));
+    puestas(db(), '2026-11-09', 6);
+    venta('2026-11-15', 1, ['total_cent' => 1000]); gasto(db(), '2026-11-16', 'Medicamentos', 300); venta('2026-12-10', 1, ['total_cent' => 700]);
+    $r = resultados_periodos('2026-12-10');
+    igual(['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07'], array_column($r['semanas'], 'desde'));
+    igual([1000, -300, 0, 0, 700], array_column($r['semanas'], 'resultado_cent'));
+    igual(['2026-11-15', '2026-12-10', true], [$r['semanas'][0]['hasta'], $r['semanas'][4]['hasta'], $r['semanas'][4]['en_curso']]);
+    igual(array_sum(array_column($r['meses'], 'resultado_cent')), array_sum(array_column($r['semanas'], 'resultado_cent')));
+    $m = resultados_periodos('2028-03-31')['meses'];   // un 31: restar meses no debe saltarse ninguno
+    igual([12, '2027-04-01', '2028-02-01', '2028-02-29'], [count($m), $m[0]['desde'], $m[10]['desde'], $m[10]['hasta']]);
+});
 test('Semáforo: límites de ± 4 € y meses de distinta duración', function () {
     igual(['rojo', 'ambar', 'ambar', 'ambar', 'verde'], array_map('salud_color', [-401, -400, 0, 400, 401]));
     puestas(db(), '2026-01-01', 6);

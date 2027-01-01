@@ -177,6 +177,7 @@ test('F02-S3 Sin puestas no hay coste por docena', function () {
 // El interruptor está en el navegador, que resta amortizacion_cent (y inmovilizado_compras_cent en caja): aquí, las cifras.
 test('El semáforo, solo para administradores', function () {
     bien(403, 'GET', 'informes.php?tipo=salud', null, 'Leo');
+    bien(403, 'GET', 'informes.php?tipo=resultados', null, 'Leo');
     igual(['mes', 'dias30'], array_keys(bien(200, 'GET', 'informes.php?tipo=salud')));
 });
 test('F02-S4 Sin amortización, el coste por docena queda a cero', function () {

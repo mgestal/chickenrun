@@ -317,6 +317,9 @@ switch ($_GET['tipo'] ?? '') {
     case 'salud':                                   // Informes → Dinero: el semáforo; no depende del periodo
         responder(salud_financiera());
 
+    case 'resultados':                              // Informes → Dinero: ingresos y beneficio por meses y semanas
+        responder(resultados_periodos());
+
     case 'balance':
         [$desde, $hasta] = rango();
         $ingresos = escalar('SELECT COALESCE(SUM(total_cent), 0) FROM ventas WHERE fecha BETWEEN ? AND ?', [$desde, $hasta]);

@@ -542,6 +542,24 @@ async function ana() {
     igual(antes, await p.texto('.salud'));
     await p.sana('salud');
   });
+  await t('F02-S25 Cambiar entre meses y semanas', async () => {
+    await p.ir('dinero');
+    const r = await p.api('GET', 'informes.php?tipo=resultados');
+    const cuantos = async () => [await p.n('.resultados path.re-neto'), await p.n('.resultados .re-cifra')];
+    igual([r.meses.length, r.meses.length], await cuantos());
+    contiene(await p.texto('[data-resultados-resumen]'), 'Este mes, hasta hoy', 'cobrado', 'gastado');
+    await p.sana('ingresos por meses');
+    await p.pulsa('[data-resultados-vista="semanas"]');
+    igual([r.semanas.length, r.semanas.length], await cuantos());
+    const antes = await p.texto('.resultados');
+    contiene(antes, 'Esta semana, hasta hoy', 'Semana del');
+    await p.ev(`(() => { const s = document.querySelector('.resultados svg'), b = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: b.left + 60, clientY: b.top + 60, bubbles: true })); })()`);
+    contiene(await p.texto('.resultados .g-tip'), 'Cobrado', 'Gastado');
+    await p.sana('ingresos por semanas');
+    await p.repinta(() => p.pulsa('.filtro-informes [data-preset="todo"]'));
+    igual(antes, await p.texto('.resultados'));
+    await p.pulsa('[data-resultados-vista="meses"]');
+  });
   await t('F02-S22 El semáforo del mes sale desde el día 5', async () => {
     const sale = (dia) => p.ev(`(async () => {
       const x = { desde: '2026-12-01', hasta: '2026-12-${dia}', ingresos_cent: 900, coste_cent: 500, resultado_cent: 400, color: 'ambar', antes: null };

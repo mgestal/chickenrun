@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir las v208 a v212 a InfinityFree (propietario).
+- Subir las v208 a v213 a InfinityFree (propietario).
 - En un móvil real: confirmar que ya no sale «La app no puede arrancar» y probar las gráficas de Puestas (también las dos de la v204), los récords, el podio y Tirachinas.
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 
 LAST
 ----
+- v213: ingresos y beneficio por meses y semanas, en Informes (F02-S23 a S25). Probada con tests en Chromium.
 - v212: velas por semana, con el botón «Barras / Velas» (F08-S24 a S26). Probada con tests en Chromium.
 - v211: tendencia de la puesta, escalera sobre el calendario (F08-S19 a S23). Probada con tests en Chromium y por HTTP.
-- v210: en los violines, calor desde 24° de máxima (F11-S16). Probada con tests en Chromium.
 
 BLOCK
 -----

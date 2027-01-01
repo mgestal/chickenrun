@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), super_lib.php, informes.php?tipo=balance|acumulado y las tarjetas de Informes. El semáforo: salud_financiera() de sacos_lib.php y js/comun/salud.js.
+# Código: sacos_lib.php (coste_segun_consumo, costes_periodo, coste_acumulado), stock_lib.php (precio_medio_venta, ingresos_ideales), super_lib.php, informes.php?tipo=balance|acumulado y las tarjetas de Informes. El semáforo: salud_financiera() de sacos_lib.php y js/comun/salud.js. Por meses y semanas: resultados_periodos() y js/comun/resultados.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F02
@@ -187,3 +187,28 @@ Feature: Coste de los huevos propios por docena
       When el administrador abre Informes
       Then la tarjeta de beneficio o pérdida por docena dice también el margen neto por huevo, en céntimos
       And lo cobrado por los huevos recibidos no cuenta
+
+  Rule: Los ingresos y el beneficio de cada mes y cada semana deben salir con las cuentas del semáforo
+
+    @F02-S23
+    Scenario: El beneficio de cada mes
+      Given la primera recogida fue el 9 de noviembre y es 10 de diciembre
+      And en noviembre se cobraron 10 € y se gastaron 53 €, y en diciembre se han cobrado 9 € y gastado 5 €, más un comedero
+      When el administrador mira los meses
+      Then noviembre tiene 43 € de pérdida y diciembre, aún en curso, 4 € de beneficio
+      And octubre no sale, porque aún no había recogidas
+
+    @F02-S24
+    Scenario: El beneficio de cada semana
+      Given la primera recogida fue el lunes 9 de noviembre y es jueves 10 de diciembre
+      When el administrador mira las semanas
+      Then salen 5, de lunes a domingo, y la última llega hasta hoy
+      And suman lo mismo que los meses desde la primera recogida
+      And nunca salen más de 12
+
+    @F02-S25
+    Scenario: Cambiar entre meses y semanas
+      Given el administrador abre Informes
+      When pulsa «Por semanas» en «Ingresos y beneficio»
+      Then ve lo cobrado, lo gastado y el beneficio de cada semana
+      And no cambia al elegir otras fechas

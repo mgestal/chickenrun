@@ -119,6 +119,7 @@ Para instalarla en un hosting, sigue [Instalación](#instalación).
 
 ### 📊 Informes
 - **Salud financiera:** semáforo del mes en curso, frente a los mismos días del mes anterior, y de los últimos 30 días.
+- **Ingresos y beneficio:** lo cobrado, lo gastado (según consumo) y el beneficio de cada uno de los 12 últimos meses o semanas.
 - **Resúmenes**, para toda la familia: el resumen de cada mes y el del año, con el mejor y el peor día, semana y mes, la comparación con el mismo tramo del año anterior, adónde fueron los huevos (todos y solo los propios), el día más frío, el más caluroso y el más lluvioso, quién recogió más y quién ganó más apuestas. El dinero, con el inmovilizado o sin él, y los compradores solo salen a los administradores.
 - Solo para administradores, otras tres pestañas: **Dinero**, **Autoconsumo** y **Gallinas** (edad de cada lote, contada desde su compra, y conversión del pienso). Al imprimir o guardar como PDF salen esas tres.
 - **Balance** del periodo: stock al inicio, huevos que entran y salen, stock al final (con la comprobación de que cuadra), ingresos, gastos y resultado, y el **almacén**: lo que vale el pienso y el saneamiento sin consumir y el inmovilizado sin amortizar, al principio y al final del periodo.

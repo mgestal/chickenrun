@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v213 - 2027-01-01
+
+### Añadido
+
+- Informes, Dinero: «Ingresos y beneficio», con lo cobrado, lo gastado y el beneficio de los 12 últimos meses o semanas. Con las cuentas del semáforo: los sacos según se gastan y sin el inmovilizado.
+
 ## v212 - 2027-01-01
 
 ### Añadido

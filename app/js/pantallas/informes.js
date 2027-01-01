@@ -11,6 +11,7 @@ import {
 import { pintarResumenes } from '../comun/anio.js';
 import { chipEdad, chipRango } from '../comun/frescura.js';
 import { htmlEdadGallinas } from '../comun/gallinas.js';
+import { activarResultados, htmlResultados } from '../comun/resultados.js';
 import { htmlSalud } from '../comun/salud.js';
 
 /** Informes: una fila por cada salida de autoconsumo del periodo (paginada), con su frescura al salir. */
@@ -287,7 +288,7 @@ export async function vistaInformes(el, todo = false) {
   const q = `desde=${f.desde}&hasta=${f.hasta}`;
   const ant = periodoAnterior(f.desde, f.hasta);
   const balDe = (p) => api(`informes.php?tipo=balance&desde=${p.desde}&hasta=${p.hasta}`).catch(() => null);
-  const [comp, bal, balAnt, balCompleto, acum, gal, salud] = await Promise.all([
+  const [comp, bal, balAnt, balCompleto, acum, gal, salud, resultados] = await Promise.all([
     ver('huevos') ? api(`informes.php?tipo=compradores&${q}`) : null,
     api(`informes.php?tipo=balance&${q}`),
     ant ? balDe(ant) : null,
@@ -295,6 +296,7 @@ export async function vistaInformes(el, todo = false) {
     ver('dinero') ? htmlAcumulado() : '',
     ver('gallinas') ? api('gallinas.php?lotes=1') : null,
     ver('dinero') ? api('informes.php?tipo=salud').catch(() => null) : null,
+    ver('dinero') ? api('informes.php?tipo=resultados').catch(() => null) : null,
   ]);
   // Comparación con el periodo anterior: variación en % (huevos, ingresos, gastos) o en euros (balances, costes por docena).
   // bueno: 1 si subir es bueno (verde), -1 si es malo (rojo), 0 neutro.
@@ -486,7 +488,7 @@ export async function vistaInformes(el, todo = false) {
   const parte = (k) => (todo ? `<h2 class="imp-parte">${INFORMES_TABS[k]}</h2>` : '');
   el.innerHTML = `
     ${htmlPestanas(INFORMES_TABS, tab)}
-    ${ver('dinero') ? htmlSalud(salud) : ''}
+    ${ver('dinero') ? htmlSalud(salud) + htmlResultados(resultados) : ''}
     <section class="tarjeta bloque filtro-informes">${htmlFiltroFechas(f, '', `
         <a class="btn btn-peq" href="api/informes.php?tipo=exportar&${q}" download title="Movimientos del periodo en CSV, para abrirlos con una hoja de cálculo" aria-label="Movimientos en CSV">⬇️<span class="txt"> Movimientos CSV</span></a>
         <button type="button" class="btn btn-peq" data-accion="imprimir" data-titulo="${esc(`Informes · ${fmtFecha(f.desde)} – ${fmtFecha(f.hasta)}`)}" title="Imprime los informes del periodo o guárdalos como PDF" aria-label="Imprimir o PDF">🖨️<span class="txt"> Imprimir / PDF</span></button>`)}
@@ -577,6 +579,7 @@ export async function vistaInformes(el, todo = false) {
     ${ver('gallinas') ? `${parte('gallinas')}
     ${htmlEdadGallinas(gal)}
     ${htmlConversion(bal.conversion, B?.conversion, varCard)}` : ''}`;
+  activarResultados(el, resultados);
 }
 
 // Referencias por docena (kg de pienso): líneas comerciales intensivas y gallinas camperas, autóctonas o caseras.

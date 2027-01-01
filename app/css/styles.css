@@ -1365,3 +1365,15 @@ path.t-media { fill: none; stroke: var(--primario); stroke-width: 1.2; opacity: 
 .ve-signo { fill: var(--ve); font-size: 10px; }
 .ve-temp { fill: #C0392B; font-size: 11px; }
 .g-leyenda i.ve-sube, .g-leyenda i.ve-baja, .g-leyenda i.ve-igual { background: var(--ve); }
+
+/* Ingresos y beneficio (resultados.js) */
+rect.re-ingreso { fill: var(--c-venta); opacity: .8; }
+rect.re-coste { fill: var(--c-gasto); opacity: .7; }
+.re-grupo.en-curso { opacity: .5; }
+path.re-neto { fill: var(--tinta); stroke: #fff; stroke-width: 1.5; }
+.re-cifra { font-size: 11px; font-weight: 700; fill: var(--tinta); }
+.re-cifra.positivo { fill: var(--c-venta); }
+.re-cifra.negativo { fill: var(--c-gasto); }
+.g-leyenda i.re-ingreso { background: var(--c-venta); }
+.g-leyenda i.re-coste { background: var(--c-gasto); }
+.g-leyenda i.re-neto { background: var(--tinta); width: .55rem; height: .55rem; transform: rotate(45deg); }

@@ -446,6 +446,40 @@ function salud_financiera(?string $hoy = null): array
             'dias30' => $frente($cifras($mas($hoy, '-29 days'), $hoy), $mas($hoy, '-59 days'), $mas($hoy, '-30 days'))];
 }
 
+const RESULTADOS_PERIODOS = 12;   // meses y semanas de la gráfica de ingresos y beneficio
+
+/**
+ * Ingresos, coste y resultado de los últimos meses y semanas (de lunes a domingo), con las cuentas del semáforo: todo lo cobrado − gastos según consumo,
+ * sin la amortización. Desde el mes o la semana de la primera recogida; el último llega hasta hoy.
+ * → {meses, semanas: [{desde, hasta, ingresos_cent, coste_cent, resultado_cent, en_curso}]}, del más antiguo al más reciente.
+ */
+function resultados_periodos(?string $hoy = null): array
+{
+    $hoy ??= date('Y-m-d');
+    $primera = db()->query('SELECT MIN(fecha) FROM puestas')->fetchColumn() ?: null;
+    if (!$primera || $primera > $hoy) return ['meses' => [], 'semanas' => []];
+    $lineas = sacos_lineas();
+    $ventas = db()->prepare('SELECT COALESCE(SUM(total_cent), 0) FROM ventas WHERE fecha BETWEEN ? AND ?');
+    $directos = db()->prepare('SELECT COALESCE(SUM(g.importe_cent), 0) FROM gastos g JOIN categorias c ON c.id = g.categoria_id
+                               WHERE ' . SQL_GASTO_DIRECTO . ' AND g.fecha BETWEEN ? AND ?');
+    $mas = fn(string $f, string $x) => date('Y-m-d', strtotime("$f 12:00 $x"));
+    $serie = function (string $ini, string $paso) use ($hoy, $primera, $lineas, $ventas, $directos, $mas): array {
+        $out = [];
+        for ($d = $ini; count($out) < RESULTADOS_PERIODOS; $d = $mas($d, "-1 $paso")) {
+            $fin = $mas($mas($d, "+1 $paso"), '-1 day');
+            if ($fin < $primera) break;
+            $h = min($fin, $hoy);
+            $ventas->execute([$d, $h]);
+            $directos->execute([$d, $h]);
+            $ingresos = (int) $ventas->fetchColumn();
+            $coste = coste_segun_consumo((int) $directos->fetchColumn(), $lineas, [], $d, $h)['coste'];
+            $out[] = ['desde' => $d, 'hasta' => $h, 'ingresos_cent' => $ingresos, 'coste_cent' => $coste, 'resultado_cent' => $ingresos - $coste, 'en_curso' => $fin >= $hoy];
+        }
+        return array_reverse($out);
+    };
+    return ['meses' => $serie(substr($hoy, 0, 8) . '01', 'month'), 'semanas' => $serie($mas($hoy, '-' . (date('N', strtotime($hoy)) - 1) . ' days'), 'week')];
+}
+
 /** Coste según consumo acumulado desde $desde hasta cada día: [fecha => coste_segun_consumo()]. El último día coincide con costes_periodo(). */
 function coste_acumulado(string $desde, string $hasta): array
 {

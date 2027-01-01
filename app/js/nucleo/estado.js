@@ -27,6 +27,7 @@ export const estado = {
   climaTramo: 'anual',      // Temperatura y luz: tramo de las barras de relación ('anual' o 'periodo')
   violin: { factor: 'lluvia', retraso: 0 },   // Violines: lluvia | temperatura; 0, el tiempo del mismo día; 1, el del anterior
   repartoVista: 'conjunto', // Reparto de la puesta: conjunto | meses
+  resultadosVista: 'meses', // Ingresos y beneficio: meses | semanas
   semanaVista: 'barras',   // Huevos por semana: barras | velas
   crestaColor: 'temp',      // Reparto por meses: color por temp | luz
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
