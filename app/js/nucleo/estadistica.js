@@ -59,7 +59,7 @@ export const NORMAL_MIN_DIAS = 30;
 
 /**
  * Reparto de la puesta en huevos por cada 10 gallinas, y su parecido con la normal de la misma media y desviación típica.
- * dias: [[huevos, gallinas]]; gallinas: las habituales. Cada barra es un huevo más con esas gallinas (o varios, para no pasar de 14 barras):
+ * dias: [[huevos, gallinas]]; gallinas: las de hoy. Cada barra es un huevo más con esas gallinas (o varios, para no pasar de 14 barras):
  * con otro ancho saldrían huecos, porque los huevos son enteros. Por lo mismo, un día con otro número de gallinas se reparte entre las barras que
  * abarca su huevo (n puede llevar decimales).
  * → {n, media, desv, ancho, barras: [{centro, n, huevos: [de, a]}], ajuste}. ajuste (null con menos de NORMAL_MIN_DIAS días o sin variación):

@@ -87,7 +87,8 @@ async function pagina(usuario) {
     },
     /** Una pantalla con todo el periodo: «Este mes», el día 1, solo tiene un día. */
     irTodo: async (hash) => { await p.ir(hash); await p.repinta(() => p.pulsa('[data-preset="todo"]')); },
-    cierra: () => ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`),
+    /** Cierra las ventanas y espera a su evento close, que llega después: con él la app las quita. */
+    cierra: () => ev(`Promise.all([...document.querySelectorAll('dialog[open]')].map((d) => new Promise((r) => { d.addEventListener('close', () => r(), { once: true }); d.close(); }))).then(() => true)`),
     /** Ancho de la ventana: 400, el móvil; 1100, el ordenador. */
     ancho: (width) => c('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 820 }),
     /** Ni errores ni nada que se salga a lo ancho, en la página o en la ventana abierta. */
@@ -395,7 +396,7 @@ async function ana() {
     contiene(await p.texto('.reparto-puesta'), 'N(', 'Parecido con la curva', 'Jarque-Bera');
     for (const g of ['.control-puesta', '.reparto-puesta']) {
       await p.ev(`(() => { const s = document.querySelector('${g} svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + r.width * .8, clientY: r.top + 60, bubbles: true })); })()`);
-      contiene(await p.texto(`${g} .g-tip`), 'gallinas');
+      contiene(await p.texto(`${g} .g-tip`), g === '.reparto-puesta' ? 'con las 8 gallinas de ahora' : 'gallinas');
     }
     await p.sana('control y reparto');
   });

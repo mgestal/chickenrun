@@ -1075,6 +1075,15 @@ test('F08-S10 Los días sin recogida no deforman el reparto', function () {
     igual([[[6, 10], [6, 10], [6, 10]], 2, 10, D(-5), D(-1)], [$r['dias'], $r['quitados'], $r['gallinas'], $r['desde'], $r['hasta']]);
 });
 
+test('F08-S14 La conversión a huevos usa las gallinas de hoy', function () {
+    global $P;
+    alta($P, 'gallinas', ['fecha' => D(-8), 'cantidad' => 7, 'motivo' => 'inicial', 'usuario_id' => 1]);
+    alta($P, 'gallinas', ['fecha' => D(-3), 'cantidad' => -1, 'motivo' => 'muerte', 'usuario_id' => 1]);
+    for ($n = -8; $n < 0; $n++) puestas($P, D($n), 4);
+    $r = graficas(D(-1))['reparto'];
+    igual([6, 5, 3], [$r['gallinas'], count(array_keys(array_column($r['dias'], 1), 7)), count(array_keys(array_column($r['dias'], 1), 6))]);
+});
+
 // ---------------------------------------------------------------- F09 Récords de puesta
 
 function records(): array { return bien(200, 'GET', 'informes.php?tipo=records', null, 'Leo')['records']; }

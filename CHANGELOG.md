@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v205 - 2027-01-01
+
+### Corregido
+
+- Puestas, «Reparto de la puesta»: las barras y su recuadro se convierten a huevos con las gallinas que hay ahora, no con las que hubo más días.
+
 ## v204 - 2027-01-01
 
 ### Añadido

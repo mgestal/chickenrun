@@ -256,7 +256,7 @@ function control_puesta(string $desde, string $hasta): ?array
 /**
  * Días para el reparto de la puesta (histograma): los 365 que acaban ayer o en la última recogida. Se quitan los días sin recogida y el
  * siguiente, que suele llevar los huevos de los dos. No depende del filtro. null si no queda ninguno.
- * → {desde, hasta, quitados, gallinas (las de más días), dias: [[huevos, gallinas]]}. Los cálculos, en js/nucleo/estadistica.js.
+ * → {desde, hasta, quitados, gallinas (las de hoy; si no queda ninguna, las del último día), dias: [[huevos, gallinas]]}. Los cálculos, en js/nucleo/estadistica.js.
  */
 function reparto_puesta(): ?array
 {
@@ -265,21 +265,19 @@ function reparto_puesta(): ?array
     if (!$primera || $primera > $ayer) return null;
     $hasta = min($ultima, $ayer);
     $desde = max($primera, date('Y-m-d', strtotime("$hasta -364 days")));
-    $dias = $censo = [];
+    $dias = [];
     $quitados = 0;
     $antes = 1;
     foreach (puesta_y_censo($desde, $hasta) as [$huevos, $gallinas]) {
         if ($gallinas && $huevos && $antes) {
             $dias[] = [$huevos, $gallinas];
-            $censo[$gallinas] = ($censo[$gallinas] ?? 0) + 1;
         } elseif ($gallinas) {
             $quitados++;
         }
         $antes = $huevos;
     }
     if (!$dias) return null;
-    arsort($censo);
-    return ['desde' => $desde, 'hasta' => $hasta, 'quitados' => $quitados, 'gallinas' => array_key_first($censo), 'dias' => $dias];
+    return ['desde' => $desde, 'hasta' => $hasta, 'quitados' => $quitados, 'gallinas' => gallinas_en() ?: end($dias)[1], 'dias' => $dias];
 }
 
 /**

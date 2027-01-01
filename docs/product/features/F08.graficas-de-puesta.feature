@@ -88,6 +88,12 @@ Feature: Gráficas de puesta con los hitos del gallinero
       Then el reparto cuenta 3 días
       And dice que ha dejado fuera 2
 
+    @F08-S14
+    Scenario: La conversión a huevos usa las gallinas de hoy
+      Given hubo 7 gallinas durante 5 días y después 6 durante 3 días
+      When una persona abre Puestas
+      Then cada barra del reparto es un huevo de las 6 gallinas que hay ahora
+
     @F08-S11
     Scenario: Un reparto compatible con la normal
       Given 40 días de 10 gallinas: 4 con 3 huevos, 8 con 4, 16 con 5, 8 con 6 y 4 con 7

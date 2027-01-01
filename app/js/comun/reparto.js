@@ -78,7 +78,7 @@ function dibujarReparto(cont, { r, gallinas }) {
     hov.setAttribute('x', m.l + slot * i);
     hov.setAttribute('visibility', 'visible');
     const [a, z] = b.huevos;
-    tip.innerHTML = `<b>${num(b.centro)} por cada 10 gallinas</b><br>${a === z ? `${fmtNum(a)} ${a === 1 ? 'huevo' : 'huevos'}` : `De ${fmtNum(a)} a ${fmtNum(z)} huevos`} con ${fmtNum(gallinas)} ${gallinas === 1 ? 'gallina' : 'gallinas'}<br>${diasTxt(Math.round(b.n))} (${pct(b.n / r.n)})`
+    tip.innerHTML = `<b>${num(b.centro)} por cada 10 gallinas</b><br>${a === z ? `${fmtNum(a)} ${a === 1 ? 'huevo' : 'huevos'}` : `De ${fmtNum(a)} a ${fmtNum(z)} huevos`} con ${gallinas === 1 ? 'la gallina' : `las ${fmtNum(gallinas)} gallinas`} de ahora<br>${diasTxt(Math.round(b.n))} (${pct(b.n / r.n)})`
       + (r.ajuste ? `<br>Con la curva normal: ${num(curva(b.centro))}` : '');
     tip.hidden = false;
     tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, x(b.centro) - tip.offsetWidth / 2))}px`;
