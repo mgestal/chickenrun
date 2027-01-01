@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v203 - 2027-01-01
+
+### Añadido
+
+- Inicio: aviso de los huevos que envejecen, desde los 18 días, con la fecha límite y un botón que propone sacar los más antiguos. En rojo si alguno pasa de 28 días. Sustituye a la línea de la tarjeta Stock.
+
 ## v202 - 2026-12-31
 
 ### Añadido

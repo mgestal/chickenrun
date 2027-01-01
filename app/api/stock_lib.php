@@ -265,6 +265,7 @@ function comprobar_origen(array $salida, bool $completar): void
 // Frescura (edad en días desde la puesta, o desde que se recibieron): 0-2 extrafrescos (recién puestos), 3-9 extrafrescos,
 // 10-21 frescos, 22-28 consumir pronto, más de 28 fuera de fecha preferente («pasados» en el código). Los grados completos están en js/comun/frescura.js (FRESCURA).
 const FRESCURA_PRONTO = 22;
+const FRESCURA_AVISO = 18;   // Inicio avisa desde esta edad (stock_avisos)
 const FRESCURA_PASADO = 29;
 const FRESCURA_LIMITES = [2, 9, 21, 28];   // último día de cada grado (el quinto, pasados, es el resto)
 
@@ -304,6 +305,26 @@ function stock_viejos(?array $lotes = null): array
         $r[$edad >= FRESCURA_PASADO ? 'pasados' : 'pronto'] += $l['huevos'];
     }
     return $r;
+}
+
+/**
+ * Huevos en casa que envejecen, para el aviso de Inicio, de peor a mejor: [{grado, huevos, limite, origen}].
+ * grado: «pasados», «pronto» (limite: último día del más antiguo) o «proximos» (limite: día en que el más antiguo pasa a
+ * «consumir pronto»). origen: el del más antiguo del grupo. Vacío si no hay ninguno de FRESCURA_AVISO días o más.
+ */
+function stock_avisos(): array
+{
+    $r = [];
+    $hoy = strtotime(date('Y-m-d') . ' 12:00');
+    foreach (stock_lotes() as $l) {   // del más antiguo al más nuevo
+        $edad = (int) round(($hoy - strtotime($l['fecha'] . ' 12:00')) / 86400);
+        if ($edad < FRESCURA_AVISO) break;
+        $g = $edad >= FRESCURA_PASADO ? 'pasados' : ($edad >= FRESCURA_PRONTO ? 'pronto' : 'proximos');
+        $dias = $g === 'proximos' ? FRESCURA_PRONTO : FRESCURA_PASADO - 1;
+        $r[$g] ??= ['grado' => $g, 'huevos' => 0, 'limite' => date('Y-m-d', strtotime("{$l['fecha']} 12:00 +$dias days")), 'origen' => $l['origen']];
+        $r[$g]['huevos'] += $l['huevos'];
+    }
+    return array_values($r);
 }
 
 /**

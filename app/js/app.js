@@ -122,9 +122,9 @@ async function accion(btn) {
   try {
     switch (a) {
       case 'nueva-puesta': return await dialogoPuesta();
-      case 'nueva-venta': return await dialogoVenta();
+      case 'nueva-venta': return await dialogoVenta(null, null, false, null, null, btn.dataset.origen ? { origen: btn.dataset.origen } : null);
       case 'nuevo-regalo': return await dialogoVenta(null, null, false, null, 'regalo');
-      case 'para-casa': return await dialogoAutoconsumo();
+      case 'para-casa': return await dialogoAutoconsumo(undefined, false, null, btn.dataset.origen);
       case 'nuevo-autoconsumo': return await dialogoVenta(null, null, false, null, 'autoconsumo');
       case 'nuevo-descarte': return await dialogoVenta(null, null, false, null, 'descarte');
       case 'nuevo-gasto': return await dialogoGasto();

@@ -73,7 +73,7 @@ switch ($_GET['tipo'] ?? '') {
             'mes'           => escalar($sumaPuestas, [date('Y-m-01'), date('Y-m-t')]),
             'stock'         => stock_total(),
             'stock_desde'   => stock_desde(),
-            'frescura'      => stock_viejos(),     // huevos para consumir pronto y pasados
+            'avisos_stock'  => stock_avisos(),     // huevos que envejecen
             'fecha'         => $hoy,
             'ventas_mes'    => $ventasMes,     // null si no es administrador
             'reservados'    => reservados(),   // huevos de los encargos pendientes (solo totales)

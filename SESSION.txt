@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir la v202 al hosting, con `sw.js` al final (propietario). La v195 ya está subida: confirmar que deja de salir «La app no puede arrancar».
+- Subir la v203 al hosting, con `sw.js` al final (propietario). La v195 ya está subida: confirmar que deja de salir «La app no puede arrancar».
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 - Probar en un móvil real las gráficas de Puestas, los récords, los participantes del podio y el giro de Tirachinas (v149).
 
 LAST
 ----
+- v203: aviso en Inicio de los huevos que envejecen, desde los 18 días (F01-S12 a S14). Probada con tests en Chromium.
 - v202: hueveras numeradas en un recuadro, en el stock y en el enlace (F01-S11, F14-S26). Probada con tests en Chromium.
 - v201: gráfica del stock de cada día en Salidas y acceso desde la ventana de Stock (F01-S8 a S10). Probada con tests en Chromium.
-- v200: enlace a Google Maps desde Ajustes y el calendario (F24). Probada con tests en Chromium.
 
 BLOCK
 -----

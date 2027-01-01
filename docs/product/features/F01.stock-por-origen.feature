@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: stock_lib.php (stock_total, stock_simular, stock_por_dia, comprobar_origen), js/pantallas/salidas.js (htmlStockDiario) y js/comun/stock.js.
+# Código: stock_lib.php (stock_total, stock_simular, stock_por_dia, stock_avisos, comprobar_origen), js/pantallas/salidas.js (htmlStockDiario), js/pantallas/inicio.js (htmlAvisoStock) y js/comun/stock.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F01
@@ -97,3 +97,29 @@ Feature: Stock por origen y antigüedad
       And los recibidos siguen la cuenta de los propios: ningún número se repite
       And el total de hueveras de arriba es el último número
       And si solo hay una huevera, no lleva número
+
+  Rule: Inicio debe avisar de los huevos que envejecen, desde 4 días antes de «consumir pronto»
+
+    @F01-S12
+    Scenario: Qué huevos entran en el aviso
+      Given quedan huevos de 17, 18, 21, 22, 28 y 29 días
+      When Leo abre Inicio
+      Then los de 17 días no salen en el aviso
+      And los de 18 y 21 están a punto de pasar a «consumir pronto», con el día en que pasa el más antiguo
+      And los de 22 y 28 son para consumir pronto, con el último día del más antiguo
+      And los de 29 están fuera de fecha preferente
+
+    @F01-S13
+    Scenario: El aviso abre la salida con los huevos más antiguos
+      Given hay 6 huevos recibidos de 19 días
+      When Ana pulsa «+ Salida» en el aviso
+      Then la venta se abre con «Más antiguos» y «Recibidos»
+      And si Leo pulsa «Para casa» en su aviso, también
+      And si no hay huevos de 18 días o más, no hay aviso
+
+    @F01-S14
+    Scenario: Huevos fuera de fecha preferente
+      Given hay 3 huevos de 30 días y 4 de 23
+      When Ana abre Inicio
+      Then el aviso va en rojo y enseña los dos grupos
+      And solo ofrece «Ver stock», para no sacar los de 30 días en una salida

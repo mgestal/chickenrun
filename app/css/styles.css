@@ -799,7 +799,6 @@ dialog.stock-graf:not([open]) { display: none; }
 .sg-frescura { display: flex; flex-wrap: wrap; gap: .25rem .8rem; font-size: .8rem; font-weight: 600; }
 .sg-frescura span { color: var(--fr); white-space: nowrap; }
 .sg-frescura span::before { content: '● '; }
-.aviso-fresc { color: #B5650A; font-weight: 700; }
 
 /* ---------- Calendario: días con notas en el diario ---------- */
 .dia { position: relative; }
@@ -818,6 +817,11 @@ dialog.stock-graf:not([open]) { display: none; }
 .tareas .fila .sub { display: block; }
 .tareas summary { cursor: pointer; color: var(--tinta-suave); font-size: .9rem; }
 .tareas .lista + details { margin-top: .4rem; }
+/* Huevos que envejecen */
+.aviso-stock { border-left: 4px solid var(--amarillo); }
+.aviso-stock.pasados { border-left-color: var(--rojo); background: var(--rojo-claro); }
+.aviso-stock h2 { font-size: 1rem; margin: 0 0 .3rem; }
+.aviso-stock p { margin: .2rem 0 .5rem; }
 .aviso-calor { border-left: 4px solid #D9480F; }
 .aviso-calor h2 { font-size: 1rem; margin: 0 0 .3rem; }
 .aviso-calor p { margin: .2rem 0; }

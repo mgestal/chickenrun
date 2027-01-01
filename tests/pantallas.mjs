@@ -78,6 +78,15 @@ async function pagina(usuario) {
       if (error) throw new Error(error);
     },
     ir: (hash) => p.repinta(() => ev(`location.hash === ${js(`#${hash}`)} ? void dispatchEvent(new Event('hashchange')) : void (location.hash = ${js(hash)})`)),
+    /** Inicio con otros avisos de stock (stock_avisos()) en la respuesta. */
+    inicioCon: async (avisos) => {
+      await ev(`void (() => { const de = window.fetch; window.fetchDe = de;
+        window.fetch = async (...a) => { const x = await de(...a); return String(a[0]).includes('tipo=resumen')
+          ? new Response(JSON.stringify({ ...await x.json(), avisos_stock: ${js(avisos)} }), { status: 200, headers: { 'Content-Type': 'application/json' } }) : x; }; })()`);
+      try { await p.ir('inicio'); } finally { await ev('void (window.fetch = window.fetchDe)'); }
+    },
+    /** Una pantalla con todo el periodo: «Este mes», el día 1, solo tiene un día. */
+    irTodo: async (hash) => { await p.ir(hash); await p.repinta(() => p.pulsa('[data-preset="todo"]')); },
     cierra: () => ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`),
     /** Ancho de la ventana: 400, el móvil; 1100, el ordenador. */
     ancho: (width) => c('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 820 }),
@@ -424,7 +433,7 @@ async function ana() {
     if (new Date().getMonth() || new Date().getDate() > 8) for (const x of b) contiene(x, 'Al ritmo de los últimos', 'no se alcanza');   // con menos de 7 días de año no hay ritmo
   });
   await t('F11-S3 Abrir la gráfica de cada factor', async () => {
-    await p.ir('puestas');
+    await p.irTodo('puestas');
     await p.espera(`document.querySelector('[data-factor]')`, 'los factores');
     const dias = Number((await p.texto('[data-clima]')).match(/(\d+) días/)[1]);
     await p.pulsa('[data-clima-tramo]:not([hidden]) [data-factor]');
@@ -488,7 +497,7 @@ async function ana() {
   await t('F21-S3 Hoy y el mejor día', async () => {
     await p.ir('inicio');
     igual([true, 'huevos'], ((c) => [/^\d+$/.test(c[0]), c[1]])(await cifra('Hoy')));
-    await p.ir('puestas');
+    await p.irTodo('puestas');
     for (const e of ['Media diaria', 'Media semanal', 'Mejor día']) igual(false, (await cifra(e))[0].includes('doc.'));
     contiene((await cifra('Total'))[0], 'doc.');
   });
@@ -543,7 +552,7 @@ async function ana() {
 
   const enlace = '[data-enlace]';
   await t('F14-S14 Abrir el enlace desde el listado de Salidas', async () => {
-    await p.ir('ventas');
+    await p.irTodo('ventas');
     for (const k of ['regalo', 'autoconsumo']) await p.repinta(() => p.pulsa(`[data-tipo-salida="${k}"]`));
     const boton = (id) => `li[data-id="${id}"] [data-accion="enlace-huevera"]`;
     igual([true, true, true, false], [await p.hay(boton(ID.hoy)), await p.hay(boton(ID.regalo)), await p.hay(`li[data-id="${ID.casa}"]`), await p.hay(boton(ID.casa))]);
@@ -554,7 +563,7 @@ async function ana() {
   await t('F14-S16 Los días que tenían al entregarlos', async () => {
     const { entrega, lotes } = await p.api('GET', `enlaces.php?venta_id=${ID.hace3}&huevera=1`);
     igual(D(-3), entrega);
-    await p.ir('ventas');
+    await p.irTodo('ventas');
     await p.pulsa(`li[data-id="${ID.hace3}"] [data-accion="enlace-huevera"]`);
     await p.espera(`document.querySelector('${enlace} [data-e="entregada"]')`);
     await p.pulsa(`${enlace} [data-e="entregada"]`);
@@ -642,6 +651,27 @@ async function ana() {
       try { await (await import('./js/comun/stock.js')).abrirStock(); } finally { window.fetch = de; } })()`);
     igual([1, 0], [await p.n('.stock-graf[open] .carton'), await p.n('.stock-graf[open] .num-caja')]);
     contiene(await p.texto('.stock-graf[open] .sg-cab'), '1 huevera');
+  });
+  await t('F01-S13 El aviso abre la salida con los huevos más antiguos', async () => {
+    await p.inicioCon([{ grado: 'proximos', huevos: 6, limite: D(3), origen: 'recibidos' }]);
+    contiene(await p.texto('.aviso-stock'), '6 huevos a punto de pasar a «consumir pronto»');
+    igual(['Ver stock', '+ Salida'], await p.textos('.aviso-stock .btn'));
+    await p.sana('aviso de stock');
+    await p.pulsa('.aviso-stock [data-accion="nueva-venta"]');
+    await p.espera(`document.querySelector('dialog[open] [name="antiguedad"]')`, 'la venta');
+    igual(['antiguos', 'recibidos'], await p.ev(`['antiguedad', 'origen'].map((n) => document.querySelector('dialog[open] [name="' + n + '"]').value)`));
+    await p.cierra();
+    await p.inicioCon([]);
+    igual(false, await p.hay('.aviso-stock'));
+  });
+  await t('F01-S14 Huevos fuera de fecha preferente', async () => {
+    await p.inicioCon([{ grado: 'pasados', huevos: 3, limite: D(-2), origen: 'propios' }, { grado: 'pronto', huevos: 4, limite: D(5), origen: 'propios' }]);
+    igual([2, true], [await p.n('.aviso-stock p'), await p.hay('.aviso-stock.pasados')]);
+    igual(['Ver stock'], await p.textos('.aviso-stock .btn'));
+    await p.sana('aviso de stock fuera de fecha');
+    await p.pulsa('.aviso-stock [data-accion="ver-stock"]');
+    await p.espera(`document.querySelector('.stock-graf[open]')`, 'la ventana de Stock');
+    await p.cierra();
   });
   await t('F24-S1 Comprobar la ubicación en Ajustes', async () => {
     const mapa = '[data-mapa-enlace]', en = (q) => `https://www.google.com/maps/search/?api=1&query=${q}`;
@@ -751,6 +781,15 @@ async function leo() {
     }
     contiene((await p.textos('.menu a:not([hidden]) span:last-child')).join(), 'Informes');
   });
+  await t('F01-S13 El aviso de Leo, para casa', async () => {
+    await p.inicioCon([{ grado: 'pronto', huevos: 6, limite: D(3), origen: 'recibidos' }]);
+    igual(['Ver stock', '🍳 Para casa'], await p.textos('.aviso-stock .btn'));
+    await p.sana('aviso de stock');
+    await p.pulsa('.aviso-stock [data-accion="para-casa"]');
+    await p.espera(`document.querySelector('dialog[open] [name="antiguedad"]')`, 'para casa');
+    igual(['antiguos', 'recibidos'], await p.ev(`['antiguedad', 'origen'].map((n) => document.querySelector('dialog[open] [name="' + n + '"]').value)`));
+    await p.cierra();
+  });
   await t('F24-S2 Ver el mapa desde el calendario', async () => {
     await p.ir('calendario');
     await p.repinta(() => p.pulsa('[data-accion="cal-modo"][data-modo="mes"]'));   // otra prueba lo deja en Notas
@@ -758,7 +797,7 @@ async function leo() {
     contiene(await p.ev(`document.querySelector('#vista [data-mapa-enlace]').href`), 'query=40.4168,-3.7038');
   });
   await t('F16-S6 La temperatura y la luz, para toda la familia', async () => {
-    await p.ir('puestas');
+    await p.irTodo('puestas');
     await p.espera(`document.querySelector('[data-clima] [data-factor]')`, 'los factores');
     igual([1, 1, 1], [await p.n('.clima-max'), await p.n('.clima-media'), await p.n('.clima-min')]);
     contiene(await p.texto('.grafico-clima + .g-leyenda'), 'Máxima Media Mínima');

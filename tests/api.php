@@ -135,6 +135,14 @@ test('F01-S6 Una salida mixta lleva el reparto que se elige', function () {
     igual([8, 4], [ultima_venta()['huevos_propios'], ultima_venta()['huevos_recibidos']]);
     igual(['propios' => 2, 'recibidos' => 2], stock()['por_origen']);
 });
+test('F01-S12 Qué huevos entran en el aviso', function () {
+    global $P;
+    igual([], bien(200, 'GET', 'informes.php?tipo=resumen', null, 'Leo')['avisos_stock']);
+    foreach ([17 => 1, 18 => 2, 21 => 4, 22 => 8, 29 => 32] as $dias => $n) puestas($P, D(-$dias), $n);
+    alta($P, 'entradas', ['fecha' => D(-28), 'huevos' => 16]);
+    igual([['pasados', 32, D(-1), 'propios'], ['pronto', 24, HOY, 'recibidos'], ['proximos', 6, D(1), 'propios']],
+        array_map(fn($a) => [$a['grado'], $a['huevos'], $a['limite'], $a['origen']], bien(200, 'GET', 'informes.php?tipo=resumen', null, 'Leo')['avisos_stock']));
+});
 test('F01-S7 Una mixta no se guarda si falta una parte', function () {
     global $P;
     puestas($P, HOY, 10); recibidos(HOY, 2);

@@ -46,8 +46,7 @@ export async function vistaInicio(el) {
     <div class="cifras${vm ? '' : ' sin-ventas'}">
       <div class="tarjeta cifra destacada"><div class="etq">Hoy</div><div class="val">${fmtNum(r.hoy)}</div><div class="det">huevos</div></div>
       <div class="tarjeta cifra"><div class="etq">Este mes</div><div class="${claseDocenas(r.mes)}">${htmlDocenas(r.mes)}</div><div class="det">${huevosDebajo(r.mes)}</div></div>
-      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="${claseDocenas(r.stock)}">${r.stock < 0 ? fmtNum(r.stock) : htmlDocenas(r.stock)}</span><span class="det">${r.stock < 0 ? 'revisa puestas y ventas' : r.reservados?.huevos ? `${r.stock >= 12 ? `${huevosTxt(r.stock)}<br>` : ''}${textoReservados(r.stock, r.reservados)}` : `${huevosDebajo(r.stock)} disponibles`}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}${r.stock > 0 && (r.frescura?.pronto || r.frescura?.pasados)
-        ? `<br><span class="aviso-fresc">⚠️ ${[r.frescura.pronto && `${fmtNum(r.frescura.pronto)} para consumir pronto`, r.frescura.pasados && `${fmtNum(r.frescura.pasados)} fuera de fecha preferente`].filter(Boolean).join(' · ')}</span>` : ''}</span></button>
+      <button type="button" class="tarjeta cifra cifra-boton ${r.stock < 0 ? 'negativa' : ''}" data-accion="ver-stock"><span class="etq">Stock <span class="ver-graf" aria-hidden="true">›</span></span><span class="${claseDocenas(r.stock)}">${r.stock < 0 ? fmtNum(r.stock) : htmlDocenas(r.stock)}</span><span class="det">${r.stock < 0 ? 'revisa puestas y ventas' : r.reservados?.huevos ? `${r.stock >= 12 ? `${huevosTxt(r.stock)}<br>` : ''}${textoReservados(r.stock, r.reservados)}` : `${huevosDebajo(r.stock)} disponibles`}${r.stock > 0 && r.stock_desde ? `<br><span title="Suponiendo que siempre salen primero los más viejos">🥚 el más antiguo, del ${deIso(r.stock_desde).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${(() => { const n = Math.round((deIso(h) - deIso(r.stock_desde)) / 864e5); return n > 0 ? ` (${fmtDias(n)})` : ' (hoy)'; })()}</span>` : ''}</span></button>
       ${vm ? `<a href="#ventas" class="tarjeta cifra cifra-boton cifra-ventas"><span class="etq">💶 Ventas del mes <span class="ver-graf" aria-hidden="true">›</span></span><span class="val">${euros(vm.total_cent)}</span><span class="det">${eurosPlano(vm.propios_cent)} propios + ${eurosPlano(vm.recibidos_cent)} recibidos<br>${vm.huevos ? `Vendido: ${docenas(vm.huevos)}` : 'Ninguna venta aún'}</span></a>` : ''}
     </div>
     <div class="acciones${estado.admin ? '' : ' dos'}">
@@ -57,6 +56,7 @@ export async function vistaInicio(el) {
       ${estado.admin ? '<button class="btn btn-entrada btn-grande" data-accion="nueva-entrada">+ Recibidos</button>' : ''}
       ${estado.admin ? '<button class="btn btn-gasto btn-grande" data-accion="nuevo-gasto">+ Gasto</button>' : ''}
     </div>
+    ${r.stock > 0 ? htmlAvisoStock(r.avisos_stock) : ''}
     <div data-aviso-calor></div>
     ${htmlEncargos(pedidos, true)}
     ${htmlCuriosidad('tarjeta')}
@@ -85,6 +85,28 @@ export async function vistaInicio(el) {
     const nodo = $('[data-aviso-calor]', el);
     cargarPrevision(r.ubicacion).then((dias) => { if (nodo.parentNode) nodo.outerHTML = htmlAvisoCalor(dias); });
   }
+}
+
+/**
+ * Inicio: aviso de los huevos que envejecen. avisos: stock_avisos() de stock_lib.php. Los botones de salida abren la ventana con
+ * los más antiguos de su origen; con huevos fuera de fecha no salen, porque esos serían los primeros en irse.
+ */
+function htmlAvisoStock(avisos) {
+  if (!avisos?.length) return '';
+  const pasados = avisos[0].grado === 'pasados';
+  const linea = {
+    pasados: (n) => `<b>${n}</b> fuera de fecha preferente (más de 28 días).`,
+    pronto: (n, f) => `<b>${n}</b> para consumir pronto. Fecha límite del más antiguo: <b>${f}</b>.`,
+    proximos: (n, f) => `<b>${n}</b> a punto de pasar a «consumir pronto», desde el <b>${f}</b>.`,
+  };
+  const salida = pasados ? '' : estado.admin
+    ? `<button class="btn btn-peq btn-venta" data-accion="nueva-venta" data-origen="${esc(avisos[0].origen)}">+ Salida</button>`
+    : `<button class="btn btn-peq btn-venta" data-accion="para-casa" data-origen="${esc(avisos[0].origen)}">🍳 Para casa</button>`;
+  return `<section class="tarjeta bloque aviso-stock${pasados ? ' pasados' : ''}">
+      <h2>${pasados ? '⚠️ Huevos fuera de fecha' : '🥚 Huevos que conviene gastar'}</h2>
+      ${avisos.map((a) => `<p>${linea[a.grado](huevosTxt(a.huevos), fmtFechaCorta(a.limite))}</p>`).join('')}
+      <div class="botonera"><button class="btn btn-peq" data-accion="ver-stock">Ver stock</button>${salida}</div>
+    </section>`;
 }
 
 /**

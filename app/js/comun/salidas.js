@@ -11,8 +11,9 @@ import { motivoDescarte, MOTIVOS_DESCARTE, origenSalidaTxt } from './movimientos
 
 /** Huevos que comemos en casa (Inicio, calendario y acceso directo «Añadir autoconsumo»): una venta gratis
  *  al comprador de autoconsumo. Lo puede apuntar cualquier usuario (api/autoconsumo.php).
- *  dia: abierto desde el calendario (fecha fija y lo anotado ese día). reg: uno propio para corregirlo o borrarlo. */
-export async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null) {
+ *  dia: abierto desde el calendario (fecha fija y lo anotado ese día). reg: uno propio para corregirlo o borrarlo.
+ *  gastar: origen de los huevos que envejecen (aviso de Inicio): se proponen los más antiguos de ese origen. */
+export async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null, gastar = null) {
   const [info, extra] = await Promise.all([api('autoconsumo.php'), dia ? extrasDia(fecha, 'autoconsumo') : null]);
   let bloqueaOrigen = false;
   abrirDialogo({
@@ -29,7 +30,7 @@ export async function dialogoAutoconsumo(fecha = hoy(), dia = false, reg = null)
         </div>
       </label>
       ${campoOrigen(reg ? { antiguedad: reg.antiguedad, origen: reg.origen, completar: !!reg.completar, propios: reg.propios_fijos }
-        : { antiguedad: 'recientes', origen: 'propios', completar: false })}
+        : { antiguedad: gastar ? 'antiguos' : 'recientes', origen: gastar ?? 'propios', completar: false })}
       <p class="aviso-linea" data-stock></p>
       <label>Observaciones
         <textarea name="nota" rows="2" maxlength="300" placeholder="Opcional: para qué, algún huevo roto…">${esc(reg?.nota ?? '')}</textarea></label>
