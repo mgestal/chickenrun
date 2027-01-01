@@ -6,8 +6,9 @@ import { htmlGrafico, periodoEfectivo, serieTemporal } from '../nucleo/graficas.
 import {
   $, claseDocenas, deIso, diasEntre, docenas, esc, fmtFechaCorta, fmtNum, hoy, htmlDocenas, huevosDebajo, huevosTxt, lunesDe, sumarDias,
 } from '../nucleo/util.js';
-import { htmlClima, rellenarClima } from '../comun/clima.js';
+import { cargarClima, htmlClima, rellenarClima } from '../comun/clima.js';
 import { htmlControl } from '../comun/control.js';
+import { rellenarCresta } from '../comun/cresta.js';
 import { htmlDiaSemana } from '../comun/diasemana.js';
 import { htmlGallinas } from '../comun/gallinas.js';
 import { hitosEnPuntos, leyendaHitos } from '../comun/hitos.js';
@@ -144,6 +145,8 @@ export async function vistaPuestas(el) {
         : '<p class="vacio">No hay huevos recibidos en este periodo.</p>'}
     </section>`;
   pintarMapa($('#mapa-calor', el)).catch(() => {});
-  // El tiempo llega aparte (Open-Meteo): la tarjeta se rellena sola cuando está (el nodo sigue siendo el mismo al mover la vista).
-  rellenarClima($('[data-clima]', el), f);
+  // El tiempo llega aparte (Open-Meteo): su tarjeta y el reparto por meses se rellenan solos cuando está (los nodos siguen siendo los mismos al mover la vista).
+  const clima = cargarClima(f);
+  rellenarClima($('[data-clima]', el), clima);
+  rellenarCresta($('.reparto-puesta', el), clima);
 }

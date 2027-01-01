@@ -30,4 +30,5 @@ Nada todavía.
 > Son ideas, no planes. Añade la tuya en una línea.
 
 - Saber con un año de datos si la luz, la temperatura o la edad de las gallinas explican la puesta, y si Gallinator puede usarlo.
+- Comparar cada día de los violines con lo normal de sus semanas vecinas, para separar la temperatura de la época del año. Hacen falta más meses de datos.
 - Guardar también la radiación solar y la lluvia de la estación, para compararlas con la puesta.

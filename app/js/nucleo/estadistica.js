@@ -90,3 +90,71 @@ export function repartoPuesta(dias, gallinas) {
   }
   return { n, media, desv, ancho, barras, ajuste };
 }
+
+/** Mínimo de días para dibujar la forma de un grupo (curva o violín); con menos, solo sus puntos. */
+export const FORMA_MIN_DIAS = 8;
+
+export function mediana(v) {
+  const l = [...v].sort((a, b) => a - b), m = l.length >> 1;
+  return !l.length ? null : l.length % 2 ? l[m] : (l[m - 1] + l[m]) / 2;
+}
+
+/**
+ * Días terminados que valen para ver el reparto, como en reparto_puesta() del servidor: sin los que no tienen recogida, sin los
+ * siguientes (suelen llevar los huevos de los dos) y sin días sin gallinas. dias: {fecha: [huevos, gallinas]}, de informes.php?tipo=clima.
+ * hasta: el último que cuenta. → [{fecha, huevos, gallinas, v (huevos por cada 10 gallinas)}]
+ */
+export function diasDeReparto(dias, desde, hasta) {
+  const out = [];
+  let antes = 1;
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1)) {
+    const [huevos, gallinas] = dias[f] ?? [0, 0];
+    if (huevos && gallinas && antes) out.push({ fecha: f, huevos, gallinas, v: 10 * huevos / gallinas });
+    antes = huevos;
+  }
+  return out;
+}
+
+/** Los meses con días, del más antiguo al más reciente y como mucho los 12 últimos: [{mes: 'AAAA-MM', dias}]. */
+export function porMeses(dias) {
+  const m = new Map();
+  for (const d of dias) {
+    const k = d.fecha.slice(0, 7);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(d);
+  }
+  return [...m].sort(([a], [b]) => (a < b ? -1 : 1)).slice(-12).map(([mes, l]) => ({ mes, dias: l }));
+}
+
+/**
+ * Curva suavizada de un grupo de días (densidad con núcleo normal): función de huevos por cada 10 gallinas, de superficie 1.
+ * El ancho es el de Silverman, pero al menos medio huevo: los huevos son enteros y con menos saldría un pico por cada uno.
+ * Lo que cae por debajo de 0 se refleja hacia arriba: no hay puestas negativas.
+ */
+export function densidad(dias) {
+  const v = dias.map((d) => d.v), n = v.length;
+  const media = v.reduce((a, b) => a + b, 0) / n;
+  const desv = n > 1 ? Math.sqrt(v.reduce((a, x) => a + (x - media) ** 2, 0) / (n - 1)) : 0;
+  const huevo = 10 / mediana(dias.map((d) => d.gallinas));
+  const h = Math.max(huevo / 2, 0.9 * desv * n ** -0.2);
+  const nucleo = (z) => Math.exp(-z * z / 2);
+  return (x) => (x < 0 ? 0 : v.reduce((a, xi) => a + nucleo((x - xi) / h) + nucleo((x + xi) / h), 0) / (n * h * Math.sqrt(2 * Math.PI)));
+}
+
+/** Grupos de los violines. de(t): en cuál cae un día según su tiempo, o null si no se sabe. */
+export const GRUPOS_TIEMPO = {
+  lluvia: { nombre: '🌧️ Lluvia', grupos: [['Secos', 'menos de 1 mm'], ['Lluvia débil', 'de 1 a 10 mm'], ['Lluvia fuerte', 'más de 10 mm']],
+    de: (t) => (t?.lluvia == null ? null : t.lluvia < 1 ? 0 : t.lluvia <= 10 ? 1 : 2) },
+  temperatura: { nombre: '🌡️ Temperatura', grupos: [['Con helada', 'mín. 0° o menos'], ['Templados', 'el resto'], ['Calor', 'máx. 28° o más']],
+    de: (t) => (t?.min == null || t.max == null ? null : t.min <= 0 ? 0 : t.max >= 28 ? 2 : 1) },
+};
+
+/** Reparte los días en los tres grupos. tiempo: Map fecha → {lluvia, max, min}; retraso: 0, el tiempo del mismo día; 1, el del día anterior. */
+export function agruparPorTiempo(dias, tiempo, factor, retraso = 0) {
+  const out = [[], [], []];
+  for (const d of dias) {
+    const g = GRUPOS_TIEMPO[factor].de(tiempo.get(sumarDias(d.fecha, -retraso)));
+    if (g !== null) out[g].push(d);
+  }
+  return out;
+}

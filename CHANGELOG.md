@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v209 - 2027-01-01
+
+### Añadido
+
+- Puestas, «Reparto de la puesta»: botón «Por meses», con una curva por cada mes con datos (hasta 12) y el color de su temperatura media o de sus horas de luz.
+- Puestas, «Puestas, temperatura y luz»: violines de la puesta en días secos, de lluvia débil y de lluvia fuerte, o con helada, templados y de calor. Se puede mirar la puesta del mismo día o la del siguiente.
+
 ## v208 - 2027-01-01
 
 ### Añadido

@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js y reparto.js, con los cálculos de js/nucleo/estadistica.js.
+# Código: gallinas_lib.php (tasa_por_dia, puesta_por_dia_semana, control_puesta, reparto_puesta), diario_lib.php (hitos_puesta) y gallinas.php. Las líneas se dibujan en js/nucleo/graficas.js; el control y el reparto, en js/comun/control.js, reparto.js y cresta.js (por meses), con los cálculos de js/nucleo/estadistica.js.
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F08
@@ -122,3 +122,27 @@ Feature: Gráficas de puesta con los hitos del gallinero
       When una persona abre Puestas con las fechas del mes
       Then el gráfico de control enseña al menos 30 días, con su banda
       And el reparto enseña las barras, la curva normal, N(media; desviación típica) y el parecido
+
+  Rule: El reparto por meses debe enseñar solo los meses con datos, y como mucho los 12 últimos
+
+    @F08-S16
+    Scenario: Los meses que salen
+      Given puestas desde el 20 de noviembre hasta el 3 de enero, y ninguna en diciembre
+      When una persona mira el reparto por meses
+      Then salen noviembre y enero, del más antiguo al más reciente, y diciembre no
+      And con más de 12 meses de datos salen los 12 últimos
+      And no cuentan hoy, los días sin recogida ni los siguientes
+
+    @F08-S17
+    Scenario: La curva de un mes
+      Given un mes con 8 días o más
+      When se dibuja su curva
+      Then encierra la misma superficie que la de los demás meses
+      And un mes con menos de 8 días enseña solo sus días, como puntos
+
+    @F08-S18
+    Scenario: Ver el reparto por meses y cambiar el color
+      Given 60 días con puestas y tiempo
+      When una persona pulsa «Por meses» en el reparto
+      Then sale una fila por cada mes con datos, con su temperatura media
+      And al elegir «Horas de luz», cada fila enseña las horas de luz del mes

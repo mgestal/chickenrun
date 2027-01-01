@@ -1,13 +1,14 @@
 // Puestas → 🌤️ Puestas, temperatura y luz: gráfica, correlaciones y estrés por calor.
 import { api } from '../nucleo/api.js';
-import { correlacionIntervalo } from '../nucleo/estadistica.js';
+import { correlacionIntervalo, diasDeReparto } from '../nucleo/estadistica.js';
 import { estado } from '../nucleo/estado.js';
 import {
-  claveGrupo, escalaNice, etiquetasGrupo, granularidad, registrarGrafica, rutaBarra,
+  claveGrupo, dibujarGraficos, escalaNice, etiquetasGrupo, granularidad, registrarGrafica, rutaBarra,
 } from '../nucleo/graficas.js';
-import { $, $$, diaMes, diasEntre, esc, huevosTxt, sumarDias } from '../nucleo/util.js';
+import { $, $$, diaMes, diasEntre, esc, hoy, huevosTxt, sumarDias } from '../nucleo/util.js';
 import { abrirDispersion } from './dispersion.js';
 import { cargarTiempo, fmtLluvia, fmtLuz, fmtTemp, ITH_ALERTA, nivelIth, textoIth } from './tiempo.js';
+import { activarViolines, htmlViolines } from './violin.js';
 
 /**
  * Tarjeta de Puestas (para todos los usuarios): evolución de las puestas junto a la temperatura (máxima y mínima) y las horas de luz.
@@ -120,11 +121,22 @@ function htmlBarrasClima(rel) {
     <div class="cr-ley pequeno suave"><span><i class="baja"></i>Menos huevos cuanto más sube</span><span><i class="sube"></i>Más huevos cuanto más sube</span><span><i class="dudosa"></i>No concluyente</span><span><i class="ic"></i>Intervalo del 95 %</span></div>`;
 }
 
-export async function rellenarClima(sec, f) {
+/** Puestas y censo por día (informes.php?tipo=clima), con el tiempo del periodo y del último año ya en estado.tiempo si hay ubicación. */
+export async function cargarClima(f) {
+  const cl = await api(`informes.php?tipo=clima&desde=${f.desde}&hasta=${f.hasta}`);
+  estado.ubicacion = cl.ubicacion;
+  const { periodo: pe, anual: an } = cl;
+  if (cl.ubicacion && an) {
+    await cargarTiempo(cl.ubicacion, pe && pe.desde < an.desde ? pe.desde : an.desde, pe && pe.hasta > an.hasta ? pe.hasta : an.hasta);
+  }
+  return cl;
+}
+
+/** sec: el hueco de htmlClima(). clima: promesa de cargarClima(f). */
+export async function rellenarClima(sec, clima) {
   const poner = (html) => { sec.innerHTML = `<h2>🌤️ Puestas, temperatura y luz</h2>${html}`; };
   try {
-    const cl = await api(`informes.php?tipo=clima&desde=${f.desde}&hasta=${f.hasta}`);
-    estado.ubicacion = cl.ubicacion;
+    const cl = await clima;
     if (!cl.ubicacion) {
       poner(estado.admin
         ? '<p class="pequeno suave">Para ver la temperatura y las horas de luz, indica la ubicación del gallinero en <a href="#ajustes">Ajustes</a> → 🐔 Gallinero.</p>'
@@ -133,7 +145,6 @@ export async function rellenarClima(sec, f) {
     }
     if (!cl.periodo) { poner('<p class="vacio">No hay puestas en este periodo.</p>'); return; }
     const { periodo: pe, anual: an } = cl;
-    await cargarTiempo(cl.ubicacion, pe.desde < an.desde ? pe.desde : an.desde, pe.hasta > an.hasta ? pe.hasta : an.hasta);
 
     const { desde, hasta } = pe;
     const dias = diasClima(cl.dias, desde, hasta);
@@ -184,14 +195,17 @@ export async function rellenarClima(sec, f) {
 
     const cfg = { puntos, media, dibujar: dibujarClima };
     const id = registrarGrafica(cfg);
+    const ayer = sumarDias(hoy(), -1), fin = an.hasta < ayer ? an.hasta : ayer;
+    const violines = htmlViolines(diasDeReparto(cl.dias, an.desde, fin), cl.dias[fin]?.[1] ?? 0);
     poner(`
       <p class="g-sub">${media ? `Medias de cada ${gran === 'semana' ? 'semana' : 'mes'}` : 'Por día'}: huevos por gallina (barras), horas de luz y temperaturas máxima, media y mínima (de la estación del gallinero; los días sin ella, de Open-Meteo), cada una con su escala.</p>
       <div class="grafico grafico-clima" data-grafico="${id}" role="img" aria-label="Huevos por gallina, horas de luz y temperaturas máxima, media y mínima"></div>
       <div class="g-leyenda"><span><i class="m1"></i>Huevos por gallina${media ? ' y día' : ''}</span><span><i class="m-luz"></i>Horas de luz</span><span><i class="m-max"></i>Máxima</span><span><i class="m-media"></i>Media</span><span><i class="m-min"></i>Mínima</span></div>
       ${relacion}
+      ${violines}
       ${htmlEstresCalor(estresCalor(dias), estresCalor(diasClima(cl.dias, an.desde, an.hasta)), tituloA)}`);
-    const c = $('[data-grafico]', sec);
-    if (c) dibujarClima(c, cfg);
+    dibujarGraficos(sec);
+    activarViolines(sec, dibujarGraficos);
     $$('[data-factor]', sec).forEach((b) => b.addEventListener('click', () => {
       const { titulo, rel } = porTramo[b.closest('[data-clima-tramo]').dataset.climaTramo];
       const x = rel.factores[b.dataset.factor];

@@ -1,5 +1,5 @@
 # Alcance del producto: [Brief](../product.brief.md#alcance)
-# Código: tiempo_remoto.php y tiempo.php (temperatura media y lluvia), js/nucleo/estadistica.js (cálculos), js/comun/clima.js (barras) y js/comun/dispersion.js (gráfica de puntos). La lluvia del calendario, en js/comun/tiempo.js (textoLluvia).
+# Código: tiempo_remoto.php y tiempo.php (temperatura media y lluvia), js/nucleo/estadistica.js (cálculos), js/comun/clima.js (barras), js/comun/violin.js (violines) y js/comun/dispersion.js (gráfica de puntos). La lluvia del calendario, en js/comun/tiempo.js (textoLluvia).
 # Cambia este fichero antes que el código. Sigue vigente después de la entrega.
 
 @F11
@@ -117,3 +117,29 @@ Feature: Relación de la puesta con el tiempo
     Scenario: Unas horas del sensor imposibles se rechazan
       When la estación envía ayer 10 horas con datos y 11 del sensor
       Then la app no guarda el día
+
+  Rule: Los violines deben comparar la puesta de los días según la lluvia o la temperatura, sin inventar una forma con pocos días
+
+    @F11-S16
+    Scenario: Cada día va a su grupo
+      Given días terminados con 0,9, 1, 10 y 10,1 mm de lluvia
+      When una persona mira los violines de la lluvia
+      Then el primero es «Secos», los dos siguientes «Lluvia débil» y el último «Lluvia fuerte»
+      And por temperatura, una mínima de 0° es «Con helada», una máxima de 28° es «Calor» y el resto es «Templados»
+      And un día sin lluvia conocida no va a ningún grupo
+      And con «Al día siguiente», la puesta de cada día va al grupo del tiempo del día anterior
+
+    @F11-S17
+    Scenario: Un grupo con pocos días no tiene violín
+      Given hay 59 días secos y 1 con lluvia fuerte
+      When una persona abre Puestas
+      Then los días secos tienen su violín, con un punto por día y la mediana
+      And la lluvia fuerte enseña solo el punto de su día
+      And la lluvia débil dice que no hay días
+
+    @F11-S18
+    Scenario: Elegir entre lluvia y temperatura
+      Given los violines enseñan la lluvia
+      When una persona elige «Temperatura» en el desplegable
+      Then los grupos son «Con helada», «Templados» y «Calor»
+      And la tarjeta avisa de que los días fríos son también los de menos luz

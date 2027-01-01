@@ -2,6 +2,7 @@
 import { NORMAL_MIN_DIAS, repartoPuesta } from '../nucleo/estadistica.js';
 import { escalaNice, registrarGrafica, rutaBarra } from '../nucleo/graficas.js';
 import { $, esc, fmtFecha, fmtNum } from '../nucleo/util.js';
+import { htmlVistasReparto } from './cresta.js';
 
 const num = (v, d = 1) => v.toLocaleString('es-ES', { maximumFractionDigits: d });
 const pct = (v) => `${Math.round(v * 100)} %`;
@@ -36,11 +37,12 @@ export function htmlReparto(d) {
   return `
     <section class="tarjeta bloque reparto-puesta">
       <h2>🔔 Reparto de la puesta</h2>
+      ${htmlVistasReparto(`
       <p class="g-sub">Cuántos días se recogió cada cantidad, en huevos por cada 10 gallinas. ${diasTxt(r.n)}, ${fmtFecha(d.desde)} – ${fmtFecha(d.hasta)}. No cambia con las fechas elegidas arriba.</p>
       <div class="grafico" data-grafico="${id}" role="img" aria-label="${esc(`Reparto de la puesta: media ${num(r.media)} y desviación típica ${num(r.desv)} huevos por cada 10 gallinas`)}"></div>
       <div class="g-leyenda reparto-ley"><span><i class="m1"></i>días</span>${r.ajuste ? '<span><i class="r-curva"></i>curva normal</span>' : ''}<span><i class="r-media"></i>media</span></div>
       ${htmlAjuste(r)}
-      ${d.quitados ? `<p class="pequeno suave">${d.quitados === 1 ? 'Se ha dejado fuera 1 día' : `Se han dejado fuera ${fmtNum(d.quitados)} días`}: los que no tienen recogida y los siguientes, que suelen llevar los huevos de los dos.</p>` : ''}
+      ${d.quitados ? `<p class="pequeno suave">${d.quitados === 1 ? 'Se ha dejado fuera 1 día' : `Se han dejado fuera ${fmtNum(d.quitados)} días`}: los que no tienen recogida y los siguientes, que suelen llevar los huevos de los dos.</p>` : ''}`)}
     </section>`;
 }
 

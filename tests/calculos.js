@@ -5,7 +5,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 (async () => {
-  const { rectaRegresion, formulaRecta, correlacionIntervalo, repartoPuesta } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
+  const { rectaRegresion, formulaRecta, correlacionIntervalo, repartoPuesta, diasDeReparto, porMeses, densidad, agruparPorTiempo } = await import(pathToFileURL(path.join(process.argv[2], 'estadistica.js')));
   const { matrizQr } = await import(pathToFileURL(path.join(process.argv[2], 'qr.js')));
   const { htmlDocenas, huevosDebajo } = await import(pathToFileURL(path.join(process.argv[2], 'util.js')));
   let mal = 0;
@@ -53,6 +53,34 @@ const { pathToFileURL } = require('url');
     const a = repartoPuesta(dias({ 8: 35, 0: 5 }), 10).ajuste;
     if (a.normal || !(a.asimetria < 0)) throw new Error(JSON.stringify(a));
   });
+  const mismo = (esperado, real) => { if (JSON.stringify(esperado) !== JSON.stringify(real)) throw new Error(`esperado ${JSON.stringify(esperado)}, sale ${JSON.stringify(real)}`); };
+  test('F08-S16 Los meses que salen', () => {
+    const d = { '2025-11-20': [5, 10], '2025-11-21': [0, 10], '2025-11-22': [9, 10], '2025-11-23': [4, 8], '2026-01-01': [0, 8], '2026-01-02': [3, 8], '2026-01-03': [4, 8], '2026-01-04': [1, 8] };
+    const l = diasDeReparto(d, '2025-11-20', '2026-01-03');   // hoy es el 4
+    mismo([['2025-11-20', 5], ['2025-11-23', 5], ['2026-01-03', 5]], l.map((x) => [x.fecha, x.v]));
+    mismo([['2025-11', 2], ['2026-01', 1]], porMeses(l).map((m) => [m.mes, m.dias.length]));
+    const meses = Array.from({ length: 14 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`);
+    mismo(meses.slice(2), porMeses(meses.map((m) => ({ fecha: `${m}-10` })).reverse()).map((m) => m.mes));
+  });
+  test('F08-S17 La curva de un mes', () => {
+    const g = (l, gallinas = 10) => l.map((h) => ({ v: 10 * h / gallinas, gallinas }));
+    for (const l of [g([5, 5, 5, 5, 5, 5, 5, 5]), g([0, 1, 1, 2, 7, 8, 9, 10, 3]), g([1, 2, 3, 3, 3, 4, 4, 4], 4)]) {
+      const f = densidad(l);
+      let s = 0;
+      for (let x = 0.005; x < 30; x += 0.01) s += f(x) * 0.01;
+      if (Math.abs(s - 1) > 1e-4) throw new Error(`superficie ${s}`);
+    }
+    cerca(1 / (0.5 * Math.sqrt(2 * Math.PI)), densidad(g([5, 5, 5, 5]))(5), 'altura con medio huevo de ancho');
+  });
+  test('F11-S16 Cada día va a su grupo', () => {
+    const fs = ['2025-03-01', '2025-03-02', '2025-03-03', '2025-03-04', '2025-03-05'], ds = fs.map((fecha) => ({ fecha }));
+    const ver = (...a) => agruparPorTiempo(ds, ...a).map((l) => l.map((d) => Number(d.fecha.slice(8))));
+    const lluvia = new Map([0.9, 1, 10, 10.1, null].map((mm, i) => [fs[i], { lluvia: mm }]));
+    mismo([[1], [2, 3], [4]], ver(lluvia, 'lluvia'));
+    mismo([[2], [3, 4], [5]], ver(lluvia, 'lluvia', 1));
+    const temp = new Map([[0, 12], [0.1, 27.9], [15, 28], [null, null]].map(([min, max], i) => [fs[i], { min, max }]));
+    mismo([[1], [2], [3]], ver(temp, 'temperatura'));
+  });
   test('F21-S1 Cómo se escribe un total', () => {
     const lee = (h) => [htmlDocenas(h).replace(/<[^>]+>/g, ''), huevosDebajo(h)].join('|');
     for (const [h, sale] of [[99, '8 doc. + 3 🥚|99 huevos'], [78, '6½ doc.|78 huevos'], [24, '2 doc.|24 huevos'], [9, '9 huevos|'], [6, '6 huevos|'], [1, '1 huevo|'], [0, '0 huevos|'], [12, '1 doc.|12 huevos'], [13, '1 doc. + 1 🥚|13 huevos']])
@@ -66,6 +94,6 @@ const { pathToFileURL } = require('url');
       if (h !== huella) throw new Error(`${n} letras: el código no es el de referencia`);
     }
   });
-  console.log(`cálculos: 7 tests, ${mal} fallos\n`);
+  console.log(`cálculos: 10 tests, ${mal} fallos\n`);
   process.exit(mal ? 1 : 0);
 })();

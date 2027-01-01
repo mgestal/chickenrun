@@ -415,6 +415,44 @@ async function ana() {
     }
     await p.sana('control y reparto');
   });
+  await t('F08-S18 Ver el reparto por meses y cambiar el color', async () => {
+    await p.espera(`document.querySelector('[data-cresta-color]')`, 'los meses');
+    igual(true, await p.ev(`document.querySelector('[data-reparto="meses"]').hidden`));
+    await p.pulsa('[data-reparto-vista="meses"]');
+    igual([true, false], await p.ev(`['conjunto', 'meses'].map((v) => document.querySelector('[data-reparto="' + v + '"]').hidden)`));
+    const porMes = {};
+    for (let n = -60; n < 0; n++) { const k = D(n).slice(0, 7); porMes[k] = (porMes[k] ?? 0) + 1; }
+    const n = Object.values(porMes);
+    igual([n.length, n.filter((x) => x >= 8).length, n.filter((x) => x < 8).reduce((a, b) => a + b, 0)],
+      [await p.n('.cresta svg .v-nombre'), await p.n('.cresta path.cresta-mes'), await p.n('.cresta circle.cresta-dia')]);
+    const ancho = await p.ev(`[document.querySelector('.cresta svg').clientWidth, document.querySelector('.cresta').clientWidth]`);
+    igual(ancho[1], ancho[0]);
+    await p.ev(`(() => { const s = document.querySelector('.cresta svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 90, clientY: r.top + 60, bubbles: true })); })()`);
+    contiene(await p.texto('.cresta .g-tip'), 'Mediana', 'Con las 8 de ahora', 'Temperatura media');
+    contiene(await p.ev(`document.querySelector('.cresta svg').textContent`), '°');
+    await p.pulsa('[data-cresta-color="luz"]');
+    igual(['☀️ Horas de luz'], await p.textos('[data-cresta-color].activo'));
+    contiene(await p.texto('[data-cresta-ley]'), '9 h o menos');
+    await p.sana('reparto por meses');
+  });
+  await t('F11-S17 Un grupo con pocos días no tiene violín', async () => {
+    await p.irTodo('puestas');   // «Este mes», el día 1, no tiene tiempo: la tarjeta no sale
+    await p.espera(`document.querySelector('[data-violines] svg')`, 'los violines');
+    igual([1, 60, 1], [await p.n('.violines path.v-forma'), await p.n('.violines circle.v-punto'), await p.n('.violines line.v-mediana')]);
+    contiene(await p.ev(`document.querySelector('.violines svg').textContent`), 'Secos', '59 días', 'sin días', 'Lluvia fuerte', '1 día');
+    contiene(await p.texto('[data-violin-pie]'), 'Con menos de 8 días (Lluvia fuerte)');
+    await p.ev(`(() => { const s = document.querySelector('.violines svg'), r = s.getBoundingClientRect(); s.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 60, clientY: r.top + 60, bubbles: true })); })()`);
+    contiene(await p.texto('.violines .g-tip'), 'Secos · 59 días', 'Mediana');
+    await p.pulsa('[data-violin-retraso="1"]');   // la lluvia de ayer va con la puesta de hoy, que no ha terminado
+    igual([1, 59], [await p.n('.violines path.v-forma'), await p.n('.violines circle.v-punto')]);
+    await p.pulsa('[data-violin-retraso="0"]');
+  });
+  await t('F11-S18 Elegir entre lluvia y temperatura', async () => {
+    await p.ev(`(() => { const s = document.querySelector('[data-violin-factor]'); s.value = 'temperatura'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    igual(['Con helada', 'Templados', 'Calor'], await p.ev(`[...document.querySelectorAll('.violines .v-nombre')].map((e) => e.textContent)`));
+    contiene(await p.texto('[data-violin-pie]'), 'los de menos luz');
+    await p.sana('violines');
+  });
   await t('F08-S15 Las cifras se leen en huevos', async () => {
     const d = (await p.api('GET', `gallinas.php?desde=${D(-5)}&hasta=${D(0)}`)).control.dias.at(-1);
     const n = (v) => v.toLocaleString('es-ES', { maximumFractionDigits: 1 });

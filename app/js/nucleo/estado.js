@@ -25,6 +25,9 @@ export const estado = {
   filtroPuestas: null,
   ventasMedida: 'docenas',
   climaTramo: 'anual',      // Temperatura y luz: tramo de las barras de relación ('anual' o 'periodo')
+  violin: { factor: 'lluvia', retraso: 0 },   // Violines: lluvia | temperatura; 0, el tiempo del mismo día; 1, el del anterior
+  repartoVista: 'conjunto', // Reparto de la puesta: conjunto | meses
+  crestaColor: 'temp',      // Reparto por meses: color por temp | luz
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización
