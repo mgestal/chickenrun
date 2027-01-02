@@ -71,13 +71,13 @@ const RITMO_EQUILIBRIO = 30;   // días con los que se calcula el ritmo para pre
 
 /** Repinta solo la tarjeta del acumulado (al cambiar de año o el interruptor); si falla, deshacer() y error. */
 export async function repintarAcumulado(sec, deshacer) {
-  $$('button, input, select', sec).forEach((b) => { b.disabled = true; });
+  $$('button, input', sec).forEach((b) => { b.disabled = true; });
   const tmp = document.createElement('div');
   try {
     tmp.innerHTML = await htmlAcumulado();
   } catch (e) {
     deshacer();
-    $$('button, input, select', sec).forEach((b) => { b.disabled = false; });
+    $$('button, input', sec).forEach((b) => { b.disabled = false; });
     throw e;
   }
   const nuevo = tmp.firstElementChild;
@@ -87,7 +87,7 @@ export async function repintarAcumulado(sec, deshacer) {
 
 /**
  * 📈 Acumulado del año (no depende del filtro): ingresos frente a coste según consumo (y gastos de caja, si hay
- * sacos), sumados día a día; el desplegable (estado.acumAnio) elige los últimos 365 días o un año. Dice desde cuándo los
+ * sacos), sumados día a día; ‹ › cambia entre los últimos 365 días y cada año (estado.acumAnio). Dice desde cuándo los
  * ingresos cubren el coste o cuánto falta, y lo mismo si se vendieran todos los huevos del periodo al precio medio.
  */
 async function htmlAcumulado() {
@@ -95,9 +95,14 @@ async function htmlAcumulado() {
   const a = await api(`informes.php?tipo=acumulado&anio=${anio}`);
   const firmado = (c) => (c > 0 ? `+ ${euros(c)}` : c < 0 ? `− ${euros(-c)}` : euros(0));
   const clase = (c) => (c > 0 ? 'positivo' : c < 0 ? 'negativo' : '');
-  const opciones = [['ultimos', 'Últimos 365 días']];
-  for (let y = a.ultimo_anio; y >= a.primer_anio; y--) opciones.push([y, y]);
-  const nav = `<select data-acum-anio aria-label="Periodo del acumulado">${opciones.map(([v, t]) => `<option value="${esc(v)}" ${v === anio ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  // De la vista inicial hacia atrás: los últimos 365 días, este año, el anterior…
+  const periodos = ['ultimos'];
+  for (let y = a.ultimo_anio; y >= a.primer_anio; y--) periodos.push(y);
+  const n = periodos.indexOf(anio);
+  const flecha = (v, t, txt) => `<button class="btn btn-peq" data-accion="acum-anio" data-a="${esc(v ?? '')}" ${v === undefined ? 'disabled' : ''} aria-label="${txt}">${t}</button>`;
+  const nav = `<div class="nav-anio">${flecha(periodos[n + 1], '‹', 'Periodo anterior')}
+      <b>${ultimos ? 'Últimos 365 días' : anio}</b>
+      ${flecha(periodos[n - 1], '›', 'Periodo siguiente')}</div>`;
   const enPeriodo = ultimos ? 'en los últimos 365 días' : `en ${anio}`;
   const delPeriodo = ultimos ? 'de los últimos 365 días' : 'del año';
   // Solo huevos propios: los ingresos pasan a ser los de los huevos propios (los gastos son los mismos).
@@ -346,7 +351,7 @@ export async function vistaInformes(el, todo = false) {
   // Margen neto por huevo propio puesto, en céntimos: sin redondear antes a la docena.
   const margenHuevo = bal.puestos ? Math.round((bal.ingresos_propios_cent - cb.coste_cent) * 10 / bal.puestos) / 10 : null;
   const dz = `${(bal.puestos / 12).toLocaleString('es-ES', { maximumFractionDigits: 2 })} doc.`;  // docenas puestas, con dos decimales para que la fórmula cuadre
-  // Costes autoconsumo: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas propias que os
+  // Coste de no vendido: lo que sale de bolsillo (gastos − todos los ingresos) entre las docenas propias que os
   // quedáis (autoconsumo y las que siguen en stock al final del periodo) o dais. Los recibidos no cuentan: no costaron.
   const so = bal.salidas_origen;
   const consumidos = so.autoconsumo.propios + so.regalados.propios + bal.stock_fin_origen.propios;
@@ -552,7 +557,7 @@ export async function vistaInformes(el, todo = false) {
             : `${cb.coste_neto_docena_cent !== null && cb.coste_neto_docena_cent <= 0
               ? `✅ Costes cubiertos: bastaba con <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).`
               : `Para no perder: <b>${dec1(minDoc)} doc.</b> al precio medio (${euros(pm)}).${minDoc > bal.puestos / 12 ? ` ⚠️ ${minDoc > bal.puestos / 6 ? 'Es más del doble de' : 'Son más que'} las puestas (${dz}).` : ''}`}<br>Vendidas: ${dec(vendDoc)} doc.`}</div></div>
-        <div class="tarjeta cifra"><div class="etq">Costes autoconsumo</div>
+        <div class="tarjeta cifra"><div class="etq">Coste de no vendido</div>
           <div class="val ${costeConsumido > 0 ? 'negativo' : 'positivo'}">${costeConsumido === null ? '—' : costeConsumido > 0 ? euros(costeConsumido) : 'Gratis'}</div>
           <div class="det ${consumidos ? 'explica-det' : ''}">${consumidos ? `(${euros(cb.coste_cent)} − ${euros(bal.ingresos_propios_cent)}) ÷ ${dzConsumidos} propias consumidas, regaladas o en stock${costeConsumido <= 0 ? ' · lo vendido cubre los gastos' : ''}` : 'No hay autoconsumo, regalos ni stock de huevos propios en este periodo'}</div>
           ${B && costeAutoB !== null ? varCard(costeConsumido === null ? null : Math.max(0, costeConsumido), Math.max(0, costeAutoB), autoTxt) : ''}
@@ -563,8 +568,8 @@ export async function vistaInformes(el, todo = false) {
         ${bal.reparto_compras_cent || bal.reparto_consumido_cent ? `<li>📦 <b>${bal.reparto_categorias.map(esc).join(' y ')}:</b> aquí cuenta lo <b>consumido</b> en el periodo (${euros(bal.reparto_consumido_cent)}), repartido según lo que dura cada saco, y no lo comprado (${euros(bal.reparto_compras_cent)}). El resto de gastos cuentan el día de la compra. Por eso los gastos de estos cálculos son ${euros(cb.coste_cent)} y los del balance ${euros(bal.gastos_cent)}. El detalle está en <a href="#almacen">Almacén</a>.</li>` : ''}
         ${bal.amortizacion_cent || bal.inmovilizado_compras_cent ? `<li>🏗️ <b>Inmovilizado</b> (comederos, gallinero, cierre…): aquí cuenta su <b>amortización</b> en el periodo (${euros(bal.amortizacion_cent)}), su precio repartido por igual entre los días de su vida útil, y no lo comprado (${euros(bal.inmovilizado_compras_cent)}).${sinAmort ? ' Ahora está quitada con el interruptor «Sin amortización».' : ' Con el interruptor «Sin amortización» se ve el coste sin ella.'}</li>` : ''}
         <li><b>Costes producción:</b> gastos ÷ docenas <b>puestas</b> por vuestras gallinas en el periodo, se hayan vendido, comido o regalado. Es el <b>precio mínimo</b> al que habría que vender cada docena para no tener pérdidas (si se vendieran todas). No entran los huevos recibidos.</li>
-        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que los costes de autoconsumo. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
-        <li><b>Costes autoconsumo:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
+        <li><b>Pérdida por docena</b> (o <b>beneficio</b>, si sale en verde): (gastos − ingresos) ÷ las mismas docenas <b>puestas</b>. Es lo que se pierde (o gana) <b>de media</b> por cada docena puesta, una vez cobrado lo vendido. Ojo: es una media sobre todas las puestas, también las vendidas, que ya se pagaron solas; por eso sale más baja que el coste de no vendido. Debajo, cuántas docenas habría que vender al <b>precio medio</b> cobrado en el periodo (ingresos de ventas ÷ docenas vendidas) para cubrir los gastos, comparado con las docenas propias vendidas (si los ingresos ya cubren los gastos, cuántas habrían bastado). Si salen más de las puestas, a ese precio no se pueden cubrir los gastos.${bal.ingresos_recibidos_cent ? ` Solo se restan los ingresos de los huevos <b>propios</b> vendidos (${euros(bal.ingresos_propios_cent)}); los ${euros(bal.ingresos_recibidos_cent)} de vender huevos recibidos no cuentan aquí.` : ''}</li>
+        <li><b>Coste de no vendido:</b> (gastos − ingresos de los huevos <b>propios</b> vendidos) ÷ docenas <b>propias</b> de <b>autoconsumo + regaladas + en stock ${finStock}</b>. Los huevos recibidos no entran: no os costaron nada. Debajo, el mismo cálculo <b>solo con el autoconsumo</b> (sin regalos ni stock) y, si hay recibidos, <b>contándolos</b>: todos los ingresos ÷ todo el autoconsumo, regalos y stock, propios y recibidos. El stock cuenta porque, aunque no se haya consumido, está a disposición de la familia. Es lo que os sale cada docena que os quedáis o dais, después de cobrar las vendidas. No entran los vendidos.</li>
       </ul>`}
     </section>
     ${htmlSuper(bal)}` : ''}
@@ -573,7 +578,7 @@ export async function vistaInformes(el, todo = false) {
     <section class="tarjeta bloque">
       <h2>🍳 Autoconsumo</h2>
       ${comp.autoconsumo.veces ? htmlAutoconsumoInforme(comp.autoconsumo) : ''}${comp.autoconsumo.veces ? `
-      <p class="pequeno suave">${huevosTxt(comp.autoconsumo.huevos)} para casa en el periodo${costeConsumido === null ? '' : costeConsumido > 0 ? ` · cada docena propia os sale a ${euros(costeConsumido)} (costes autoconsumo)` : ' · lo vendido cubre los gastos'}.</p>` : '<p class="vacio">Sin autoconsumo en este periodo.</p>'}
+      <p class="pequeno suave">${huevosTxt(comp.autoconsumo.huevos)} para casa en el periodo${costeConsumido === null ? '' : costeConsumido > 0 ? ` · cada docena propia os sale a ${euros(costeConsumido)} (coste de no vendido)` : ' · lo vendido cubre los gastos'}.</p>` : '<p class="vacio">Sin autoconsumo en este periodo.</p>'}
     ${todo ? '' : '<p class="pequeno suave">Lo vendido y regalado, por comprador, con su frescura y la rotación del stock, está en <a href="#ventas">Salidas</a>.</p>'}
     </section>` : ''}
 

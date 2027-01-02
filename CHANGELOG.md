@@ -6,6 +6,13 @@
 
 - Nada todavía.
 
+## v216 - 2027-01-02
+
+### Cambiado
+
+- Informes, coste por docena: «Costes autoconsumo» se llama ahora «Coste de no vendido», porque también cuenta los huevos regalados y los que quedan en stock. El cálculo es el mismo.
+- Informes, «Acumulado del año»: vuelven las flechas. Empieza en «Últimos 365 días» y con ‹ se pasa a este año y a los anteriores.
+
 ## v215 - 2027-01-02
 
 ### Cambiado

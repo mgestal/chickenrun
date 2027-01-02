@@ -15,6 +15,13 @@ Feature: Coste de los huevos propios por docena
     Then las fórmulas de las tarjetas y la lista de explicaciones no se ven
     And al pulsar «Ver explicaciones» se ven, y la app lo recuerda
 
+  @F02-S27
+  Scenario: El coste de lo que no se vende no se llama autoconsumo
+    Given un periodo con huevos propios de autoconsumo, regalados o en stock
+    When el administrador abre Informes
+    Then la tarjeta que reparte el coste entre todos ellos se llama «Coste de no vendido»
+    And debajo, «Solo autoconsumo» cuenta solo los de autoconsumo
+
   Rule: El precio de un saco se debe repartir por igual entre los días que dura
 
     @F02-S1
@@ -103,9 +110,9 @@ Feature: Coste de los huevos propios por docena
     Scenario: El acumulado empieza con los últimos 365 días
       Given hubo ventas hace 364 días y también hace 365
       When el administrador abre «Acumulado del año»
-      Then el desplegable dice «Últimos 365 días» y debajo está cada año con datos, del más nuevo al más antiguo
+      Then entre las flechas dice «Últimos 365 días», y no se puede avanzar más
       And cuenta la venta de hace 364 días y no la de hace 365
-      And al elegir un año, el acumulado es el de ese año desde el 1 de enero
+      And con ‹ pasa a este año, desde el 1 de enero, y después a los anteriores
 
   Rule: El ahorro frente al supermercado debe ser lo que costaría comprar los huevos propios comidos en casa menos su coste, visto de dos maneras: lo que costó producirlos y lo que costó todo el gallinero menos las ventas
 

@@ -532,6 +532,12 @@ async function ana() {
     await p.arranca('dinero');
     if (!await visibles()) throw new Error('no se recuerda');
   });
+  await t('F02-S27 El coste de lo que no se vende no se llama autoconsumo', async () => {
+    await p.ir('dinero');
+    const x = await p.texto('.coste-docena');
+    contiene(x.toLowerCase(), 'coste de no vendido', 'solo autoconsumo');
+    igual(false, /costes? (de )?autoconsumo/i.test(x));
+  });
   await t('F02-S20 El semáforo no depende de las fechas elegidas', async () => {
     await p.ir('dinero');
     const antes = await p.texto('.salud');
@@ -586,18 +592,18 @@ async function ana() {
   });
   await t('F02-S26 El acumulado empieza con los últimos 365 días', async () => {
     await p.arranca('dinero');
-    const ops = await p.textos('[data-acum-anio] option');
-    const y = new Date().getFullYear();
-    igual(['Últimos 365 días', String(y), 'ultimos'], [ops[0], ops[1], await p.ev(`document.querySelector('[data-acum-anio]').value`)]);
-    await p.sana('acumulado-365');
-    const elige = async (v) => {
-      await p.ev(`(() => { const s = document.querySelector('[data-acum-anio]'); s.dataset.viejo = 1; s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      await p.espera(`document.querySelector('[data-acum-anio]:not([data-viejo])')`, 'el acumulado');
-      igual(String(v), await p.ev(`document.querySelector('[data-acum-anio]').value`));
+    const nav = () => p.ev(`[document.querySelector('.acumulado .nav-anio b').textContent, ...[...document.querySelectorAll('.acumulado .nav-anio button')].map((b) => b.disabled)]`);
+    const ve = async (flecha, titulo) => {
+      await p.pulsa(`.acumulado [aria-label="${flecha}"]`);
+      await p.espera(`document.querySelector('.acumulado .nav-anio b').textContent === '${titulo}'`, titulo);
     };
-    await elige(y);
+    const y = new Date().getFullYear();
+    igual(['Últimos 365 días', false, true], await nav());
+    await p.sana('acumulado-365');
+    await ve('Periodo anterior', y);
+    igual(false, (await nav())[2]);
     await p.sana('acumulado-anio');
-    await elige('ultimos');
+    await ve('Periodo siguiente', 'Últimos 365 días');
   });
   await t('F11-S3 Abrir la gráfica de cada factor', async () => {
     await p.irTodo('puestas');
