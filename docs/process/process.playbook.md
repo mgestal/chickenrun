@@ -56,7 +56,7 @@ El tipo es `feat`, `fix`, `refactor`, `test`, `docs` o `chore`. `main` siempre s
 
 ## 3. Verificar
 
-Cumple la [lista de «Hecho»](../../AGENTS.md#hecho). Comprueba cada Escenario que cambió.
+Cumple la [lista de «Hecho»](../../AGENTS.md#hecho). Comprueba cada Escenario que cambió. Los cambios solo de presentación no necesitan la suite: mira la excepción en esa lista.
 
 - Una regla de negocio nueva o cambiada lleva un test en `tests/`: las funciones, en `reglas.php`; los Escenarios, en `api.php` o, si dependen del navegador, en `pantallas.mjs`, con el ID al principio del nombre.
 - Calcula a mano el resultado esperado. Haz fallar el test una vez para ver que detecta el error.
