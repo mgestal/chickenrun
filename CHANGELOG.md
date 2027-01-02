@@ -6,6 +6,12 @@
 
 - Nada todavía.
 
+## v215 - 2027-01-02
+
+### Cambiado
+
+- Informes, «Acumulado del año»: un desplegable en lugar de las flechas. Empieza en «Últimos 365 días» y debajo está cada año.
+
 ## v214 - 2027-01-01
 
 ### Añadido

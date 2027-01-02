@@ -99,6 +99,14 @@ Feature: Coste de los huevos propios por docena
       And «Si se vendieran todos los huevos» dice lo mismo como si se hubieran vendido todos los huevos del año al precio medio
       And si a ese ritmo entra menos de lo que se gasta, el bloque dice que no se alcanza
 
+    @F02-S26
+    Scenario: El acumulado empieza con los últimos 365 días
+      Given hubo ventas hace 364 días y también hace 365
+      When el administrador abre «Acumulado del año»
+      Then el desplegable dice «Últimos 365 días» y debajo está cada año con datos, del más nuevo al más antiguo
+      And cuenta la venta de hace 364 días y no la de hace 365
+      And al elegir un año, el acumulado es el de ese año desde el 1 de enero
+
   Rule: El ahorro frente al supermercado debe ser lo que costaría comprar los huevos propios comidos en casa menos su coste, visto de dos maneras: lo que costó producirlos y lo que costó todo el gallinero menos las ventas
 
     @F02-S11

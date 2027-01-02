@@ -17,4 +17,7 @@
 > [!NOTE]
 > Funciona, pero cada cambio cuesta más.
 
-Nada por ahora.
+### Dos tests de pantallas fallan en los primeros días de enero
+
+- **Encontrado por:** la suite, el 2 de enero de 2027 (también con la v214).
+- **Efecto:** F23-S6 busca un día lluvioso que ya es del año anterior, y F11-S13 no encuentra en el calendario el día 1. Fallan los tests; no se ha visto un fallo en la app.

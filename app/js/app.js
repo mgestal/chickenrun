@@ -205,11 +205,6 @@ async function accion(btn) {
       case 'tarea-deshacer': return await deshacerTarea(id);
       case 'recargar': return refrescar();
       case 'anio-mover': estado.anioResumen += Number(btn.dataset.d); return refrescar();
-      case 'acum-anio': {
-        const d = Number(btn.dataset.d);
-        estado.acumAnio += d;
-        return await repintarAcumulado(btn.closest('.acumulado'), () => { estado.acumAnio -= d; });
-      }
       case 'imprimir': btn.disabled = true; try { return await imprimirInformes(btn.dataset.titulo ?? ''); } finally { btn.disabled = false; }
       case 'clima-tramo': {   // en el sitio, sin repintar
         const sec = btn.closest('[data-clima]');
@@ -314,6 +309,12 @@ function instalarEventos() {
   // Los selectores de filtro se aplican al momento.
   $('#vista').addEventListener('change', (ev) => {
     if (ev.target.matches('[data-mapa]')) { estado.mapaUsuario = ev.target.value; pintarMapa($('#mapa-calor')).catch(() => {}); return; }
+    if (ev.target.matches('[data-acum-anio]')) {
+      const sel = ev.target, antes = estado.acumAnio;
+      estado.acumAnio = sel.value === 'ultimos' ? 'ultimos' : Number(sel.value);
+      repintarAcumulado(sel.closest('.acumulado'), () => { estado.acumAnio = antes; sel.value = antes; }).catch((e) => aviso(e.message, true));
+      return;
+    }
     if (ev.target.matches('[data-acum-propios]')) {
       const antes = estado.acumSoloPropios;
       estado.acumSoloPropios = ev.target.checked;

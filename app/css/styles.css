@@ -884,6 +884,7 @@ dialog.stock-graf:not([open]) { display: none; }
 /* Informes: acumulado del año */
 .nav-anio { display: flex; align-items: center; gap: .5rem; }
 .nav-anio .btn { min-width: 34px; justify-content: center; }
+.acumulado .cabecera-bloque select { width: auto; min-height: 36px; padding: .2rem .5rem; }
 .acum-equilibrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: .6rem; margin: .5rem 0 .8rem; }
 .acum-bloque { border: 1px solid var(--borde); border-radius: 10px; padding: .6rem .75rem; }
 .acum-bloque h3 { margin: 0 0 .3rem; font-size: .95rem; }

@@ -229,6 +229,17 @@ test('F02-S10 El acumulado sin amortización quita el inmovilizado', function ()
     igual([600, 500], [$u[3], $u[3] - $u[7]]);
 });
 
+test('F02-S26 El acumulado de los últimos 365 días', function () {
+    global $P;
+    puestas($P, D(-366), 48);
+    vende(201, 12, ['fecha' => D(-365), 'precio_docena_cent' => 500]);
+    vende(201, 12, ['fecha' => D(-364), 'precio_docena_cent' => 300]);
+    $r = bien(200, 'GET', 'informes.php?tipo=acumulado&anio=ultimos');
+    igual(['ultimos', 365, D(-364), HOY], [$r['anio'], count($r['dias']), $r['dias'][0][0], end($r['dias'])[0]]);
+    igual([300, (int) substr(D(-366), 0, 4)], [end($r['dias'])[1], $r['primer_anio']]);
+    bien(400, 'GET', 'informes.php?tipo=acumulado&anio=otro');
+});
+
 test('Frescura por comprador: el rango cuenta los huevos de cada entrega, como la edad media', function () {
     global $P;
     puestas($P, D(-8), 10); puestas($P, HOY, 2);

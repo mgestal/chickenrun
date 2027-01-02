@@ -71,13 +71,13 @@ const RITMO_EQUILIBRIO = 30;   // días con los que se calcula el ritmo para pre
 
 /** Repinta solo la tarjeta del acumulado (al cambiar de año o el interruptor); si falla, deshacer() y error. */
 export async function repintarAcumulado(sec, deshacer) {
-  $$('button, input', sec).forEach((b) => { b.disabled = true; });
+  $$('button, input, select', sec).forEach((b) => { b.disabled = true; });
   const tmp = document.createElement('div');
   try {
     tmp.innerHTML = await htmlAcumulado();
   } catch (e) {
     deshacer();
-    $$('button, input', sec).forEach((b) => { b.disabled = false; });
+    $$('button, input, select', sec).forEach((b) => { b.disabled = false; });
     throw e;
   }
   const nuevo = tmp.firstElementChild;
@@ -87,18 +87,19 @@ export async function repintarAcumulado(sec, deshacer) {
 
 /**
  * 📈 Acumulado del año (no depende del filtro): ingresos frente a coste según consumo (y gastos de caja, si hay
- * sacos), sumados día a día desde el 1 de enero; ‹ › cambia de año (estado.acumAnio). Dice desde cuándo los
- * ingresos cubren el coste o cuánto falta, y lo mismo si se vendieran todos los huevos del año al precio medio.
+ * sacos), sumados día a día; el desplegable (estado.acumAnio) elige los últimos 365 días o un año. Dice desde cuándo los
+ * ingresos cubren el coste o cuánto falta, y lo mismo si se vendieran todos los huevos del periodo al precio medio.
  */
 async function htmlAcumulado() {
-  const anio = estado.acumAnio ??= new Date().getFullYear();
+  const anio = estado.acumAnio, ultimos = anio === 'ultimos';
   const a = await api(`informes.php?tipo=acumulado&anio=${anio}`);
   const firmado = (c) => (c > 0 ? `+ ${euros(c)}` : c < 0 ? `− ${euros(-c)}` : euros(0));
   const clase = (c) => (c > 0 ? 'positivo' : c < 0 ? 'negativo' : '');
-  const nav = `<div class="nav-anio">
-      <button class="btn btn-peq" data-accion="acum-anio" data-d="-1" ${anio <= a.primer_anio ? 'disabled' : ''} aria-label="Año anterior">‹</button>
-      <b>${anio}</b>
-      <button class="btn btn-peq" data-accion="acum-anio" data-d="1" ${anio >= a.ultimo_anio ? 'disabled' : ''} aria-label="Año siguiente">›</button></div>`;
+  const opciones = [['ultimos', 'Últimos 365 días']];
+  for (let y = a.ultimo_anio; y >= a.primer_anio; y--) opciones.push([y, y]);
+  const nav = `<select data-acum-anio aria-label="Periodo del acumulado">${opciones.map(([v, t]) => `<option value="${esc(v)}" ${v === anio ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const enPeriodo = ultimos ? 'en los últimos 365 días' : `en ${anio}`;
+  const delPeriodo = ultimos ? 'de los últimos 365 días' : 'del año';
   // Solo huevos propios: los ingresos pasan a ser los de los huevos propios (los gastos son los mismos).
   const solo = estado.acumSoloPropios;
   // Sin amortización: el coste según consumo, sin la del inmovilizado (la caja ya no lo cuenta).
@@ -116,7 +117,7 @@ async function htmlAcumulado() {
   const D = i0 > 0 ? dias.slice(Math.max(0, i0 - 1)) : dias;
   const ult = D[D.length - 1];
   const hay = D.length && (ult[1] || ult[2] || ult[3] || ult[5]);
-  let cuerpo = '<p class="vacio">No hay ingresos ni gastos este año.</p>';
+  let cuerpo = `<p class="vacio">No hay ingresos ni gastos ${enPeriodo}.</p>`;
   if (hay) {
     const [, ing, gas, coste, ideal] = ult;
     const hayIdeal = ideal != null;   // null: sin ventas en el año no hay precio medio
@@ -124,20 +125,20 @@ async function htmlAcumulado() {
     // Desde cuándo una serie (1, ingresos; 4, si se vendiera todo) cubre el coste: el día después del último en que iba por detrás.
     const cubreDesde = (col) => {
       const iDef = D.findLastIndex((d) => d[col] < d[3]);
-      return iDef < 0 ? 'desde el principio del año' : `desde el ${fmtFecha(D[iDef + 1][0])}`;
+      return iDef < 0 ? (ultimos ? 'desde el principio del periodo' : 'desde el principio del año') : `desde el ${fmtFecha(D[iDef + 1][0])}`;
     };
     // Punto de equilibrio previsto: cuándo alcanzarían los ingresos al coste, con dos ritmos (mínimo 7 días cada uno):
-    // el de los últimos RITMO_EQUILIBRIO días (o los que haya) y, del día 7 al 20, el del mes en curso. Solo en el año en curso.
+    // el de los últimos RITMO_EQUILIBRIO días (o los que haya) y, del día 7 al 20, el del mes en curso. Solo si el periodo llega hasta hoy.
     const enCurso = ult[0] === hoy();
     const prevision = (k, nombre, col = 1) => {
       if (k < 7) return '';
-      const ref = D[D.length - 1 - k] ?? [null, 0, 0, 0, 0];   // antes del 1 de enero, todo a cero
+      const ref = D[D.length - 1 - k] ?? [null, 0, 0, 0, 0];   // antes del periodo, todo a cero
       const ritmoIng = (ult[col] - ref[col]) / k, ritmoCoste = (coste - ref[3]) / k;
       const [entran, gastan] = col === 1 ? ['entran', 'se gastan'] : ['entrarían', 'se gastarían'];
       let r = 'no se alcanza';
       if (ritmoIng > ritmoCoste) {
         const f = sumarDias(hoy(), Math.ceil((coste - ult[col]) / (ritmoIng - ritmoCoste)));
-        const saltos = +f.slice(0, 4) - anio, anios = Math.max(1, Math.round(diasEntre(hoy(), f) / 365.25));
+        const saltos = +f.slice(0, 4) - a.ultimo_anio, anios = Math.max(1, Math.round(diasEntre(hoy(), f) / 365.25));
         const cuando = saltos < 1 ? '' : saltos === 1 ? ' (ya el año que viene)' : ` (dentro de ${anios === 1 ? 'un año' : `unos ${anios} años`})`;
         r = `se cubriría hacia el <b>${esc(fmtFecha(f))}</b>${cuando}`;
       }
@@ -156,7 +157,7 @@ async function htmlAcumulado() {
     const cruce = bal >= 0
       ? `✅ Los ingresos cubren el coste ${cubreDesde(1)}.`
       : `⏳ ${enCurso ? 'Hasta hoy faltan' : 'Al terminar el año faltaron'} <b class="negativo">${euros(-bal)}</b> para cubrir el coste.`;
-    // Punto de equilibrio ideal: el mismo cálculo si se vendieran todos los huevos del año al precio medio de lo vendido.
+    // Punto de equilibrio ideal: el mismo cálculo si se vendieran todos los huevos del periodo al precio medio de lo vendido.
     let txtIdeal = '';
     if (hayIdeal) {
       const dif = ideal - ing;
@@ -166,9 +167,9 @@ async function htmlAcumulado() {
           ? `✅ Los ingresos cubrirían el coste ${cubreDesde(4)}.`
           : `⏳ ${enCurso ? 'Hasta hoy faltarían' : 'Al terminar el año habrían faltado'} <b class="negativo">${euros(coste - ideal)}</b> para cubrir el coste.`}</p>
         ${ideal < coste && enCurso ? prevision(k30, ritmo30, 4) : ''}
-        <p class="suave">Cuenta ${solo ? 'los huevos propios' : a.dias.at(-1)[5] === a.dias.at(-1)[6] ? 'todos los huevos' : 'los huevos propios y los recibidos'} del año, vendidos o no, a ${euros(a.precio_medio_cent[solo ? 'propios' : 'todos'])}/docena, el precio medio de lo vendido. En total, ${euros(ideal)}${dif > 0
+        <p class="suave">Cuenta ${solo ? 'los huevos propios' : a.dias.at(-1)[5] === a.dias.at(-1)[6] ? 'todos los huevos' : 'los huevos propios y los recibidos'} ${delPeriodo}, vendidos o no, a ${euros(a.precio_medio_cent[solo ? 'propios' : 'todos'])}/docena, el precio medio de lo vendido. En total, ${euros(ideal)}${dif > 0
           ? `: ${euros(ing)} ya ingresados por los vendidos y ${euros(dif)} más por los que no se han vendido.`
-          : dif < 0 ? `, ${euros(-dif)} menos que lo ingresado, porque también se vendieron huevos del año anterior.` : '.'}</p>
+          : dif < 0 ? `, ${euros(-dif)} menos que lo ingresado, porque también se vendieron huevos ${ultimos ? 'de antes' : 'del año anterior'}.` : '.'}</p>
       </div>`;
     }
     const puntos = D.map(([f, i, g, c, x]) => {
@@ -190,13 +191,13 @@ async function htmlAcumulado() {
         ${txtIdeal}
       </div>
       ${htmlGrafico({
-        titulo: `Ingresos y coste acumulados en ${anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
+        titulo: `Ingresos y coste acumulados en ${ultimos ? 'los últimos 365 días' : anio}`, tono: 'acumulado', lineas: true, ejeMarcas: true, extraEnVarias: true,
         puntos, fmt: euros, fmtEje: fmtEurosEje, pasoMin: 100,
         colValor: ingTxt, serie2: a.hay_sacos ? 'Coste según consumo' : 'Gastos', ...(a.hay_sacos ? { serie3: a.inmovilizado_cent ? 'Gastos (caja, sin inmovilizado)' : 'Gastos (caja)' } : {}),
         ...(hayIdeal ? { serie4: 'Si se vendiera todo' } : {}),
       })}
       ${a.hay_sacos ? `<p class="pequeno suave">El coste según consumo reparte el pienso y el saneamiento por los días en que se gastan${a.hay_inmovilizado && !sinAmort ? ' y el inmovilizado (comederos, gallinero…) por los días de su vida útil' : ''}; los gastos de caja los cuentan el día de la compra (${euros(gas)}).${a.inmovilizado_cent
-        ? ` La línea de caja no incluye los <b>${euros(a.inmovilizado_cent)}</b> de inmovilizado comprados este año (gallinero, comederos…)${sinAmort ? '' : `, que en el coste según consumo cuentan por su amortización: <b>${euros(a.amortizacion_cent)}</b> ${enCurso ? 'hasta hoy' : 'en el año'}`}.`
+        ? ` La línea de caja no incluye los <b>${euros(a.inmovilizado_cent)}</b> de inmovilizado comprados ${enPeriodo} (gallinero, comederos…)${sinAmort ? '' : `, que en el coste según consumo cuentan por su amortización: <b>${euros(a.amortizacion_cent)}</b> ${enCurso ? 'hasta hoy' : 'en el año'}`}.`
         : a.amortizacion_cent && !sinAmort ? ` El coste según consumo incluye ${euros(a.amortizacion_cent)} de amortización del inmovilizado.` : ''}</p>` : ''}`;
   }
   return `

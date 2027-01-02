@@ -584,6 +584,21 @@ async function ana() {
     contiene(b[1], 'Si se vendieran todos los huevos', 'Hasta hoy faltarían');
     if (new Date().getMonth() || new Date().getDate() > 8) for (const x of b) contiene(x, 'Al ritmo de los últimos', 'no se alcanza');   // con menos de 7 días de año no hay ritmo
   });
+  await t('F02-S26 El acumulado empieza con los últimos 365 días', async () => {
+    await p.arranca('dinero');
+    const ops = await p.textos('[data-acum-anio] option');
+    const y = new Date().getFullYear();
+    igual(['Últimos 365 días', String(y), 'ultimos'], [ops[0], ops[1], await p.ev(`document.querySelector('[data-acum-anio]').value`)]);
+    await p.sana('acumulado-365');
+    const elige = async (v) => {
+      await p.ev(`(() => { const s = document.querySelector('[data-acum-anio]'); s.dataset.viejo = 1; s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await p.espera(`document.querySelector('[data-acum-anio]:not([data-viejo])')`, 'el acumulado');
+      igual(String(v), await p.ev(`document.querySelector('[data-acum-anio]').value`));
+    };
+    await elige(y);
+    await p.sana('acumulado-anio');
+    await elige('ultimos');
+  });
   await t('F11-S3 Abrir la gráfica de cada factor', async () => {
     await p.irTodo('puestas');
     await p.espera(`document.querySelector('[data-factor]')`, 'los factores');

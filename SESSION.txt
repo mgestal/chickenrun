@@ -7,15 +7,15 @@ Una sesión se puede parar en cualquier momento: escribe cada punto en cuanto lo
 
 NEXT
 ----
-- Subir las v208 a v214 a InfinityFree (propietario).
+- Subir las v208 a v215 a InfinityFree (propietario).
 - En un móvil real: confirmar que ya no sale «La app no puede arrancar» y probar las gráficas de Puestas (también las dos de la v204), los récords, el podio y Tirachinas.
 - Rehacer las capturas de `docs/capturas/`: aún enseñan el menú de 10 secciones.
 
 LAST
 ----
+- v215: acumulado de los últimos 365 días, en un desplegable con los años (F02-S26). Probada con tests en Chromium.
 - v214: horas de luz debajo de las velas (F08-S26). Probada con tests en Chromium.
 - v213: ingresos y beneficio por meses y semanas, en Informes (F02-S23 a S25). Probada con tests en Chromium.
-- v212: velas por semana, con el botón «Barras / Velas» (F08-S24 a S26). Probada con tests en Chromium.
 
 BLOCK
 -----
@@ -23,4 +23,4 @@ BLOCK
 
 QUESTION
 --------
-- Ninguna.
+- Qué nombre poner a «Costes autoconsumo» (Informes, coste por docena): también cuenta lo regalado y el stock.

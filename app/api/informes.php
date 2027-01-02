@@ -4,7 +4,7 @@
 //      | records (récords de puesta de siempre)
 //      | clima (&desde&hasta: huevos y gallinas por día del periodo y de los últimos 12 meses)
 //      | anio (&anio: resumen del año, para todos; el dinero no va aquí)
-//      | acumulado (&anio) | exportar (&desde&hasta: CSV con todos los movimientos)
+//      | acumulado (&anio, o &anio=ultimos: los últimos 365 días) | exportar (&desde&hasta: CSV con todos los movimientos)
 declare(strict_types=1);
 require __DIR__ . '/comun.php';
 require __DIR__ . '/sacos_lib.php';
@@ -449,14 +449,15 @@ switch ($_GET['tipo'] ?? '') {
 
     case 'acumulado':
         // Ingresos, gastos (caja) y coste según consumo acumulados día a día desde el 1 de enero del año
-        // (hasta hoy si es el año en curso). primer_anio: el primer año con algún movimiento, para moverse entre años.
+        // (hasta hoy si es el año en curso) o, con anio=ultimos, en los 365 días que acaban hoy. primer_anio: el primer año con algún movimiento, para moverse entre años.
         $hoy = date('Y-m-d');
         $anioHoy = (int) date('Y');
         $primeraFecha = db()->query("SELECT MIN(f) FROM (SELECT MIN(fecha) AS f FROM puestas UNION ALL SELECT MIN(fecha) FROM ventas
                                      UNION ALL SELECT MIN(fecha) FROM gastos UNION ALL SELECT MIN(fecha) FROM entradas)")->fetchColumn();
         $primerAnio = $primeraFecha ? (int) substr((string) $primeraFecha, 0, 4) : $anioHoy;
-        $anio = validar_entero($_GET['anio'] ?? $anioHoy, 'anio', 2000, $anioHoy);
-        $desde = sprintf('%04d-01-01', $anio);
+        $ultimos = ($_GET['anio'] ?? '') === 'ultimos';
+        $anio = $ultimos ? $anioHoy : validar_entero($_GET['anio'] ?? $anioHoy, 'anio', 2000, $anioHoy);
+        $desde = $ultimos ? date('Y-m-d', strtotime("$hoy -364 days")) : sprintf('%04d-01-01', $anio);
         $hasta = min(sprintf('%04d-12-31', $anio), $hoy);
         $porDia = function (string $sql) use ($desde, $hasta): array {
             $st = db()->prepare($sql);
@@ -482,7 +483,7 @@ switch ($_GET['tipo'] ?? '') {
         $dias = [];
         $aIng = $aGas = 0;
         $aProp = 0.0;
-        // Ingresos si se vendiera todo, al precio medio de lo vendido en el año (null si no hay ventas).
+        // Ingresos si se vendiera todo, al precio medio de lo vendido en el periodo (null si no hay ventas).
         $precio = precio_medio_venta($desde, $hasta, $sim);
         $ideal = ingresos_ideales($desde, $hasta, $precio);
         $aIdeal = array_map(fn($x) => $x === null ? null : 0, $ideal);
@@ -496,12 +497,12 @@ switch ($_GET['tipo'] ?? '') {
             $dias[] = [$d, $aIng, $aGas, $c['coste'], (int) round($aProp), $aIdeal['todos'], $aIdeal['propios'], $c['amortizacion']];
         }
         $hayInmov = (bool) amortizables();
-        responder(['anio' => $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
+        responder(['anio' => $ultimos ? 'ultimos' : $anio, 'primer_anio' => min($primerAnio, $anio), 'ultimo_anio' => $anioHoy,
                    'hay_sacos' => (bool) categorias_sacos() || $hayInmov, 'hay_inmovilizado' => $hayInmov,
-                   // Inmovilizado comprado en el año (hasta hoy) y su amortización del año (incluida en el coste según consumo).
+                   // Inmovilizado comprado en el periodo (hasta hoy) y su amortización (incluida en el coste según consumo).
                    'inmovilizado_cent' => $cp['inmovilizado_compras'],
                    'amortizacion_cent' => $cp['amortizacion'],
-                   // Precio medio por docena de lo vendido en el año: {todos, propios}.
+                   // Precio medio por docena de lo vendido en el periodo: {todos, propios}.
                    'precio_medio_cent' => array_map(fn($x) => $x['docena_cent'], $precio),
                    'dias' => $dias]);
 

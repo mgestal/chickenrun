@@ -30,6 +30,7 @@ export const estado = {
   resultadosVista: 'meses', // Ingresos y beneficio: meses | semanas
   semanaVista: 'barras',   // Huevos por semana: barras | velas
   crestaColor: 'temp',      // Reparto por meses: color por temp | luz
+  acumAnio: 'ultimos',      // Informes → Acumulado del año: 'ultimos' (365 días) o el año
   acumSoloPropios: localStorage.getItem('ponedero-acum-propios') === '1',   // Informes → Acumulado del año: solo huevos propios
   balanceSoloPropios: localStorage.getItem('ponedero-balance-propios') === '1',   // Informes → Balance: solo huevos propios
   acumSinAmort: localStorage.getItem('ponedero-acum-sin-amort') === '1',   // Informes → Acumulado del año: sin la amortización
